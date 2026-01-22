@@ -19,6 +19,7 @@ import { SmartAlerts } from "@/components/dashboard/SmartAlerts";
 import { SystemHealth } from "@/components/dashboard/SystemHealth";
 import { ConversationEvaluation } from "@/components/dashboard/ConversationEvaluation";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Footer } from "@/components/layout/Footer";
 
 const sampleEvaluation = {
   overallScore: 87,
@@ -117,7 +118,8 @@ const Index = () => {
           {activeTab === "settings" && <SettingsPlaceholder />}
         </main>
 
-        <SystemHealth className="mx-6 mb-6" />
+        <SystemHealth className="mx-6 mb-4" />
+        <Footer />
       </div>
     </div>
   );
