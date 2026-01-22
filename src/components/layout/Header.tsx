@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Badge } from "@/components/ui/badge";
+import { Link } from "react-router-dom";
 
 interface HeaderProps {
   title: string;
@@ -39,7 +40,7 @@ export function Header({ title, subtitle }: HeaderProps) {
         <ThemeToggle />
 
         {/* User Profile */}
-        <div className="flex items-center gap-3 rounded-lg border border-border bg-card px-3 py-2">
+        <Link to="/profile" className="flex items-center gap-3 rounded-lg border border-border bg-card px-3 py-2 transition-colors hover:bg-accent">
           <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-primary-foreground">
             <User className="h-5 w-5" />
           </div>
@@ -47,7 +48,7 @@ export function Header({ title, subtitle }: HeaderProps) {
             <p className="text-sm font-medium">خالد منصور</p>
             <p className="text-xs text-muted-foreground">مدير خدمة العملاء</p>
           </div>
-        </div>
+        </Link>
       </div>
     </header>
   );
