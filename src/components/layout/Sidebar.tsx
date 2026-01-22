@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import pibLogo from "@/assets/pib-logo.png";
+import pibLogo from "@/assets/pib-logo.jpg";
 
 interface SidebarProps {
   activeTab: string;
@@ -49,7 +49,7 @@ export function Sidebar({ activeTab, onTabChange }: SidebarProps) {
             <img src={pibLogo} alt="PIB Logo" className="h-10 w-10 object-contain" />
             <div>
               <h1 className="text-base font-bold text-sidebar-foreground">SentiBank</h1>
-              <p className="text-xs text-muted-foreground">بنك فلسطين الإسلامي</p>
+              <p className="text-xs text-muted-foreground">البنك الإسلامي الفلسطيني</p>
             </div>
           </div>
         )}
