@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Badge } from "@/components/ui/badge";
-import { Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 
 interface HeaderProps {
   title: string;
@@ -11,6 +11,8 @@ interface HeaderProps {
 }
 
 export function Header({ title, subtitle }: HeaderProps) {
+  const navigate = useNavigate();
+
   return (
     <header className="sticky top-0 z-10 flex h-16 items-center justify-between border-b border-border bg-background/95 px-6 backdrop-blur">
       <div>
@@ -40,15 +42,18 @@ export function Header({ title, subtitle }: HeaderProps) {
         <ThemeToggle />
 
         {/* User Profile */}
-        <Link to="/profile" className="flex items-center gap-3 rounded-lg border border-border bg-card px-3 py-2 transition-colors hover:bg-accent">
+        <button
+          onClick={() => navigate("/profile")}
+          className="flex items-center gap-3 rounded-lg border border-border bg-card px-3 py-2 transition-colors hover:bg-accent"
+        >
           <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-primary-foreground">
             <User className="h-5 w-5" />
           </div>
-          <div className="hidden md:block">
+          <div className="hidden text-right md:block">
             <p className="text-sm font-medium">خالد منصور</p>
             <p className="text-xs text-muted-foreground">مدير خدمة العملاء</p>
           </div>
-        </Link>
+        </button>
       </div>
     </header>
   );
