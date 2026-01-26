@@ -10,6 +10,11 @@ import {
   Archive,
   Flag,
   CheckCircle,
+  Send,
+  X,
+  UserPlus,
+  Download,
+  RefreshCw,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -28,13 +33,32 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { toast } from "sonner";
+
+interface Message {
+  id: string;
+  sender: "customer" | "agent";
+  content: string;
+  time: string;
+}
 
 interface Conversation {
   id: string;
   customerName: string;
+  customerEmail?: string;
   lastMessage: string;
   time: string;
   channel: ChannelType;
@@ -42,12 +66,14 @@ interface Conversation {
   status: "active" | "pending" | "resolved";
   unreadCount: number;
   assignedTo: string;
+  messages: Message[];
 }
 
 const sampleConversations: Conversation[] = [
   {
     id: "1",
     customerName: "محمد أحمد",
+    customerEmail: "mohammed@example.com",
     lastMessage: "لقد انتظرت أكثر من ساعة ولم أتلق أي رد! هذا غير مقبول",
     time: "منذ 5 دقائق",
     channel: "whatsapp",
@@ -55,10 +81,16 @@ const sampleConversations: Conversation[] = [
     status: "active",
     unreadCount: 3,
     assignedTo: "سارة خليل",
+    messages: [
+      { id: "m1", sender: "customer", content: "السلام عليكم، أحتاج مساعدة بخصوص حسابي", time: "10:30 ص" },
+      { id: "m2", sender: "agent", content: "وعليكم السلام، كيف يمكنني مساعدتك؟", time: "10:32 ص" },
+      { id: "m3", sender: "customer", content: "لقد انتظرت أكثر من ساعة ولم أتلق أي رد! هذا غير مقبول", time: "11:35 ص" },
+    ],
   },
   {
     id: "2",
     customerName: "فاطمة علي",
+    customerEmail: "fatima@example.com",
     lastMessage: "شكراً جزيلاً على المساعدة السريعة",
     time: "منذ 12 دقيقة",
     channel: "facebook",
@@ -66,10 +98,16 @@ const sampleConversations: Conversation[] = [
     status: "resolved",
     unreadCount: 0,
     assignedTo: "أحمد محمود",
+    messages: [
+      { id: "m1", sender: "customer", content: "مرحباً، هل يمكنكم مساعدتي في تفعيل الخدمة؟", time: "9:00 ص" },
+      { id: "m2", sender: "agent", content: "بالتأكيد، سأقوم بتفعيلها الآن", time: "9:02 ص" },
+      { id: "m3", sender: "customer", content: "شكراً جزيلاً على المساعدة السريعة", time: "9:05 ص" },
+    ],
   },
   {
     id: "3",
     customerName: "أحمد حسين",
+    customerEmail: "ahmed.h@example.com",
     lastMessage: "أريد الاستفسار عن رسوم التحويل الدولي",
     time: "منذ 18 دقيقة",
     channel: "livechat",
@@ -77,10 +115,14 @@ const sampleConversations: Conversation[] = [
     status: "pending",
     unreadCount: 1,
     assignedTo: "محمد سعيد",
+    messages: [
+      { id: "m1", sender: "customer", content: "أريد الاستفسار عن رسوم التحويل الدولي", time: "10:00 ص" },
+    ],
   },
   {
     id: "4",
     customerName: "سلمى كريم",
+    customerEmail: "salma@example.com",
     lastMessage: "المشكلة لم تُحل بعد والتطبيق لا يعمل",
     time: "منذ 25 دقيقة",
     channel: "whatsapp",
@@ -88,10 +130,18 @@ const sampleConversations: Conversation[] = [
     status: "active",
     unreadCount: 5,
     assignedTo: "سارة خليل",
+    messages: [
+      { id: "m1", sender: "customer", content: "التطبيق لا يعمل عندي", time: "9:30 ص" },
+      { id: "m2", sender: "agent", content: "هل يمكنك إعادة تشغيل التطبيق؟", time: "9:35 ص" },
+      { id: "m3", sender: "customer", content: "جربت ذلك ولم ينفع", time: "9:40 ص" },
+      { id: "m4", sender: "agent", content: "سنعمل على حل المشكلة", time: "9:45 ص" },
+      { id: "m5", sender: "customer", content: "المشكلة لم تُحل بعد والتطبيق لا يعمل", time: "10:00 ص" },
+    ],
   },
   {
     id: "5",
     customerName: "يوسف العلي",
+    customerEmail: "yousef@example.com",
     lastMessage: "أحتاج مساعدة في فتح حساب جديد",
     time: "منذ 30 دقيقة",
     channel: "instagram",
@@ -99,10 +149,15 @@ const sampleConversations: Conversation[] = [
     status: "pending",
     unreadCount: 2,
     assignedTo: "ليلى أحمد",
+    messages: [
+      { id: "m1", sender: "customer", content: "مرحباً", time: "9:00 ص" },
+      { id: "m2", sender: "customer", content: "أحتاج مساعدة في فتح حساب جديد", time: "9:01 ص" },
+    ],
   },
   {
     id: "6",
     customerName: "نور الدين",
+    customerEmail: "nour@example.com",
     lastMessage: "خدمة ممتازة، شكراً لفريق الدعم",
     time: "منذ 45 دقيقة",
     channel: "facebook",
@@ -110,10 +165,15 @@ const sampleConversations: Conversation[] = [
     status: "resolved",
     unreadCount: 0,
     assignedTo: "أحمد محمود",
+    messages: [
+      { id: "m1", sender: "customer", content: "خدمة ممتازة، شكراً لفريق الدعم", time: "8:30 ص" },
+      { id: "m2", sender: "agent", content: "شكراً لك، سعداء بخدمتك!", time: "8:32 ص" },
+    ],
   },
   {
     id: "7",
     customerName: "هناء محمود",
+    customerEmail: "hanaa@example.com",
     lastMessage: "متى سيتم تفعيل بطاقتي الجديدة؟",
     time: "منذ ساعة",
     channel: "livechat",
@@ -121,10 +181,14 @@ const sampleConversations: Conversation[] = [
     status: "active",
     unreadCount: 1,
     assignedTo: "محمد سعيد",
+    messages: [
+      { id: "m1", sender: "customer", content: "متى سيتم تفعيل بطاقتي الجديدة؟", time: "9:00 ص" },
+    ],
   },
   {
     id: "8",
     customerName: "عمر خالد",
+    customerEmail: "omar@example.com",
     lastMessage: "لماذا تم رفض طلب القرض الخاص بي؟",
     time: "منذ ساعتين",
     channel: "whatsapp",
@@ -132,7 +196,21 @@ const sampleConversations: Conversation[] = [
     status: "pending",
     unreadCount: 4,
     assignedTo: "سارة خليل",
+    messages: [
+      { id: "m1", sender: "customer", content: "لماذا تم رفض طلب القرض الخاص بي؟", time: "8:00 ص" },
+      { id: "m2", sender: "customer", content: "أحتاج توضيح عاجل", time: "8:05 ص" },
+      { id: "m3", sender: "customer", content: "هل من أحد هنا؟", time: "8:15 ص" },
+      { id: "m4", sender: "customer", content: "أنتظر الرد", time: "8:30 ص" },
+    ],
   },
+];
+
+const teamMembers = [
+  "سارة خليل",
+  "أحمد محمود",
+  "محمد سعيد",
+  "ليلى أحمد",
+  "خالد منصور",
 ];
 
 const statusLabels: Record<string, string> = {
@@ -148,13 +226,21 @@ const statusColors: Record<string, string> = {
 };
 
 export function ConversationsPage() {
+  const [conversations, setConversations] = useState<Conversation[]>(sampleConversations);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [sentimentFilter, setSentimentFilter] = useState<string>("all");
   const [channelFilter, setChannelFilter] = useState<string>("all");
+  
+  // Dialog states
+  const [selectedConversation, setSelectedConversation] = useState<Conversation | null>(null);
+  const [isViewDialogOpen, setIsViewDialogOpen] = useState(false);
+  const [isAssignDialogOpen, setIsAssignDialogOpen] = useState(false);
+  const [replyMessage, setReplyMessage] = useState("");
+  const [selectedAgent, setSelectedAgent] = useState("");
 
   const filteredConversations = useMemo(() => {
-    return sampleConversations.filter((conv) => {
+    return conversations.filter((conv) => {
       const matchesSearch =
         conv.customerName.includes(searchQuery) ||
         conv.lastMessage.includes(searchQuery) ||
@@ -171,20 +257,127 @@ export function ConversationsPage() {
 
       return matchesSearch && matchesStatus && matchesSentiment && matchesChannel;
     });
-  }, [searchQuery, statusFilter, sentimentFilter, channelFilter]);
+  }, [conversations, searchQuery, statusFilter, sentimentFilter, channelFilter]);
 
   const stats = useMemo(() => ({
-    total: sampleConversations.length,
-    active: sampleConversations.filter((c) => c.status === "active").length,
-    pending: sampleConversations.filter((c) => c.status === "pending").length,
-    resolved: sampleConversations.filter((c) => c.status === "resolved").length,
-  }), []);
+    total: conversations.length,
+    active: conversations.filter((c) => c.status === "active").length,
+    pending: conversations.filter((c) => c.status === "pending").length,
+    resolved: conversations.filter((c) => c.status === "resolved").length,
+  }), [conversations]);
+
+  const handleViewConversation = (conv: Conversation) => {
+    setSelectedConversation(conv);
+    setIsViewDialogOpen(true);
+    // Mark as read
+    setConversations(prev => 
+      prev.map(c => c.id === conv.id ? { ...c, unreadCount: 0 } : c)
+    );
+  };
+
+  const handleSendReply = () => {
+    if (!replyMessage.trim() || !selectedConversation) return;
+
+    const newMessage: Message = {
+      id: `m${Date.now()}`,
+      sender: "agent",
+      content: replyMessage,
+      time: new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" }),
+    };
+
+    setConversations(prev =>
+      prev.map(c =>
+        c.id === selectedConversation.id
+          ? {
+              ...c,
+              messages: [...c.messages, newMessage],
+              lastMessage: replyMessage,
+              time: "الآن",
+            }
+          : c
+      )
+    );
+
+    setSelectedConversation(prev =>
+      prev ? { ...prev, messages: [...prev.messages, newMessage] } : null
+    );
+
+    setReplyMessage("");
+    toast.success("تم إرسال الرد بنجاح");
+  };
+
+  const handleAssignAgent = (conv: Conversation) => {
+    setSelectedConversation(conv);
+    setSelectedAgent(conv.assignedTo);
+    setIsAssignDialogOpen(true);
+  };
+
+  const handleConfirmAssign = () => {
+    if (!selectedAgent || !selectedConversation) return;
+
+    setConversations(prev =>
+      prev.map(c =>
+        c.id === selectedConversation.id
+          ? { ...c, assignedTo: selectedAgent }
+          : c
+      )
+    );
+
+    setIsAssignDialogOpen(false);
+    toast.success(`تم تعيين المحادثة إلى ${selectedAgent}`);
+  };
+
+  const handleArchive = (conv: Conversation) => {
+    setConversations(prev => prev.filter(c => c.id !== conv.id));
+    toast.success("تم أرشفة المحادثة");
+  };
+
+  const handleMarkPriority = (conv: Conversation) => {
+    setConversations(prev =>
+      prev.map(c =>
+        c.id === conv.id ? { ...c, status: "active" as const } : c
+      )
+    );
+    toast.success("تم تحديد المحادثة كأولوية");
+  };
+
+  const handleMarkResolved = (conv: Conversation) => {
+    setConversations(prev =>
+      prev.map(c =>
+        c.id === conv.id ? { ...c, status: "resolved" as const } : c
+      )
+    );
+    toast.success("تم تحديد المحادثة كمحلولة");
+  };
+
+  const handleExport = () => {
+    const data = JSON.stringify(filteredConversations, null, 2);
+    const blob = new Blob([data], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "conversations.json";
+    a.click();
+    toast.success("تم تصدير المحادثات");
+  };
+
+  const handleRefresh = () => {
+    setConversations(sampleConversations);
+    toast.success("تم تحديث المحادثات");
+  };
+
+  const clearFilters = () => {
+    setSearchQuery("");
+    setStatusFilter("all");
+    setSentimentFilter("all");
+    setChannelFilter("all");
+  };
 
   return (
     <div className="space-y-6">
       {/* Stats Cards */}
       <div className="grid gap-4 sm:grid-cols-4">
-        <Card>
+        <Card className="transition-all hover:shadow-card-hover">
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
@@ -197,7 +390,7 @@ export function ConversationsPage() {
             </div>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="transition-all hover:shadow-card-hover">
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
@@ -210,7 +403,7 @@ export function ConversationsPage() {
             </div>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="transition-all hover:shadow-card-hover">
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-secondary/10">
@@ -223,7 +416,7 @@ export function ConversationsPage() {
             </div>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="transition-all hover:shadow-card-hover">
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-muted">
@@ -246,7 +439,7 @@ export function ConversationsPage() {
             <div className="relative flex-1">
               <Search className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                placeholder="البحث في المحادثات..."
+                placeholder="البحث في المحادثات (الاسم، الرسالة، المسؤول)..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pr-10"
@@ -254,12 +447,12 @@ export function ConversationsPage() {
             </div>
 
             {/* Filters */}
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Select value={statusFilter} onValueChange={setStatusFilter}>
                 <SelectTrigger className="w-[140px]">
                   <SelectValue placeholder="الحالة" />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="bg-popover">
                   <SelectItem value="all">جميع الحالات</SelectItem>
                   <SelectItem value="active">نشط</SelectItem>
                   <SelectItem value="pending">قيد الانتظار</SelectItem>
@@ -271,7 +464,7 @@ export function ConversationsPage() {
                 <SelectTrigger className="w-[140px]">
                   <SelectValue placeholder="المشاعر" />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="bg-popover">
                   <SelectItem value="all">جميع المشاعر</SelectItem>
                   <SelectItem value="positive">إيجابي</SelectItem>
                   <SelectItem value="neutral">محايد</SelectItem>
@@ -283,7 +476,7 @@ export function ConversationsPage() {
                 <SelectTrigger className="w-[140px]">
                   <SelectValue placeholder="القناة" />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="bg-popover">
                   <SelectItem value="all">جميع القنوات</SelectItem>
                   <SelectItem value="whatsapp">واتساب</SelectItem>
                   <SelectItem value="facebook">فيسبوك</SelectItem>
@@ -291,6 +484,13 @@ export function ConversationsPage() {
                   <SelectItem value="livechat">المحادثة المباشرة</SelectItem>
                 </SelectContent>
               </Select>
+
+              {(searchQuery || statusFilter !== "all" || sentimentFilter !== "all" || channelFilter !== "all") && (
+                <Button variant="ghost" size="sm" onClick={clearFilters} className="gap-1">
+                  <X className="h-4 w-4" />
+                  مسح الفلاتر
+                </Button>
+              )}
             </div>
           </div>
         </CardContent>
@@ -301,39 +501,50 @@ export function ConversationsPage() {
         <CardHeader className="border-b border-border">
           <CardTitle className="flex items-center justify-between">
             <span>المحادثات ({filteredConversations.length})</span>
-            <Button variant="outline" size="sm" className="gap-2">
-              <Filter className="h-4 w-4" />
-              تصدير
-            </Button>
+            <div className="flex gap-2">
+              <Button variant="ghost" size="sm" onClick={handleRefresh} className="gap-2">
+                <RefreshCw className="h-4 w-4" />
+                تحديث
+              </Button>
+              <Button variant="outline" size="sm" onClick={handleExport} className="gap-2">
+                <Download className="h-4 w-4" />
+                تصدير
+              </Button>
+            </div>
           </CardTitle>
         </CardHeader>
         <ScrollArea className="h-[500px]">
           <div className="divide-y divide-border">
             {filteredConversations.length === 0 ? (
-              <div className="flex h-40 items-center justify-center text-muted-foreground">
-                لا توجد محادثات تطابق البحث
+              <div className="flex h-40 flex-col items-center justify-center gap-2 text-muted-foreground">
+                <MessageSquare className="h-10 w-10" />
+                <p>لا توجد محادثات تطابق البحث</p>
+                <Button variant="link" size="sm" onClick={clearFilters}>
+                  مسح الفلاتر
+                </Button>
               </div>
             ) : (
               filteredConversations.map((conv) => (
                 <div
                   key={conv.id}
                   className="flex cursor-pointer items-center gap-4 p-4 transition-colors hover:bg-muted/50"
+                  onClick={() => handleViewConversation(conv)}
                 >
                   {/* Avatar */}
-                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
+                  <div className="relative flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
                     <User className="h-6 w-6 text-primary" />
+                    {conv.unreadCount > 0 && (
+                      <span className="absolute -left-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-destructive text-xs text-destructive-foreground">
+                        {conv.unreadCount}
+                      </span>
+                    )}
                   </div>
 
                   {/* Content */}
                   <div className="flex-1 space-y-1">
                     <div className="flex items-center gap-2">
                       <span className="font-medium">{conv.customerName}</span>
-                      <ChannelIcon channel={conv.channel} />
-                      {conv.unreadCount > 0 && (
-                        <Badge className="h-5 min-w-5 rounded-full p-0 text-center text-xs">
-                          {conv.unreadCount}
-                        </Badge>
-                      )}
+                      <ChannelIcon channel={conv.channel} size="sm" />
                     </div>
                     <p className="line-clamp-1 text-sm text-muted-foreground">
                       {conv.lastMessage}
@@ -356,26 +567,66 @@ export function ConversationsPage() {
                   {/* Actions */}
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon">
+                      <Button 
+                        variant="ghost" 
+                        size="icon"
+                        onClick={(e) => e.stopPropagation()}
+                      >
                         <MoreVertical className="h-4 w-4" />
                       </Button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="bg-popover">
-                      <DropdownMenuItem className="gap-2">
+                    <DropdownMenuContent align="end" className="z-50 bg-popover">
+                      <DropdownMenuItem 
+                        className="gap-2 cursor-pointer"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleViewConversation(conv);
+                        }}
+                      >
                         <Eye className="h-4 w-4" />
                         عرض المحادثة
                       </DropdownMenuItem>
-                      <DropdownMenuItem className="gap-2">
-                        <User className="h-4 w-4" />
+                      <DropdownMenuItem 
+                        className="gap-2 cursor-pointer"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleAssignAgent(conv);
+                        }}
+                      >
+                        <UserPlus className="h-4 w-4" />
                         تغيير المسؤول
                       </DropdownMenuItem>
-                      <DropdownMenuItem className="gap-2">
-                        <Archive className="h-4 w-4" />
-                        أرشفة
-                      </DropdownMenuItem>
-                      <DropdownMenuItem className="gap-2">
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem 
+                        className="gap-2 cursor-pointer"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleMarkPriority(conv);
+                        }}
+                      >
                         <Flag className="h-4 w-4" />
                         تحديد كأولوية
+                      </DropdownMenuItem>
+                      <DropdownMenuItem 
+                        className="gap-2 cursor-pointer"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleMarkResolved(conv);
+                        }}
+                      >
+                        <CheckCircle className="h-4 w-4" />
+                        تحديد كمحلولة
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem 
+                        className="gap-2 cursor-pointer text-destructive"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleArchive(conv);
+                        }}
+                      >
+                        <Archive className="h-4 w-4" />
+                        أرشفة
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
@@ -385,6 +636,125 @@ export function ConversationsPage() {
           </div>
         </ScrollArea>
       </Card>
+
+      {/* View Conversation Dialog */}
+      <Dialog open={isViewDialogOpen} onOpenChange={setIsViewDialogOpen}>
+        <DialogContent className="max-h-[90vh] max-w-2xl overflow-hidden">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
+                <User className="h-5 w-5 text-primary" />
+              </div>
+              <div>
+                <p>{selectedConversation?.customerName}</p>
+                <p className="text-sm font-normal text-muted-foreground">
+                  {selectedConversation?.customerEmail}
+                </p>
+              </div>
+              <div className="mr-auto flex items-center gap-2">
+                {selectedConversation && (
+                  <>
+                    <ChannelIcon channel={selectedConversation.channel} size="sm" />
+                    <SentimentBadge sentiment={selectedConversation.sentiment} />
+                  </>
+                )}
+              </div>
+            </DialogTitle>
+            <DialogDescription>
+              المسؤول: {selectedConversation?.assignedTo} • {selectedConversation?.time}
+            </DialogDescription>
+          </DialogHeader>
+
+          {/* Messages */}
+          <ScrollArea className="h-[300px] rounded-lg border border-border bg-muted/30 p-4">
+            <div className="space-y-4">
+              {selectedConversation?.messages.map((msg) => (
+                <div
+                  key={msg.id}
+                  className={`flex ${msg.sender === "agent" ? "justify-start" : "justify-end"}`}
+                >
+                  <div
+                    className={`max-w-[80%] rounded-lg p-3 ${
+                      msg.sender === "agent"
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-card border border-border"
+                    }`}
+                  >
+                    <p className="text-sm">{msg.content}</p>
+                    <p className={`mt-1 text-xs ${
+                      msg.sender === "agent" ? "text-primary-foreground/70" : "text-muted-foreground"
+                    }`}>
+                      {msg.time}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </ScrollArea>
+
+          {/* Reply Input */}
+          <div className="flex gap-2">
+            <Textarea
+              placeholder="اكتب ردك هنا..."
+              value={replyMessage}
+              onChange={(e) => setReplyMessage(e.target.value)}
+              className="min-h-[80px] resize-none"
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  handleSendReply();
+                }
+              }}
+            />
+          </div>
+
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setIsViewDialogOpen(false)}>
+              إغلاق
+            </Button>
+            <Button onClick={handleSendReply} disabled={!replyMessage.trim()} className="gap-2">
+              <Send className="h-4 w-4" />
+              إرسال الرد
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Assign Agent Dialog */}
+      <Dialog open={isAssignDialogOpen} onOpenChange={setIsAssignDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>تغيير المسؤول</DialogTitle>
+            <DialogDescription>
+              اختر الموظف المسؤول عن هذه المحادثة
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="py-4">
+            <Select value={selectedAgent} onValueChange={setSelectedAgent}>
+              <SelectTrigger>
+                <SelectValue placeholder="اختر الموظف" />
+              </SelectTrigger>
+              <SelectContent className="bg-popover">
+                {teamMembers.map((member) => (
+                  <SelectItem key={member} value={member}>
+                    {member}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setIsAssignDialogOpen(false)}>
+              إلغاء
+            </Button>
+            <Button onClick={handleConfirmAssign} disabled={!selectedAgent}>
+              تأكيد التعيين
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
