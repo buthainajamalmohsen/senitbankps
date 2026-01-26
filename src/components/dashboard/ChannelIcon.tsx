@@ -1,7 +1,7 @@
-import { MessageCircle, Facebook, MessagesSquare } from "lucide-react";
+import { MessageCircle, Facebook, MessagesSquare, Instagram } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-type ChannelType = "whatsapp" | "facebook" | "livechat";
+export type ChannelType = "whatsapp" | "facebook" | "instagram" | "livechat";
 
 interface ChannelIconProps {
   channel: ChannelType;
@@ -9,7 +9,7 @@ interface ChannelIconProps {
   showLabel?: boolean;
 }
 
-const channelConfig = {
+const channelConfig: Record<ChannelType, { label: string; icon: typeof MessageCircle; className: string }> = {
   whatsapp: {
     label: "واتساب",
     icon: MessageCircle,
@@ -19,6 +19,11 @@ const channelConfig = {
     label: "فيسبوك",
     icon: Facebook,
     className: "bg-[hsl(220,90%,55%)]/15 text-[hsl(220,90%,50%)]",
+  },
+  instagram: {
+    label: "إنستغرام",
+    icon: Instagram,
+    className: "bg-[hsl(330,80%,55%)]/15 text-[hsl(330,80%,50%)]",
   },
   livechat: {
     label: "المحادثة المباشرة",

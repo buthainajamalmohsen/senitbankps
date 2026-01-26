@@ -1,12 +1,59 @@
-import { User, Mail, Phone, Building, Shield, Calendar, Edit } from "lucide-react";
+import { useState } from "react";
+import { User, Mail, Phone, Building, Shield, Calendar, Edit, Save, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Link } from "react-router-dom";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { toast } from "sonner";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+
+interface ProfileData {
+  name: string;
+  email: string;
+  phone: string;
+  department: string;
+  joinDate: string;
+}
 
 const Profile = () => {
+  const [isEditing, setIsEditing] = useState(false);
+  const [profileData, setProfileData] = useState<ProfileData>({
+    name: "خالد منصور",
+    email: "khaled.mansour@pib.ps",
+    phone: "+970 599 123 456",
+    department: "خدمة العملاء - الفرع الرئيسي",
+    joinDate: "15 يناير 2020",
+  });
+  const [editedData, setEditedData] = useState<ProfileData>(profileData);
+
+  const handleSave = () => {
+    // Validate
+    if (!editedData.name.trim() || !editedData.email.trim() || !editedData.phone.trim()) {
+      toast.error("يرجى ملء جميع الحقول المطلوبة");
+      return;
+    }
+
+    setProfileData(editedData);
+    setIsEditing(false);
+    toast.success("تم حفظ التغييرات بنجاح");
+  };
+
+  const handleCancel = () => {
+    setEditedData(profileData);
+    setIsEditing(false);
+  };
+
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
@@ -28,14 +75,14 @@ const Profile = () => {
                 <User className="h-12 w-12" />
               </div>
               <div className="flex-1 text-center md:text-right">
-                <h1 className="text-2xl font-bold">خالد منصور</h1>
+                <h1 className="text-2xl font-bold">{profileData.name}</h1>
                 <p className="text-muted-foreground">مدير خدمة العملاء</p>
                 <div className="mt-2 flex flex-wrap justify-center gap-2 md:justify-start">
                   <Badge variant="default">مدير</Badge>
                   <Badge variant="secondary">خدمة العملاء</Badge>
                 </div>
               </div>
-              <Button variant="outline" className="gap-2">
+              <Button variant="outline" className="gap-2" onClick={() => setIsEditing(true)}>
                 <Edit className="h-4 w-4" />
                 تعديل الملف الشخصي
               </Button>
@@ -57,7 +104,7 @@ const Profile = () => {
                 <Mail className="h-5 w-5 text-muted-foreground" />
                 <div>
                   <p className="text-sm text-muted-foreground">البريد الإلكتروني</p>
-                  <p className="font-medium">khaled.mansour@pib.ps</p>
+                  <p className="font-medium">{profileData.email}</p>
                 </div>
               </div>
               <Separator />
@@ -65,7 +112,7 @@ const Profile = () => {
                 <Phone className="h-5 w-5 text-muted-foreground" />
                 <div>
                   <p className="text-sm text-muted-foreground">رقم الهاتف</p>
-                  <p className="font-medium" dir="ltr">+970 599 123 456</p>
+                  <p className="font-medium" dir="ltr">{profileData.phone}</p>
                 </div>
               </div>
               <Separator />
@@ -73,7 +120,7 @@ const Profile = () => {
                 <Building className="h-5 w-5 text-muted-foreground" />
                 <div>
                   <p className="text-sm text-muted-foreground">القسم</p>
-                  <p className="font-medium">خدمة العملاء - الفرع الرئيسي</p>
+                  <p className="font-medium">{profileData.department}</p>
                 </div>
               </div>
               <Separator />
@@ -81,7 +128,7 @@ const Profile = () => {
                 <Calendar className="h-5 w-5 text-muted-foreground" />
                 <div>
                   <p className="text-sm text-muted-foreground">تاريخ الانضمام</p>
-                  <p className="font-medium">15 يناير 2020</p>
+                  <p className="font-medium">{profileData.joinDate}</p>
                 </div>
               </div>
             </CardContent>
@@ -152,6 +199,74 @@ const Profile = () => {
           </Card>
         </div>
       </main>
+
+      {/* Edit Profile Dialog */}
+      <Dialog open={isEditing} onOpenChange={setIsEditing}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle>تعديل الملف الشخصي</DialogTitle>
+            <DialogDescription>
+              قم بتحديث معلوماتك الشخصية أدناه
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="name">الاسم الكامل</Label>
+              <Input
+                id="name"
+                value={editedData.name}
+                onChange={(e) => setEditedData({ ...editedData, name: e.target.value })}
+                placeholder="أدخل اسمك الكامل"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="email">البريد الإلكتروني</Label>
+              <Input
+                id="email"
+                type="email"
+                value={editedData.email}
+                onChange={(e) => setEditedData({ ...editedData, email: e.target.value })}
+                placeholder="أدخل بريدك الإلكتروني"
+                dir="ltr"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="phone">رقم الهاتف</Label>
+              <Input
+                id="phone"
+                value={editedData.phone}
+                onChange={(e) => setEditedData({ ...editedData, phone: e.target.value })}
+                placeholder="أدخل رقم هاتفك"
+                dir="ltr"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="department">القسم</Label>
+              <Input
+                id="department"
+                value={editedData.department}
+                onChange={(e) => setEditedData({ ...editedData, department: e.target.value })}
+                placeholder="أدخل اسم القسم"
+              />
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={handleCancel} className="gap-2">
+              <X className="h-4 w-4" />
+              إلغاء
+            </Button>
+            <Button onClick={handleSave} className="gap-2">
+              <Save className="h-4 w-4" />
+              حفظ التغييرات
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

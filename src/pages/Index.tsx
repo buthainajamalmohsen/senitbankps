@@ -20,6 +20,7 @@ import { SystemHealth } from "@/components/dashboard/SystemHealth";
 import { ConversationEvaluation } from "@/components/dashboard/ConversationEvaluation";
 import { TeamManagement } from "@/components/dashboard/TeamManagement";
 import { SettingsPage } from "@/components/dashboard/SettingsPage";
+import { ConversationsPage } from "@/components/dashboard/ConversationsPage";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Footer } from "@/components/layout/Footer";
 
@@ -115,7 +116,7 @@ const Index = () => {
           )}
           {activeTab === "performance" && <EmployeePerformance />}
           {activeTab === "alerts" && <SmartAlerts />}
-          {activeTab === "conversations" && <ConversationsPlaceholder />}
+          {activeTab === "conversations" && <ConversationsPage />}
           {activeTab === "team" && <TeamManagement />}
           {activeTab === "settings" && <SettingsPage />}
         </main>
@@ -229,20 +230,6 @@ function AnalyticsContent() {
           </div>
         </TabsContent>
       </Tabs>
-    </div>
-  );
-}
-
-function ConversationsPlaceholder() {
-  return (
-    <div className="flex h-[400px] items-center justify-center rounded-lg border border-border bg-card">
-      <div className="text-center">
-        <MessageSquare className="mx-auto h-12 w-12 text-muted-foreground" />
-        <h3 className="mt-4 text-lg font-bold">إدارة المحادثات</h3>
-        <p className="mt-2 text-muted-foreground">
-          استعرض وإدارة جميع محادثات العملاء من مكان واحد
-        </p>
-      </div>
     </div>
   );
 }
