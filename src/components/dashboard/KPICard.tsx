@@ -38,7 +38,7 @@ export function KPICard({
   return (
     <div
       className={cn(
-        "card-hover rounded-lg border p-5 shadow-card",
+        "card-hover hover-lift rounded-lg border p-5 shadow-card animate-slide-up",
         variantStyles[variant]
       )}
     >
@@ -46,11 +46,11 @@ export function KPICard({
         <div className="flex-1 space-y-1">
           <p className="text-sm font-medium text-muted-foreground">{title}</p>
           <div className="flex items-baseline gap-2">
-            <p className="text-3xl font-bold tracking-tight">{value}</p>
+            <p className="text-3xl font-bold tracking-tight gradient-text">{value}</p>
             {trend && (
               <span
                 className={cn(
-                  "flex items-center text-sm font-medium",
+                  "flex items-center text-sm font-medium animate-bounce-soft",
                   trend.isPositive ? "text-positive" : "text-negative"
                 )}
               >
@@ -64,7 +64,7 @@ export function KPICard({
         </div>
         <div
           className={cn(
-            "flex h-12 w-12 items-center justify-center rounded-lg",
+            "flex h-12 w-12 items-center justify-center rounded-lg hover-scale transition-all duration-300",
             iconVariantStyles[variant]
           )}
         >

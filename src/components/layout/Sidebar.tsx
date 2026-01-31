@@ -38,23 +38,23 @@ export function Sidebar({ activeTab, onTabChange }: SidebarProps) {
   return (
     <aside
       className={cn(
-        "flex h-screen flex-col border-l border-border bg-sidebar transition-all duration-300",
+        "flex h-screen flex-col border-l border-border bg-sidebar transition-all duration-500 ease-out",
         collapsed ? "w-[72px]" : "w-[260px]"
       )}
     >
       {/* Logo & Brand */}
       <div className="flex h-16 items-center justify-between border-b border-sidebar-border px-4">
         {!collapsed && (
-          <div className="flex items-center gap-3">
-            <img src={pibLogo} alt="PIB Logo" className="h-10 w-10 object-contain" />
+          <div className="flex items-center gap-3 animate-fade-in">
+            <img src={pibLogo} alt="PIB Logo" className="h-10 w-10 object-contain hover-scale" />
             <div>
-              <h1 className="text-base font-bold text-sidebar-foreground">SentiBank</h1>
+              <h1 className="text-base font-bold text-sidebar-foreground gradient-text">SentiBank</h1>
               <p className="text-xs text-muted-foreground">البنك الإسلامي الفلسطيني</p>
             </div>
           </div>
         )}
         {collapsed && (
-          <img src={pibLogo} alt="PIB Logo" className="mx-auto h-10 w-10 object-contain" />
+          <img src={pibLogo} alt="PIB Logo" className="mx-auto h-10 w-10 object-contain hover-scale animate-scale-up" />
         )}
       </div>
 
@@ -70,15 +70,15 @@ export function Sidebar({ activeTab, onTabChange }: SidebarProps) {
               variant="ghost"
               onClick={() => onTabChange(item.id)}
               className={cn(
-                "w-full justify-start gap-3 px-3 py-2.5 font-medium transition-all",
+                "w-full justify-start gap-3 px-3 py-2.5 font-medium transition-all duration-300 ripple",
                 collapsed && "justify-center px-2",
                 isActive
-                  ? "bg-sidebar-primary text-sidebar-primary-foreground hover:bg-sidebar-primary/90"
-                  : "text-sidebar-foreground hover:bg-sidebar-accent"
+                  ? "bg-sidebar-primary text-sidebar-primary-foreground hover:bg-sidebar-primary/90 hover-glow"
+                  : "text-sidebar-foreground hover:bg-sidebar-accent hover:translate-x-1"
               )}
             >
-              <Icon className={cn("h-5 w-5 shrink-0", isActive && "text-current")} />
-              {!collapsed && <span>{item.label}</span>}
+              <Icon className={cn("h-5 w-5 shrink-0 transition-transform duration-300", isActive && "text-current animate-bounce-soft")} />
+              {!collapsed && <span className="transition-all duration-300">{item.label}</span>}
             </Button>
           );
         })}
@@ -90,9 +90,9 @@ export function Sidebar({ activeTab, onTabChange }: SidebarProps) {
           variant="ghost"
           size="sm"
           onClick={() => setCollapsed(!collapsed)}
-          className="w-full justify-center text-muted-foreground hover:text-foreground"
+          className="w-full justify-center text-muted-foreground hover:text-foreground transition-all duration-300 hover:bg-sidebar-accent"
         >
-          {collapsed ? <ChevronLeft className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+          {collapsed ? <ChevronLeft className="h-4 w-4 transition-transform duration-300 hover:scale-125" /> : <ChevronRight className="h-4 w-4 transition-transform duration-300 hover:scale-125" />}
         </Button>
       </div>
     </aside>
