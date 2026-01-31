@@ -479,7 +479,7 @@ export function ConversationsPage() {
                 <SelectContent className="bg-popover">
                   <SelectItem value="all">جميع القنوات</SelectItem>
                   <SelectItem value="whatsapp">واتساب</SelectItem>
-                  <SelectItem value="facebook">فيسبوك</SelectItem>
+                  <SelectItem value="facebook">ماسنجر</SelectItem>
                   <SelectItem value="instagram">إنستغرام</SelectItem>
                   <SelectItem value="livechat">المحادثة المباشرة</SelectItem>
                 </SelectContent>

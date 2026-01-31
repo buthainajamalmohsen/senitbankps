@@ -16,7 +16,7 @@ const data = [
     responseTime: 2.5,
   },
   {
-    channel: "فيسبوك",
+    channel: "ماسنجر",
     messages: 98,
     satisfaction: 82,
     responseTime: 3.1,
