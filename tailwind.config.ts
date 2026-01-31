@@ -113,8 +113,8 @@ export default {
 		},
 		fontFamily: {
 			sans: [
-				'Cairo',
-				'IBM Plex Sans Arabic',
+				'Tajawal',
+				'Readex Pro',
 				'ui-sans-serif',
 				'system-ui',
 				'-apple-system',
