@@ -1,4 +1,4 @@
-import { MessageCircle, Facebook, MessagesSquare, Instagram } from "lucide-react";
+import { MessageCircle, Send, MessagesSquare, Instagram } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export type ChannelType = "whatsapp" | "facebook" | "instagram" | "livechat";
@@ -16,9 +16,9 @@ const channelConfig: Record<ChannelType, { label: string; icon: typeof MessageCi
     className: "bg-[hsl(145,70%,45%)]/15 text-[hsl(145,70%,40%)]",
   },
   facebook: {
-    label: "فيسبوك",
-    icon: Facebook,
-    className: "bg-[hsl(220,90%,55%)]/15 text-[hsl(220,90%,50%)]",
+    label: "ماسنجر",
+    icon: Send,
+    className: "bg-[hsl(280,80%,55%)]/15 text-[hsl(280,80%,50%)]",
   },
   instagram: {
     label: "إنستغرام",
