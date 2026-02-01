@@ -1,9 +1,10 @@
-import { Bell, Search, User, MessageSquare, AlertTriangle, CheckCircle } from "lucide-react";
+import { Bell, Search, User, MessageSquare, AlertTriangle, CheckCircle, Shield } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Badge } from "@/components/ui/badge";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "@/hooks/useAuth";
 import {
   Popover,
   PopoverContent,
@@ -56,6 +57,16 @@ const notifications = [
 
 export function Header({ title, subtitle }: HeaderProps) {
   const navigate = useNavigate();
+  const { profile, role } = useAuth();
+
+  const getRoleLabel = () => {
+    switch (role) {
+      case "admin": return "مشرف عام";
+      case "supervisor": return "مشرف";
+      case "agent": return "موظف خدمة العملاء";
+      default: return "";
+    }
+  };
 
   const getNotificationIcon = (type: "urgent" | "message" | "success") => {
     switch (type) {
@@ -146,8 +157,8 @@ export function Header({ title, subtitle }: HeaderProps) {
             <User className="h-5 w-5" />
           </div>
           <div className="hidden text-right md:block">
-            <p className="text-sm font-medium">خالد منصور</p>
-            <p className="text-xs text-muted-foreground">مدير خدمة العملاء</p>
+            <p className="text-sm font-medium">{profile?.full_name || "مستخدم"}</p>
+            <p className="text-xs text-muted-foreground">{getRoleLabel()}</p>
           </div>
         </button>
       </div>
