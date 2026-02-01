@@ -90,9 +90,14 @@ export function Header({ title, subtitle }: HeaderProps) {
           <PopoverTrigger asChild>
             <Button variant="ghost" size="icon" className="relative">
               <Bell className="h-5 w-5" />
-              <Badge className="absolute -left-1 -top-1 h-5 w-5 rounded-full p-0 text-xs">
-                {notifications.length}
-              </Badge>
+              {notifications.length > 0 && (
+                <span className="absolute -left-1 -top-1 flex h-5 w-5 items-center justify-center">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-destructive opacity-75" />
+                  <Badge className="relative h-5 w-5 rounded-full p-0 text-xs" variant="destructive">
+                    {notifications.length}
+                  </Badge>
+                </span>
+              )}
             </Button>
           </PopoverTrigger>
           <PopoverContent align="end" className="w-80 p-0">
