@@ -91,11 +91,11 @@ export function Header({ title, subtitle }: HeaderProps) {
             <Button variant="ghost" size="icon" className="relative">
               <Bell className="h-5 w-5" />
               {notifications.length > 0 && (
-                <span className="absolute -left-1 -top-1 flex h-5 w-5 items-center justify-center">
+                <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center">
                   <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-destructive opacity-75" />
-                  <Badge className="relative h-5 w-5 rounded-full p-0 text-xs" variant="destructive">
+                  <span className="relative flex h-5 w-5 items-center justify-center rounded-full bg-destructive text-[10px] font-bold text-destructive-foreground">
                     {notifications.length}
-                  </Badge>
+                  </span>
                 </span>
               )}
             </Button>
