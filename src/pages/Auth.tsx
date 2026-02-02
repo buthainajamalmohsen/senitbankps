@@ -9,7 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Loader2, AlertCircle, CheckCircle } from "lucide-react";
-import pibLogo from "@/assets/pib-logo.png";
+import pibLogo from "@/assets/pib-logo-official.jpg";
 
 const emailSchema = z.string().email("البريد الإلكتروني غير صالح");
 const passwordSchema = z.string().min(6, "كلمة المرور يجب أن تكون 6 أحرف على الأقل");
@@ -117,10 +117,10 @@ export default function Auth() {
     <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-background to-muted p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-primary/10">
-            <img src={pibLogo} alt="PIB Logo" className="h-12 w-12 object-contain" />
+          <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center overflow-hidden rounded-full bg-background">
+            <img src={pibLogo} alt="PIB Logo" className="h-16 w-16 object-contain" />
           </div>
-          <CardTitle className="text-2xl">بنك فلسطين الإسلامي</CardTitle>
+          <CardTitle className="text-2xl">البنك الإسلامي الفلسطيني</CardTitle>
           <CardDescription>نظام إدارة خدمة العملاء</CardDescription>
         </CardHeader>
         <CardContent>
