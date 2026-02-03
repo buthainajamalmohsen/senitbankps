@@ -1,7 +1,7 @@
 import { ReactNode } from "react";
 import { useAuth } from "@/hooks/useAuth";
 
-type AppRole = "admin" | "supervisor" | "agent";
+type AppRole = "admin" | "manager" | "employee";
 
 interface RoleGateProps {
   children: ReactNode;

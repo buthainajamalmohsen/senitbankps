@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState, ReactNode } from "react
 import { User, Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
-type AppRole = "admin" | "supervisor" | "agent";
+type AppRole = "admin" | "manager" | "employee";
 
 interface Profile {
   id: string;
@@ -132,8 +132,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     
     const roleHierarchy: Record<AppRole, number> = {
       admin: 3,
-      supervisor: 2,
-      agent: 1,
+      manager: 2,
+      employee: 1,
     };
 
     if (Array.isArray(requiredRole)) {
