@@ -62,8 +62,8 @@ export function Header({ title, subtitle }: HeaderProps) {
   const getRoleLabel = () => {
     switch (role) {
       case "admin": return "مشرف عام";
-      case "supervisor": return "مشرف";
-      case "agent": return "موظف خدمة العملاء";
+      case "manager": return "مدير";
+      case "employee": return "موظف";
       default: return "";
     }
   };
