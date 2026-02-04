@@ -14,6 +14,48 @@ export type Database = {
   }
   public: {
     Tables: {
+      conversations: {
+        Row: {
+          channel: string
+          created_at: string
+          customer_name: string
+          id: string
+          resolved_at: string | null
+          response_time_minutes: number | null
+          satisfaction_score: number | null
+          sentiment: string | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          channel?: string
+          created_at?: string
+          customer_name: string
+          id?: string
+          resolved_at?: string | null
+          response_time_minutes?: number | null
+          satisfaction_score?: number | null
+          sentiment?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          channel?: string
+          created_at?: string
+          customer_name?: string
+          id?: string
+          resolved_at?: string | null
+          response_time_minutes?: number | null
+          satisfaction_score?: number | null
+          sentiment?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           avatar_url: string | null

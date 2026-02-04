@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { User, Mail, Phone, Building, Shield, Calendar, Edit, Save, X, Loader2 } from "lucide-react";
+import { User, Mail, Building, Shield, Calendar, Edit, Save, X, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +11,8 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
+import { AvatarUpload } from "@/components/profile/AvatarUpload";
+import { PerformanceStats } from "@/components/profile/PerformanceStats";
 import {
   Dialog,
   DialogContent,
@@ -56,11 +58,19 @@ const Profile = () => {
   const { user, profile, role, loading } = useAuth();
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [editedData, setEditedData] = useState<EditedData>({
     full_name: "",
     email: "",
     department: "",
   });
+
+  // Update avatar URL when profile loads
+  useEffect(() => {
+    if (profile?.avatar_url) {
+      setAvatarUrl(profile.avatar_url);
+    }
+  }, [profile]);
 
   // Update edited data when profile loads
   useEffect(() => {
@@ -169,17 +179,12 @@ const Profile = () => {
         <Card className="mb-6">
           <CardContent className="pt-6">
             <div className="flex flex-col items-center gap-4 md:flex-row md:items-start md:gap-6">
-              <div className="flex h-24 w-24 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                {profile.avatar_url ? (
-                  <img 
-                    src={profile.avatar_url} 
-                    alt={profile.full_name}
-                    className="h-24 w-24 rounded-full object-cover"
-                  />
-                ) : (
-                  <User className="h-12 w-12" />
-                )}
-              </div>
+              <AvatarUpload
+                userId={user.id}
+                currentAvatarUrl={avatarUrl}
+                fullName={profile.full_name}
+                onUploadComplete={setAvatarUrl}
+              />
               <div className="flex-1 text-center md:text-right">
                 <h1 className="text-2xl font-bold">{profile.full_name}</h1>
                 <p className="text-muted-foreground">{profile.department || "خدمة العملاء"}</p>
@@ -263,32 +268,8 @@ const Profile = () => {
             </CardContent>
           </Card>
 
-          {/* Performance Summary - Placeholder for future implementation */}
-          <Card className="md:col-span-2">
-            <CardHeader>
-              <CardTitle>ملخص الأداء</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="grid gap-4 sm:grid-cols-4">
-                <div className="rounded-lg bg-muted/50 p-4 text-center">
-                  <p className="text-3xl font-bold text-primary">-</p>
-                  <p className="text-sm text-muted-foreground">محادثة هذا الشهر</p>
-                </div>
-                <div className="rounded-lg bg-muted/50 p-4 text-center">
-                  <p className="text-3xl font-bold text-primary">-</p>
-                  <p className="text-sm text-muted-foreground">معدل الرضا</p>
-                </div>
-                <div className="rounded-lg bg-muted/50 p-4 text-center">
-                  <p className="text-3xl font-bold text-primary">-</p>
-                  <p className="text-sm text-muted-foreground">متوسط وقت الاستجابة</p>
-                </div>
-                <div className="rounded-lg bg-muted/50 p-4 text-center">
-                  <p className="text-3xl font-bold text-primary">-</p>
-                  <p className="text-sm text-muted-foreground">تقييم الأداء</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+          {/* Performance Summary */}
+          <PerformanceStats userId={user.id} />
         </div>
       </main>
 
