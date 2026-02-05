@@ -5,6 +5,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { Badge } from "@/components/ui/badge";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
+import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import {
   Popover,
   PopoverContent,
@@ -153,9 +154,14 @@ export function Header({ title, subtitle }: HeaderProps) {
           onClick={() => navigate("/profile")}
           className="flex items-center gap-3 rounded-lg border border-border bg-card px-3 py-2 transition-colors hover:bg-accent"
         >
-          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-primary-foreground">
-            <User className="h-5 w-5" />
-          </div>
+          <Avatar className="h-9 w-9">
+            {profile?.avatar_url ? (
+              <AvatarImage src={profile.avatar_url} alt={profile?.full_name || "صورة المستخدم"} />
+            ) : null}
+            <AvatarFallback className="bg-primary text-primary-foreground">
+              {profile?.full_name ? profile.full_name.charAt(0).toUpperCase() : <User className="h-5 w-5" />}
+            </AvatarFallback>
+          </Avatar>
           <div className="hidden text-right md:block">
             <p className="text-sm font-medium">{profile?.full_name || "مستخدم"}</p>
             <p className="text-xs text-muted-foreground">{getRoleLabel()}</p>
