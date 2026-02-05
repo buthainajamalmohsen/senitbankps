@@ -18,47 +18,143 @@ interface HeaderProps {
   subtitle?: string;
 }
 
-const notifications = [
+type NotificationType = "urgent" | "message" | "success";
+
+interface Notification {
+  id: number;
+  type: NotificationType;
+  title: string;
+  message: string;
+  time: string;
+}
+
+// إشعارات المشرف العام (Admin)
+const adminNotifications: Notification[] = [
   {
     id: 1,
-    type: "urgent" as const,
-    title: "تنبيه عاجل",
-    message: "عميل غاضب ينتظر الرد منذ 15 دقيقة",
+    type: "urgent",
+    title: "تنبيه أمني",
+    message: "محاولة دخول مشبوهة تم رصدها على النظام",
     time: "منذ 2 دقيقة",
   },
   {
     id: 2,
-    type: "message" as const,
-    title: "رسالة جديدة",
-    message: "محمد أحمد أرسل استفساراً عن القروض",
+    type: "message",
+    title: "طلب ترقية",
+    message: "طلب ترقية موظف أحمد حسن إلى مدير ينتظر الموافقة",
+    time: "منذ 10 دقائق",
+  },
+  {
+    id: 3,
+    type: "urgent",
+    title: "تقرير الأداء الشهري",
+    message: "انخفاض في أداء قسم خدمة العملاء بنسبة 15%",
+    time: "منذ 30 دقيقة",
+  },
+  {
+    id: 4,
+    type: "success",
+    title: "نسخة احتياطية",
+    message: "تم إنشاء نسخة احتياطية للنظام بنجاح",
+    time: "منذ ساعة",
+  },
+  {
+    id: 5,
+    type: "message",
+    title: "موظف جديد",
+    message: "تم تسجيل موظف جديد: سارة محمود - بانتظار التفعيل",
+    time: "منذ ساعتين",
+  },
+];
+
+// إشعارات المدير (Manager)
+const managerNotifications: Notification[] = [
+  {
+    id: 1,
+    type: "urgent",
+    title: "حالة حرجة",
+    message: "عميل VIP ينتظر الرد منذ 20 دقيقة",
+    time: "منذ 2 دقيقة",
+  },
+  {
+    id: 2,
+    type: "message",
+    title: "طلب مساعدة",
+    message: "الموظف سارة تطلب مساعدة في محادثة معقدة",
     time: "منذ 5 دقائق",
   },
   {
     id: 3,
-    type: "success" as const,
-    title: "تم الحل",
-    message: "تم حل مشكلة العميل فاطمة علي بنجاح",
-    time: "منذ 10 دقائق",
-  },
-  {
-    id: 4,
-    type: "urgent" as const,
+    type: "urgent",
     title: "تقييم سلبي",
-    message: "محادثة جديدة تحتاج مراجعة - تقييم 2/5",
+    message: "محادثة تحتاج مراجعة عاجلة - تقييم 1/5",
     time: "منذ 15 دقيقة",
   },
   {
+    id: 4,
+    type: "success",
+    title: "إنجاز الفريق",
+    message: "الفريق حقق هدف الاستجابة لهذا الأسبوع",
+    time: "منذ 30 دقيقة",
+  },
+  {
     id: 5,
-    type: "message" as const,
-    title: "طلب مساعدة",
-    message: "موظف سارة تطلب مساعدة في محادثة",
-    time: "منذ 20 دقيقة",
+    type: "message",
+    title: "تقرير يومي",
+    message: "تقرير أداء الفريق اليومي جاهز للمراجعة",
+    time: "منذ ساعة",
   },
 ];
+
+// إشعارات الموظف (Employee)
+const employeeNotifications: Notification[] = [
+  {
+    id: 1,
+    type: "message",
+    title: "رسالة جديدة",
+    message: "محمد أحمد أرسل استفساراً عن القروض",
+    time: "منذ 2 دقيقة",
+  },
+  {
+    id: 2,
+    type: "urgent",
+    title: "عميل ينتظر",
+    message: "العميل فاطمة علي ينتظر ردك منذ 10 دقائق",
+    time: "منذ 5 دقائق",
+  },
+  {
+    id: 3,
+    type: "success",
+    title: "تقييم إيجابي",
+    message: "حصلت على تقييم 5/5 من العميل أحمد",
+    time: "منذ 15 دقيقة",
+  },
+  {
+    id: 4,
+    type: "message",
+    title: "تذكير",
+    message: "لديك 3 محادثات مفتوحة تحتاج متابعة",
+    time: "منذ 30 دقيقة",
+  },
+];
+
+const getNotificationsByRole = (role: string | null): Notification[] => {
+  switch (role) {
+    case "admin":
+      return adminNotifications;
+    case "manager":
+      return managerNotifications;
+    case "employee":
+    default:
+      return employeeNotifications;
+  }
+};
 
 export function Header({ title, subtitle }: HeaderProps) {
   const navigate = useNavigate();
   const { profile, role } = useAuth();
+  
+  const notifications = getNotificationsByRole(role);
 
   const getRoleLabel = () => {
     switch (role) {
