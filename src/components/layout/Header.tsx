@@ -1,4 +1,4 @@
-import { Bell, Search, User, MessageSquare, AlertTriangle, CheckCircle, Shield } from "lucide-react";
+ import { Bell, Search, User, MessageSquare, AlertTriangle, CheckCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -11,150 +11,25 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { ScrollArea } from "@/components/ui/scroll-area";
+ import { ScrollArea } from "@/components/ui/scroll-area";
+ import { useNotifications } from "@/hooks/useNotifications";
+ import { formatDistanceToNow } from "date-fns";
+ import { ar } from "date-fns/locale";
 
 interface HeaderProps {
   title: string;
   subtitle?: string;
 }
 
-type NotificationType = "urgent" | "message" | "success";
+ interface HeaderProps {
+   title: string;
+   subtitle?: string;
+ }
 
-interface Notification {
-  id: number;
-  type: NotificationType;
-  title: string;
-  message: string;
-  time: string;
-}
-
-// إشعارات المشرف العام (Admin)
-const adminNotifications: Notification[] = [
-  {
-    id: 1,
-    type: "urgent",
-    title: "تنبيه أمني",
-    message: "محاولة دخول مشبوهة تم رصدها على النظام",
-    time: "منذ 2 دقيقة",
-  },
-  {
-    id: 2,
-    type: "message",
-    title: "طلب ترقية",
-    message: "طلب ترقية موظف أحمد حسن إلى مدير ينتظر الموافقة",
-    time: "منذ 10 دقائق",
-  },
-  {
-    id: 3,
-    type: "urgent",
-    title: "تقرير الأداء الشهري",
-    message: "انخفاض في أداء قسم خدمة العملاء بنسبة 15%",
-    time: "منذ 30 دقيقة",
-  },
-  {
-    id: 4,
-    type: "success",
-    title: "نسخة احتياطية",
-    message: "تم إنشاء نسخة احتياطية للنظام بنجاح",
-    time: "منذ ساعة",
-  },
-  {
-    id: 5,
-    type: "message",
-    title: "موظف جديد",
-    message: "تم تسجيل موظف جديد: سارة محمود - بانتظار التفعيل",
-    time: "منذ ساعتين",
-  },
-];
-
-// إشعارات المدير (Manager)
-const managerNotifications: Notification[] = [
-  {
-    id: 1,
-    type: "urgent",
-    title: "حالة حرجة",
-    message: "عميل VIP ينتظر الرد منذ 20 دقيقة",
-    time: "منذ 2 دقيقة",
-  },
-  {
-    id: 2,
-    type: "message",
-    title: "طلب مساعدة",
-    message: "الموظف سارة تطلب مساعدة في محادثة معقدة",
-    time: "منذ 5 دقائق",
-  },
-  {
-    id: 3,
-    type: "urgent",
-    title: "تقييم سلبي",
-    message: "محادثة تحتاج مراجعة عاجلة - تقييم 1/5",
-    time: "منذ 15 دقيقة",
-  },
-  {
-    id: 4,
-    type: "success",
-    title: "إنجاز الفريق",
-    message: "الفريق حقق هدف الاستجابة لهذا الأسبوع",
-    time: "منذ 30 دقيقة",
-  },
-  {
-    id: 5,
-    type: "message",
-    title: "تقرير يومي",
-    message: "تقرير أداء الفريق اليومي جاهز للمراجعة",
-    time: "منذ ساعة",
-  },
-];
-
-// إشعارات الموظف (Employee)
-const employeeNotifications: Notification[] = [
-  {
-    id: 1,
-    type: "message",
-    title: "رسالة جديدة",
-    message: "محمد أحمد أرسل استفساراً عن القروض",
-    time: "منذ 2 دقيقة",
-  },
-  {
-    id: 2,
-    type: "urgent",
-    title: "عميل ينتظر",
-    message: "العميل فاطمة علي ينتظر ردك منذ 10 دقائق",
-    time: "منذ 5 دقائق",
-  },
-  {
-    id: 3,
-    type: "success",
-    title: "تقييم إيجابي",
-    message: "حصلت على تقييم 5/5 من العميل أحمد",
-    time: "منذ 15 دقيقة",
-  },
-  {
-    id: 4,
-    type: "message",
-    title: "تذكير",
-    message: "لديك 3 محادثات مفتوحة تحتاج متابعة",
-    time: "منذ 30 دقيقة",
-  },
-];
-
-const getNotificationsByRole = (role: string | null): Notification[] => {
-  switch (role) {
-    case "admin":
-      return adminNotifications;
-    case "manager":
-      return managerNotifications;
-    case "employee":
-    default:
-      return employeeNotifications;
-  }
-};
-
-export function Header({ title, subtitle }: HeaderProps) {
+ export function Header({ title, subtitle }: HeaderProps) {
   const navigate = useNavigate();
   const { profile, role } = useAuth();
-  
-  const notifications = getNotificationsByRole(role);
+   const { notifications, unreadCount, markAsRead, markAllAsRead, loading } = useNotifications();
 
   const getRoleLabel = () => {
     switch (role) {
@@ -198,11 +73,11 @@ export function Header({ title, subtitle }: HeaderProps) {
           <PopoverTrigger asChild>
             <Button variant="ghost" size="icon" className="relative">
               <Bell className="h-5 w-5" />
-              {notifications.length > 0 && (
+               {unreadCount > 0 && (
                 <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center">
                   <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-destructive opacity-75" />
                   <span className="relative flex h-5 w-5 items-center justify-center rounded-full bg-destructive text-[10px] font-bold text-destructive-foreground">
-                    {notifications.length}
+                     {unreadCount}
                   </span>
                 </span>
               )}
@@ -212,26 +87,52 @@ export function Header({ title, subtitle }: HeaderProps) {
             <div className="border-b border-border p-4">
               <div className="flex items-center justify-between">
                 <h3 className="font-bold">الإشعارات</h3>
-                <Button variant="ghost" size="sm" className="text-xs text-muted-foreground">
+                 <Button 
+                   variant="ghost" 
+                   size="sm" 
+                   className="text-xs text-muted-foreground"
+                   onClick={markAllAsRead}
+                   disabled={unreadCount === 0}
+                 >
                   تحديد الكل كمقروء
                 </Button>
               </div>
             </div>
             <ScrollArea className="h-[300px]">
               <div className="divide-y divide-border">
-                {notifications.map((notification) => (
+                 {loading ? (
+                   <div className="flex items-center justify-center p-8">
+                     <span className="text-sm text-muted-foreground">جاري التحميل...</span>
+                   </div>
+                 ) : notifications.length === 0 ? (
+                   <div className="flex items-center justify-center p-8">
+                     <span className="text-sm text-muted-foreground">لا توجد إشعارات</span>
+                   </div>
+                 ) : (
+                   notifications.map((notification) => (
                   <div
                     key={notification.id}
-                    className="flex cursor-pointer gap-3 p-4 transition-colors hover:bg-muted/50"
+                     className={`flex cursor-pointer gap-3 p-4 transition-colors hover:bg-muted/50 ${
+                       !notification.is_read ? "bg-muted/30" : ""
+                     }`}
+                     onClick={() => markAsRead(notification.id)}
                   >
                     <div className="mt-1">{getNotificationIcon(notification.type)}</div>
                     <div className="flex-1 space-y-1">
-                      <p className="text-sm font-medium">{notification.title}</p>
+                       <p className={`text-sm ${!notification.is_read ? "font-bold" : "font-medium"}`}>
+                         {notification.title}
+                       </p>
                       <p className="text-xs text-muted-foreground">{notification.message}</p>
-                      <p className="text-xs text-muted-foreground">{notification.time}</p>
+                       <p className="text-xs text-muted-foreground">
+                         {formatDistanceToNow(new Date(notification.created_at), {
+                           addSuffix: true,
+                           locale: ar,
+                         })}
+                       </p>
                     </div>
                   </div>
-                ))}
+                   ))
+                 )}
               </div>
             </ScrollArea>
             <div className="border-t border-border p-2">
