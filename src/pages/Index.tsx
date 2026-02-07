@@ -23,6 +23,12 @@ import { SettingsPage } from "@/components/dashboard/SettingsPage";
 import { ConversationsPage } from "@/components/dashboard/ConversationsPage";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Footer } from "@/components/layout/Footer";
+import { SentimentTimeFilter } from "@/components/dashboard/SentimentTimeFilter";
+import { CommonProblemsChart } from "@/components/dashboard/CommonProblemsChart";
+import { ResponseTimeChart } from "@/components/dashboard/ResponseTimeChart";
+import { CustomerSatisfactionTrend } from "@/components/dashboard/CustomerSatisfactionTrend";
+import { PeakHoursChart } from "@/components/dashboard/PeakHoursChart";
+import { ResolutionRateChart } from "@/components/dashboard/ResolutionRateChart";
 
 const sampleEvaluation = {
   overallScore: 87,
@@ -199,11 +205,16 @@ function AnalyticsContent() {
       <Tabs defaultValue="sentiment" className="w-full">
         <TabsList className="mb-6 w-full justify-start">
           <TabsTrigger value="sentiment">تحليل المشاعر</TabsTrigger>
-          <TabsTrigger value="advanced">الإحصائيات المتقدمة</TabsTrigger>
+          <TabsTrigger value="problems">المشاكل الشائعة</TabsTrigger>
+          <TabsTrigger value="performance">الأداء</TabsTrigger>
           <TabsTrigger value="benchmark">المقارنة المعيارية</TabsTrigger>
         </TabsList>
 
         <TabsContent value="sentiment" className="space-y-6">
+          {/* Sentiment with Time Filter */}
+          <SentimentTimeFilter />
+          
+          {/* Original Charts */}
           <div className="grid gap-6 lg:grid-cols-3">
             <div className="lg:col-span-2">
               <SentimentChart />
@@ -213,7 +224,19 @@ function AnalyticsContent() {
           <ChannelPerformance />
         </TabsContent>
 
-        <TabsContent value="advanced">
+        <TabsContent value="problems" className="space-y-6">
+          <div className="grid gap-6 lg:grid-cols-2">
+            <CommonProblemsChart />
+            <ResolutionRateChart />
+          </div>
+          <div className="grid gap-6 lg:grid-cols-2">
+            <ResponseTimeChart />
+            <PeakHoursChart />
+          </div>
+        </TabsContent>
+
+        <TabsContent value="performance" className="space-y-6">
+          <CustomerSatisfactionTrend />
           <div className="grid gap-6 lg:grid-cols-2">
             <EmployeePerformance />
             <SmartAlerts />
