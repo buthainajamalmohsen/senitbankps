@@ -17,7 +17,6 @@ import { AlertCard } from "@/components/dashboard/AlertCard";
 import { EmployeePerformance } from "@/components/dashboard/EmployeePerformance";
 import { SmartAlerts } from "@/components/dashboard/SmartAlerts";
 import { SystemHealth } from "@/components/dashboard/SystemHealth";
-import { ConversationEvaluation } from "@/components/dashboard/ConversationEvaluation";
 import { TeamManagement } from "@/components/dashboard/TeamManagement";
 import { SettingsPage } from "@/components/dashboard/SettingsPage";
 import { ConversationsPage } from "@/components/dashboard/ConversationsPage";
@@ -29,31 +28,8 @@ import { ResponseTimeChart } from "@/components/dashboard/ResponseTimeChart";
 import { CustomerSatisfactionTrend } from "@/components/dashboard/CustomerSatisfactionTrend";
 import { PeakHoursChart } from "@/components/dashboard/PeakHoursChart";
 import { ResolutionRateChart } from "@/components/dashboard/ResolutionRateChart";
+import { EmployeeEvaluationList } from "@/components/dashboard/EmployeeEvaluationList";
 
-const sampleEvaluation = {
-  overallScore: 87,
-  serviceQuality: 92,
-  customerSatisfaction: 85,
-  professionalism: 90,
-  empathy: 78,
-  problemResolution: 88,
-  strengths: [
-    "سرعة الاستجابة للعميل خلال دقيقتين",
-    "استخدام لغة مهنية ومهذبة طوال المحادثة",
-    "تقديم حل شامل للمشكلة",
-  ],
-  weaknesses: [
-    "يمكن تحسين التعاطف مع مشاعر العميل",
-    "لم يتم المتابعة للتأكد من رضا العميل",
-  ],
-  recommendations: [
-    "استخدام عبارات التعاطف مثل 'أتفهم إحباطك' في بداية المحادثة",
-    "إضافة سؤال متابعة في نهاية المحادثة للتأكد من حل المشكلة",
-    "تقديم قنوات تواصل إضافية للعميل في حالة الحاجة",
-  ],
-  employeeName: "سارة خليل",
-  conversationTime: "اليوم 10:45 ص",
-};
 
 const recentAlerts = [
   {
@@ -115,11 +91,7 @@ const Index = () => {
         <main className="flex-1 overflow-auto p-6">
           {activeTab === "dashboard" && <DashboardContent />}
           {activeTab === "analytics" && <AnalyticsContent />}
-          {activeTab === "evaluation" && (
-            <div className="rounded-lg border border-border bg-card p-6 shadow-card">
-              <ConversationEvaluation evaluation={sampleEvaluation} />
-            </div>
-          )}
+          {activeTab === "evaluation" && <EmployeeEvaluationList />}
           {activeTab === "performance" && <EmployeePerformance />}
           {activeTab === "alerts" && <SmartAlerts />}
           {activeTab === "conversations" && <ConversationsPage />}
