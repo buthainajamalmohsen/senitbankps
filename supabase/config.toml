@@ -1,4 +1,4 @@
 project_id = "tjdyacecuystxvialfhx"
 
 [functions.evaluate-conversation]
-verify_jwt = true
+verify_jwt = false
