@@ -3,13 +3,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { ChevronDown, Star, MessageSquare, TrendingUp, TrendingDown } from "lucide-react";
+import { ChevronDown, Star, MessageSquare, TrendingUp, TrendingDown, Sparkles, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface MessageEvaluation {
@@ -31,10 +30,15 @@ interface EmployeeEvaluationData {
   avgResponseTime: string;
   trend: number;
   messages: MessageEvaluation[];
+  isLoading?: boolean;
+  aiSummary?: string;
+  strengths?: string[];
+  improvements?: string[];
 }
 
 interface EmployeeEvaluationCardProps {
   employee: EmployeeEvaluationData;
+  onEvaluateWithAI?: (employeeId: string) => void;
 }
 
 const getScoreColor = (score: number) => {
@@ -67,7 +71,7 @@ const getSentimentBadge = (sentiment: "positive" | "neutral" | "negative") => {
   );
 };
 
-export function EmployeeEvaluationCard({ employee }: EmployeeEvaluationCardProps) {
+export function EmployeeEvaluationCard({ employee, onEvaluateWithAI }: EmployeeEvaluationCardProps) {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
@@ -93,7 +97,7 @@ export function EmployeeEvaluationCard({ employee }: EmployeeEvaluationCardProps
                 {/* Overall Score */}
                 <div className="text-center">
                   <div className={cn("text-2xl font-bold", getScoreColor(employee.overallScore))}>
-                    {employee.overallScore.toFixed(1)}
+                    {employee.overallScore > 0 ? employee.overallScore.toFixed(1) : "-"}
                     <span className="text-sm text-muted-foreground">/10</span>
                   </div>
                   <p className="text-xs text-muted-foreground">التقييم العام</p>
@@ -135,67 +139,137 @@ export function EmployeeEvaluationCard({ employee }: EmployeeEvaluationCardProps
         <CollapsibleContent>
           <CardContent className="pt-0">
             <div className="space-y-4">
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <MessageSquare className="h-4 w-4" />
-                <span>آخر الرسائل المُقيّمة</span>
-              </div>
-
-              <div className="space-y-3">
-                {employee.messages.map((msg) => (
-                  <div
-                    key={msg.id}
-                    className="rounded-lg border border-border bg-muted/30 p-4"
+              {/* AI Evaluate Button */}
+              {onEvaluateWithAI && employee.totalConversations > 0 && (
+                <div className="flex items-center justify-between pb-3 border-b border-border">
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <MessageSquare className="h-4 w-4" />
+                    <span>آخر الرسائل المُقيّمة</span>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onEvaluateWithAI(employee.id);
+                    }}
+                    disabled={employee.isLoading}
+                    className="gap-2"
                   >
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="flex-1 space-y-2">
-                        {/* Customer Message */}
-                        <div className="text-sm">
-                          <span className="font-medium text-muted-foreground">العميل: </span>
-                          <span className="text-foreground">"{msg.customerMessage}"</span>
-                        </div>
+                    {employee.isLoading ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Sparkles className="h-4 w-4" />
+                    )}
+                    تقييم بالذكاء الاصطناعي
+                  </Button>
+                </div>
+              )}
 
-                        {/* Employee Response */}
-                        <div className="text-sm">
-                          <span className="font-medium text-muted-foreground">الموظف: </span>
-                          <span className="text-foreground">"{msg.employeeResponse}"</span>
-                        </div>
-
-                        {/* AI Summary */}
-                        <div className="mt-3 rounded-md bg-primary/5 border border-primary/10 p-3">
-                          <p className="text-xs font-medium text-primary mb-1">ملخص الذكاء الاصطناعي:</p>
-                          <p className="text-sm">{msg.summary}</p>
-                        </div>
-                      </div>
-
-                      {/* Score & Sentiment */}
-                      <div className="flex flex-col items-center gap-2">
-                        <div
-                          className={cn(
-                            "flex h-14 w-14 items-center justify-center rounded-full text-white font-bold text-lg",
-                            getScoreBgColor(msg.score)
-                          )}
-                        >
-                          {msg.score}
-                        </div>
-                        <div className="flex items-center gap-0.5">
-                          {[1, 2, 3, 4, 5].map((star) => (
-                            <Star
-                              key={star}
-                              className={cn(
-                                "h-3 w-3",
-                                star <= Math.round(msg.score / 2)
-                                  ? "fill-secondary text-secondary"
-                                  : "text-muted"
-                              )}
-                            />
+              {/* AI Summary */}
+              {employee.aiSummary && (
+                <div className="rounded-lg bg-primary/5 border border-primary/20 p-4">
+                  <div className="flex items-center gap-2 mb-2">
+                    <Sparkles className="h-4 w-4 text-primary" />
+                    <span className="font-medium text-primary">ملخص الذكاء الاصطناعي</span>
+                  </div>
+                  <p className="text-sm mb-3">{employee.aiSummary}</p>
+                  
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {employee.strengths && employee.strengths.length > 0 && (
+                      <div>
+                        <p className="text-xs font-medium text-positive mb-1">نقاط القوة:</p>
+                        <ul className="text-xs space-y-1">
+                          {employee.strengths.map((s, i) => (
+                            <li key={i} className="flex items-start gap-1">
+                              <span className="text-positive">•</span>
+                              <span>{s}</span>
+                            </li>
                           ))}
+                        </ul>
+                      </div>
+                    )}
+                    {employee.improvements && employee.improvements.length > 0 && (
+                      <div>
+                        <p className="text-xs font-medium text-warning mb-1">مجالات التحسين:</p>
+                        <ul className="text-xs space-y-1">
+                          {employee.improvements.map((i, idx) => (
+                            <li key={idx} className="flex items-start gap-1">
+                              <span className="text-warning">•</span>
+                              <span>{i}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Messages */}
+              {employee.messages.length > 0 ? (
+                <div className="space-y-3">
+                  {employee.messages.map((msg) => (
+                    <div
+                      key={msg.id}
+                      className="rounded-lg border border-border bg-muted/30 p-4"
+                    >
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="flex-1 space-y-2">
+                          {/* Customer Message */}
+                          <div className="text-sm">
+                            <span className="font-medium text-muted-foreground">المحادثة: </span>
+                            <span className="text-foreground">{msg.customerMessage}</span>
+                          </div>
+
+                          {/* Employee Response */}
+                          <div className="text-sm">
+                            <span className="font-medium text-muted-foreground">الحالة: </span>
+                            <span className="text-foreground">{msg.employeeResponse}</span>
+                          </div>
+
+                          {/* AI Summary */}
+                          <div className="mt-3 rounded-md bg-primary/5 border border-primary/10 p-3">
+                            <p className="text-xs font-medium text-primary mb-1">ملخص التقييم:</p>
+                            <p className="text-sm">{msg.summary}</p>
+                          </div>
                         </div>
-                        {getSentimentBadge(msg.sentiment)}
+
+                        {/* Score & Sentiment */}
+                        <div className="flex flex-col items-center gap-2">
+                          <div
+                            className={cn(
+                              "flex h-14 w-14 items-center justify-center rounded-full text-white font-bold text-lg",
+                              getScoreBgColor(msg.score)
+                            )}
+                          >
+                            {msg.score}
+                          </div>
+                          <div className="flex items-center gap-0.5">
+                            {[1, 2, 3, 4, 5].map((star) => (
+                              <Star
+                                key={star}
+                                className={cn(
+                                  "h-3 w-3",
+                                  star <= Math.round(msg.score / 2)
+                                    ? "fill-secondary text-secondary"
+                                    : "text-muted"
+                                )}
+                              />
+                            ))}
+                          </div>
+                          {getSentimentBadge(msg.sentiment)}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-8 text-muted-foreground">
+                  <MessageSquare className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                  <p>لا توجد محادثات لهذا الموظف</p>
+                </div>
+              )}
             </div>
           </CardContent>
         </CollapsibleContent>
