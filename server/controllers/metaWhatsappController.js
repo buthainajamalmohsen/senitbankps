@@ -81,7 +81,24 @@ const handleIncomingMessage = async (req, res) => {
     }
 };
 
+const sendMessage = async (req, res) => {
+    const { to, message, conversationId } = req.body;
+
+    if (!to || !message) {
+        return res.status(400).json({ error: 'Missing phone number (to) or message content' });
+    }
+
+    try {
+        const { sendWhatsAppMessage } = require('../services/whatsappService');
+        const result = await sendWhatsAppMessage(to, message, conversationId);
+        res.json({ success: true, result });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+};
+
 module.exports = {
     verifyWebhook,
-    handleIncomingMessage
+    handleIncomingMessage,
+    sendMessage
 };

@@ -1,24 +1,25 @@
 const { openai, supabase } = require('../config');
+const { analyzeArabicSentiment } = require('./bertService');
 
 async function processMessageWithAI(conversationId, message, customerPhone) {
     try {
         console.log(`Processing message for conversation ${conversationId} with AI...`);
 
-        const response = await openai.chat.completions.create({
-            model: "google/gemini-pro",
-            messages: [
-                { role: "system", content: "Analyze the sentiment of this customer message. Return extremely concise analysis." },
-                { role: "user", content: message }
-            ],
-        });
+        // 1. Get high-quality Arabic Sentiment from CamelBERT
+        const sentiment = await analyzeArabicSentiment(message);
+        console.log(`CamelBERT Sentiment: ${sentiment}`);
 
-        const aiAnalysis = response.choices[0]?.message?.content;
-        console.log('AI Analysis:', aiAnalysis);
+        // 2. Update conversation in Supabase with the BERT sentiment
+        const { error: updateError } = await supabase
+            .from('conversations')
+            .update({ sentiment: sentiment })
+            .eq('id', conversationId);
 
-        // Optional: Update conversation with AI insights
-        // await supabase.from('conversations').update({ sentiment: aiAnalysis }).eq('id', conversationId);
+        if (updateError) {
+            console.error('Supabase Update Error:', updateError);
+        }
 
-        return aiAnalysis;
+        return sentiment;
     } catch (error) {
         console.error('AI Processing Error:', error);
         throw error;

@@ -1,7 +1,7 @@
 const axios = require('axios');
 const { whatsapp, supabase } = require('../config');
 
-async function sendWhatsAppMessage(to, message) {
+async function sendWhatsAppMessage(to, message, conversationId = null) {
     try {
         const url = `https://graph.facebook.com/v18.0/${whatsapp.phoneNumberId}/messages`;
 
@@ -21,6 +21,33 @@ async function sendWhatsAppMessage(to, message) {
                 'Content-Type': 'application/json'
             }
         });
+
+        // Log the outgoing message to the database
+        if (response.data) {
+            // If conversationId is not provided, try to find the open conversation for this phone
+            if (!conversationId) {
+                const { data: conv } = await supabase
+                    .from('conversations')
+                    .select('id')
+                    .eq('customer_phone', to)
+                    .eq('status', 'open')
+                    .maybeSingle();
+
+                if (conv) conversationId = conv.id;
+            }
+
+            if (conversationId) {
+                await supabase
+                    .from('conversation_messages')
+                    .insert({
+                        conversation_id: conversationId,
+                        content: message,
+                        sender_type: 'employee',
+                        sender_name: 'Bank Representative', // Or pass the agent name
+                        sent_at: new Date()
+                    });
+            }
+        }
 
         return response.data;
     } catch (error) {
