@@ -38,6 +38,10 @@ interface ConversationData {
   response_time_minutes: number | null;
   status: string;
   created_at: string;
+  conversation_messages: {
+    content: string;
+    sender_type: string;
+  }[];
 }
 
 interface ProfileData {
@@ -75,7 +79,7 @@ export function useEmployeeEvaluations() {
       // Fetch all conversations
       const { data: conversations, error: convsError } = await supabase
         .from("conversations")
-        .select("*")
+        .select("*, conversation_messages(content, sender_type)")
         .order("created_at", { ascending: false });
 
       if (convsError) throw convsError;
@@ -83,7 +87,7 @@ export function useEmployeeEvaluations() {
       // Group conversations by user_id
       const conversationsByUser = (conversations || []).reduce((acc, conv) => {
         if (!acc[conv.user_id]) acc[conv.user_id] = [];
-        acc[conv.user_id].push(conv);
+        acc[conv.user_id].push(conv as any); // Cast to any to avoid strict type checks on the raw response until we map it
         return acc;
       }, {} as Record<string, ConversationData[]>);
 
@@ -91,7 +95,7 @@ export function useEmployeeEvaluations() {
       const employeesData: EmployeeEvaluationData[] = (profiles || []).map((profile: ProfileData) => {
         const userConvs = conversationsByUser[profile.user_id] || [];
         const totalConvs = userConvs.length;
-        
+
         // Calculate average response time
         const responseTimes = userConvs
           .filter(c => c.response_time_minutes !== null)
@@ -115,28 +119,34 @@ export function useEmployeeEvaluations() {
         const now = new Date();
         const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
         const twoWeeksAgo = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
-        
+
         const recentConvs = userConvs.filter(c => new Date(c.created_at) >= weekAgo);
         const olderConvs = userConvs.filter(c => new Date(c.created_at) >= twoWeeksAgo && new Date(c.created_at) < weekAgo);
-        
-        const recentAvg = recentConvs.length > 0 
+
+        const recentAvg = recentConvs.length > 0
           ? recentConvs.filter(c => c.satisfaction_score).reduce((a, c) => a + (c.satisfaction_score || 0), 0) / recentConvs.filter(c => c.satisfaction_score).length || 0
           : 0;
-        const olderAvg = olderConvs.length > 0 
+        const olderAvg = olderConvs.length > 0
           ? olderConvs.filter(c => c.satisfaction_score).reduce((a, c) => a + (c.satisfaction_score || 0), 0) / olderConvs.filter(c => c.satisfaction_score).length || 0
           : 0;
-        
+
         const trend = olderAvg > 0 ? Math.round(((recentAvg - olderAvg) / olderAvg) * 100) : 0;
 
         // Create message evaluations from real conversations
-        const messages: MessageEvaluation[] = userConvs.slice(0, 5).map((conv, idx) => ({
-          id: conv.id,
-          customerMessage: `محادثة مع ${conv.customer_name} عبر ${conv.channel === 'whatsapp' ? 'واتساب' : conv.channel === 'phone' ? 'الهاتف' : conv.channel === 'email' ? 'البريد' : conv.channel}`,
-          employeeResponse: `${conv.status === 'resolved' ? 'تم حل المشكلة' : conv.status === 'open' ? 'قيد المعالجة' : 'معلقة'}`,
-          summary: `محادثة ${conv.sentiment === 'positive' ? 'إيجابية' : conv.sentiment === 'negative' ? 'سلبية' : 'محايدة'} - درجة الرضا: ${conv.satisfaction_score || 'غير مقيمة'}`,
-          score: conv.satisfaction_score ? conv.satisfaction_score * 2 : 5,
-          sentiment: (conv.sentiment as "positive" | "neutral" | "negative") || "neutral",
-        }));
+        const messages: MessageEvaluation[] = userConvs.slice(0, 5).map((conv, idx) => {
+          // Find the first customer message
+          const customerMsg = conv.conversation_messages?.find(m => m.sender_type === 'customer' || m.sender_type === 'user')?.content
+            || `محادثة مع ${conv.customer_name}`;
+
+          return {
+            id: conv.id,
+            customerMessage: customerMsg,
+            employeeResponse: `${conv.status === 'resolved' ? 'تم حل المشكلة' : conv.status === 'open' ? 'قيد المعالجة' : 'معلقة'}`,
+            summary: `محادثة ${conv.sentiment === 'positive' ? 'إيجابية' : conv.sentiment === 'negative' ? 'سلبية' : 'محايدة'} - درجة الرضا: ${conv.satisfaction_score || 'غير مقيمة'}`,
+            score: conv.satisfaction_score ? conv.satisfaction_score * 2 : 5,
+            sentiment: (conv.sentiment as "positive" | "neutral" | "negative") || "neutral",
+          };
+        });
 
         return {
           id: profile.user_id,
@@ -154,7 +164,7 @@ export function useEmployeeEvaluations() {
 
       // Sort by overall score descending
       employeesData.sort((a, b) => b.overallScore - a.overallScore);
-      
+
       setEmployees(employeesData);
     } catch (err) {
       console.error("Error fetching employee data:", err);
@@ -170,7 +180,7 @@ export function useEmployeeEvaluations() {
     if (!employee) return;
 
     // Mark as loading
-    setEmployees(prev => prev.map(e => 
+    setEmployees(prev => prev.map(e =>
       e.id === employeeId ? { ...e, isLoading: true } : e
     ));
 
@@ -187,7 +197,7 @@ export function useEmployeeEvaluations() {
 
       if (!conversations || conversations.length === 0) {
         toast.info("لا توجد محادثات كافية لتقييم هذا الموظف");
-        setEmployees(prev => prev.map(e => 
+        setEmployees(prev => prev.map(e =>
           e.id === employeeId ? { ...e, isLoading: false } : e
         ));
         return;
@@ -195,7 +205,7 @@ export function useEmployeeEvaluations() {
 
       // Call AI evaluation edge function
       const { data: result, error: fnError } = await supabase.functions.invoke('evaluate-conversation', {
-        body: { 
+        body: {
           conversations,
           employee_name: employee.name
         }
@@ -205,11 +215,11 @@ export function useEmployeeEvaluations() {
 
       if (result?.evaluation) {
         const evaluation = result.evaluation;
-        
+
         // Update employee with AI evaluation
         setEmployees(prev => prev.map(e => {
           if (e.id !== employeeId) return e;
-          
+
           return {
             ...e,
             isLoading: false,
@@ -233,7 +243,7 @@ export function useEmployeeEvaluations() {
     } catch (err) {
       console.error("AI evaluation error:", err);
       toast.error("حدث خطأ في التقييم بالذكاء الاصطناعي");
-      setEmployees(prev => prev.map(e => 
+      setEmployees(prev => prev.map(e =>
         e.id === employeeId ? { ...e, isLoading: false } : e
       ));
     }
