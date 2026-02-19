@@ -1,0 +1,87 @@
+const { whatsapp, supabase, defaultAgentId } = require('../config');
+const { processMessageWithAI } = require('../services/aiService');
+
+// Verify Webhook (Meta GET request)
+const verifyWebhook = (req, res) => {
+    const mode = req.query['hub.mode'];
+    const token = req.query['hub.verify_token'];
+    const challenge = req.query['hub.challenge'];
+
+    if (mode && token) {
+        if (mode === 'subscribe' && token === whatsapp.verifyToken) {
+            console.log('WEBHOOK_VERIFIED');
+            res.status(200).send(challenge);
+        } else {
+            res.sendStatus(403);
+        }
+    }
+};
+
+// Handle Incoming Messages (Meta POST request)
+const handleIncomingMessage = async (req, res) => {
+    try {
+        const body = req.body;
+
+        if (body.object === 'whatsapp_business_account') {
+            if (body.entry && body.entry[0].changes && body.entry[0].changes[0].value.messages) {
+                const message = body.entry[0].changes[0].value.messages[0];
+                const senderPhone = message.from; // Phone number of the sender
+                const messageText = message.text ? message.text.body : '';
+
+                console.log(`Received message from ${senderPhone}: ${messageText}`);
+
+                // 1. Find or Create Conversation
+                let { data: conversation, error } = await supabase
+                    .from('conversations')
+                    .select('*')
+                    .eq('customer_phone', senderPhone)
+                    .eq('status', 'open')
+                    .maybeSingle();
+
+                if (error) throw error;
+
+                if (!conversation) {
+                    const { data: newConv, error: createError } = await supabase
+                        .from('conversations')
+                        .insert({
+                            user_id: defaultAgentId,
+                            customer_name: body.entry[0].changes[0].value.contacts[0]?.profile?.name || 'WhatsApp User',
+                            customer_phone: senderPhone,
+                            channel: 'whatsapp',
+                            status: 'open'
+                        })
+                        .select()
+                        .single();
+
+                    if (createError) throw createError;
+                    conversation = newConv;
+                }
+
+                // 2. Store message
+                await supabase
+                    .from('conversation_messages')
+                    .insert({
+                        conversation_id: conversation.id,
+                        content: messageText,
+                        sender_type: 'customer',
+                        sender_name: conversation.customer_name || 'Customer',
+                        sent_at: new Date()
+                    });
+
+                // 3. AI Processing (Optional)
+                processMessageWithAI(conversation.id, messageText, senderPhone).catch(err => console.error("AI Error:", err));
+            }
+            res.sendStatus(200);
+        } else {
+            res.sendStatus(404);
+        }
+    } catch (err) {
+        console.error('Meta Webhook Error:', err);
+        res.sendStatus(500);
+    }
+};
+
+module.exports = {
+    verifyWebhook,
+    handleIncomingMessage
+};

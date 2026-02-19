@@ -1,0 +1,90 @@
+const { supabase, defaultAgentId } = require('../config');
+const { processMessageWithAI, evaluatePerformance } = require('../services/aiService');
+
+const handleTwilioWebhook = async (req, res) => {
+    try {
+        const messageBody = req.body.Body;
+        const senderPhone = req.body.From; // format: whatsapp:+1234567890
+
+        console.log(`Received message from ${senderPhone}: ${messageBody}`);
+
+        // Clean phone number (remove whatsapp: prefix)
+        const cleanPhone = senderPhone.replace('whatsapp:', '');
+
+        // 1. Find existing OPEN conversation
+        let { data: conversation, error } = await supabase
+            .from('conversations')
+            .select('*')
+            .eq('customer_phone', cleanPhone)
+            .eq('status', 'open')
+            .maybeSingle();
+
+        if (error) throw error;
+
+        // 2. Create new conversation if none exists
+        if (!conversation) {
+            if (!defaultAgentId) {
+                return res.status(500).send('Configuration Error: No default agent');
+            }
+
+            const { data: newConv, error: createError } = await supabase
+                .from('conversations')
+                .insert({
+                    user_id: defaultAgentId,
+                    customer_name: 'WhatsApp User',
+                    customer_phone: cleanPhone,
+                    channel: 'whatsapp',
+                    status: 'open'
+                })
+                .select()
+                .single();
+
+            if (createError) throw createError;
+            conversation = newConv;
+        }
+
+        // 3. Store message
+        const { error: msgError } = await supabase
+            .from('conversation_messages')
+            .insert({
+                conversation_id: conversation.id,
+                content: messageBody,
+                sender_type: 'customer',
+                sender_name: conversation.customer_name || 'Customer',
+                sent_at: new Date()
+            });
+
+        if (msgError) throw msgError;
+
+        // 4. Async AI Analysis
+        processMessageWithAI(conversation.id, messageBody, cleanPhone).catch(err => console.error("Async AI Error:", err));
+
+        // Respond to Twilio
+        res.type('text/xml').send('<Response></Response>');
+
+    } catch (err) {
+        console.error('Webhook Controller Error:', err);
+        res.status(500).send('Internal Server Error');
+    }
+};
+
+const handleEvaluation = async (req, res) => {
+    const { conversations, employee_name } = req.body;
+
+    if (!conversations || !employee_name) {
+        return res.status(400).json({ error: 'Missing required data: conversations and employee_name' });
+    }
+
+    try {
+        const evaluation = await evaluatePerformance(employee_name, conversations);
+        res.json({ success: true, evaluation });
+    } catch (error) {
+        console.error('Evaluation Controller Error:', error);
+        res.status(500).json({ error: error.message });
+    }
+};
+
+module.exports = {
+    handleTwilioWebhook,
+    handleEvaluation
+};

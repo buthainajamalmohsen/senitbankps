@@ -5,13 +5,7 @@ classifier = pipeline(
     model="CAMeL-Lab/bert-base-arabic-camelbert-da-sentiment"
 )
 
-text = """
-Customer: السلام عليكم
-Customer: هل التمويل شامل تأمين إسلامي؟
-Agent: نعم، يشترط تأمين إسلامي معتمد.
-Customer: شكراً على تعاونكم
-Agent: هل يمكنني مساعدتك بشيء آخر؟
-"""
+text = "الخدمة اليوم كانت سيئة جداً وبدي أقدم شكوى"
 
 result = classifier(text)
 
