@@ -203,15 +203,25 @@ export function useEmployeeEvaluations() {
         return;
       }
 
-      // Call AI evaluation edge function
-      const { data: result, error: fnError } = await supabase.functions.invoke('evaluate-conversation', {
-        body: {
+      // Call AI evaluation backend API
+      const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+      const response = await fetch(`${API_URL}/api/evaluate-conversation`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
           conversations,
           employee_name: employee.name
-        }
+        })
       });
 
-      if (fnError) throw fnError;
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Failed to evaluate');
+      }
+
+      const result = await response.json();
 
       if (result?.evaluation) {
         const evaluation = result.evaluation;

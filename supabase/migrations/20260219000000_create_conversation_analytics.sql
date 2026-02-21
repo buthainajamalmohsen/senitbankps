@@ -27,8 +27,8 @@ USING (
 CREATE POLICY "Managers and admins can view all analytics"
 ON public.conversation_analytics FOR SELECT
 USING (
-    has_role(auth.uid(), 'admin') OR 
-    has_role(auth.uid(), 'manager')
+    has_role(auth.uid(), 'admin'::app_role) OR 
+    has_role(auth.uid(), 'manager'::app_role)
 );
 
 -- Add updated_at trigger

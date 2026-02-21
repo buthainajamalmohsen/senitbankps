@@ -1,4 +1,5 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
+import { supabase } from "@/integrations/supabase/client";
 import {
   Search,
   Filter,
@@ -226,12 +227,13 @@ const statusColors: Record<string, string> = {
 };
 
 export function ConversationsPage() {
-  const [conversations, setConversations] = useState<Conversation[]>(sampleConversations);
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [sentimentFilter, setSentimentFilter] = useState<string>("all");
   const [channelFilter, setChannelFilter] = useState<string>("all");
-  
+
   // Dialog states
   const [selectedConversation, setSelectedConversation] = useState<Conversation | null>(null);
   const [isViewDialogOpen, setIsViewDialogOpen] = useState(false);
@@ -239,12 +241,74 @@ export function ConversationsPage() {
   const [replyMessage, setReplyMessage] = useState("");
   const [selectedAgent, setSelectedAgent] = useState("");
 
+  useEffect(() => {
+    fetchConversations();
+
+    // Subscribe to new messages
+    const channel = supabase
+      .channel('conversations-realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'conversations' }, () => fetchConversations())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'conversation_messages' }, () => fetchConversations())
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, []);
+
+  const fetchConversations = async () => {
+    try {
+      setLoading(true);
+      const { data, error } = await supabase
+        .from('conversations' as any)
+        .select('*, conversation_messages(*), profiles:user_id(full_name)')
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+
+      if (data) {
+        const mapped: Conversation[] = data.map((conv: any) => {
+          const messages = (conv.conversation_messages || [])
+            .sort((a: any, b: any) => new Date(a.sent_at).getTime() - new Date(b.sent_at).getTime())
+            .map((m: any) => ({
+              id: m.id,
+              sender: m.sender_type === 'customer' ? 'customer' : 'agent',
+              content: m.content,
+              time: new Date(m.sent_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
+            }));
+
+          const lastMsg = messages.length > 0 ? messages[messages.length - 1].content : "";
+
+          return {
+            id: conv.id,
+            customerName: conv.customer_name || conv.customer_phone,
+            customerEmail: "",
+            lastMessage: lastMsg,
+            time: new Date(conv.created_at).toLocaleDateString('ar-EG'),
+            channel: (conv.channel || "whatsapp") as ChannelType,
+            sentiment: (conv.sentiment?.toLowerCase() || "neutral") as any,
+            status: conv.status === 'open' ? 'active' : conv.status === 'resolved' ? 'resolved' : 'pending',
+            unreadCount: 0,
+            assignedTo: conv.profiles?.full_name || "غير معين",
+            messages
+          };
+        });
+        setConversations(mapped);
+      }
+    } catch (error) {
+      console.error("Error fetching conversations:", error);
+      toast.error("خطأ في تحميل المحادثات");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const filteredConversations = useMemo(() => {
     return conversations.filter((conv) => {
       const matchesSearch =
-        conv.customerName.includes(searchQuery) ||
-        conv.lastMessage.includes(searchQuery) ||
-        conv.assignedTo.includes(searchQuery);
+        conv.customerName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        conv.lastMessage.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        conv.assignedTo.toLowerCase().includes(searchQuery.toLowerCase());
 
       const matchesStatus =
         statusFilter === "all" || conv.status === statusFilter;
@@ -270,40 +334,74 @@ export function ConversationsPage() {
     setSelectedConversation(conv);
     setIsViewDialogOpen(true);
     // Mark as read
-    setConversations(prev => 
+    setConversations(prev =>
       prev.map(c => c.id === conv.id ? { ...c, unreadCount: 0 } : c)
     );
   };
 
-  const handleSendReply = () => {
+  const handleSendReply = async () => {
     if (!replyMessage.trim() || !selectedConversation) return;
 
-    const newMessage: Message = {
-      id: `m${Date.now()}`,
-      sender: "agent",
-      content: replyMessage,
-      time: new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" }),
-    };
+    const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
-    setConversations(prev =>
-      prev.map(c =>
-        c.id === selectedConversation.id
-          ? {
+    try {
+      // Find the customer phone number (should be saved in our real data)
+      // For now, let's assume we can get it from the database if needed, 
+      // but the API endpoint /api/whatsapp/send takes 'to' and 'message'
+
+      // We need to find the phone number for this conversation
+      const { data: convData } = await supabase
+        .from('conversations' as any)
+        .select('customer_phone')
+        .eq('id', selectedConversation.id)
+        .single();
+
+      if (!convData?.customer_phone) {
+        throw new Error("رقم الهاتف غير موجود لهذه المحادثة");
+      }
+
+      const response = await fetch(`${API_URL}/api/whatsapp/send`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          to: convData.customer_phone,
+          message: replyMessage,
+          conversationId: selectedConversation.id
+        })
+      });
+
+      if (!response.ok) throw new Error("فشل إرسال الرسالة عبر البوابة");
+
+      const newMessage: Message = {
+        id: `m${Date.now()}`,
+        sender: "agent",
+        content: replyMessage,
+        time: new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" }),
+      };
+
+      setConversations(prev =>
+        prev.map(c =>
+          c.id === selectedConversation.id
+            ? {
               ...c,
               messages: [...c.messages, newMessage],
               lastMessage: replyMessage,
               time: "الآن",
             }
-          : c
-      )
-    );
+            : c
+        )
+      );
 
-    setSelectedConversation(prev =>
-      prev ? { ...prev, messages: [...prev.messages, newMessage] } : null
-    );
+      setSelectedConversation(prev =>
+        prev ? { ...prev, messages: [...prev.messages, newMessage] } : null
+      );
 
-    setReplyMessage("");
-    toast.success("تم إرسال الرد بنجاح");
+      setReplyMessage("");
+      toast.success("تم إرسال الرد بنجاح");
+    } catch (error: any) {
+      console.error("Send error:", error);
+      toast.error(error.message || "فشل إرسال الرد");
+    }
   };
 
   const handleAssignAgent = (conv: Conversation) => {
@@ -567,8 +665,8 @@ export function ConversationsPage() {
                   {/* Actions */}
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button 
-                        variant="ghost" 
+                      <Button
+                        variant="ghost"
                         size="icon"
                         onClick={(e) => e.stopPropagation()}
                       >
@@ -576,7 +674,7 @@ export function ConversationsPage() {
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="z-50 bg-popover">
-                      <DropdownMenuItem 
+                      <DropdownMenuItem
                         className="gap-2 cursor-pointer"
                         onClick={(e) => {
                           e.stopPropagation();
@@ -586,7 +684,7 @@ export function ConversationsPage() {
                         <Eye className="h-4 w-4" />
                         عرض المحادثة
                       </DropdownMenuItem>
-                      <DropdownMenuItem 
+                      <DropdownMenuItem
                         className="gap-2 cursor-pointer"
                         onClick={(e) => {
                           e.stopPropagation();
@@ -597,7 +695,7 @@ export function ConversationsPage() {
                         تغيير المسؤول
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
-                      <DropdownMenuItem 
+                      <DropdownMenuItem
                         className="gap-2 cursor-pointer"
                         onClick={(e) => {
                           e.stopPropagation();
@@ -607,7 +705,7 @@ export function ConversationsPage() {
                         <Flag className="h-4 w-4" />
                         تحديد كأولوية
                       </DropdownMenuItem>
-                      <DropdownMenuItem 
+                      <DropdownMenuItem
                         className="gap-2 cursor-pointer"
                         onClick={(e) => {
                           e.stopPropagation();
@@ -618,7 +716,7 @@ export function ConversationsPage() {
                         تحديد كمحلولة
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
-                      <DropdownMenuItem 
+                      <DropdownMenuItem
                         className="gap-2 cursor-pointer text-destructive"
                         onClick={(e) => {
                           e.stopPropagation();
@@ -674,16 +772,14 @@ export function ConversationsPage() {
                   className={`flex ${msg.sender === "agent" ? "justify-start" : "justify-end"}`}
                 >
                   <div
-                    className={`max-w-[80%] rounded-lg p-3 ${
-                      msg.sender === "agent"
+                    className={`max-w-[80%] rounded-lg p-3 ${msg.sender === "agent"
                         ? "bg-primary text-primary-foreground"
                         : "bg-card border border-border"
-                    }`}
+                      }`}
                   >
                     <p className="text-sm">{msg.content}</p>
-                    <p className={`mt-1 text-xs ${
-                      msg.sender === "agent" ? "text-primary-foreground/70" : "text-muted-foreground"
-                    }`}>
+                    <p className={`mt-1 text-xs ${msg.sender === "agent" ? "text-primary-foreground/70" : "text-muted-foreground"
+                      }`}>
                       {msg.time}
                     </p>
                   </div>

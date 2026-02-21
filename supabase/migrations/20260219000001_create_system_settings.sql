@@ -22,7 +22,7 @@ ALTER TABLE public.system_settings ENABLE ROW LEVEL SECURITY;
 -- Only admins can manage settings
 CREATE POLICY "Admins can manage settings"
 ON public.system_settings FOR ALL
-USING (has_role(auth.uid(), 'admin'));
+USING (has_role(auth.uid(), 'admin'::app_role));
 
 -- All authenticated users can read settings
 CREATE POLICY "Authenticated users can read settings"

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { supabase } from "@/integrations/supabase/client";
 import {
   MessageSquare,
   Users,
@@ -79,17 +80,67 @@ const tabTitles: Record<string, { title: string; subtitle: string }> = {
 
 const Index = () => {
   const [activeTab, setActiveTab] = useState("dashboard");
+  const [stats, setStats] = useState({
+    totalMessages: 0,
+    satisfaction: 0,
+    avgResponseTime: 0,
+    criticalCases: 0,
+  });
   const currentTabInfo = tabTitles[activeTab] || tabTitles.dashboard;
 
+  useEffect(() => {
+    fetchStats();
+  }, []);
+
+  const fetchStats = async () => {
+    try {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      const { data, error } = await supabase
+        .from('conversations' as any)
+        .select('*');
+
+      if (error || !data) throw error || new Error("No data");
+      const convs = data as any[];
+
+      if (convs) {
+        const todayConvs = convs.filter(c => new Date(c.created_at) >= today);
+        const totalMessages = todayConvs.length;
+
+        const satisfactionScores = convs.filter(c => c.satisfaction_score).map(c => c.satisfaction_score);
+        const avgSatisfaction = satisfactionScores.length > 0
+          ? (satisfactionScores.reduce((a, b) => a + b, 0) / satisfactionScores.length) * 20 // Convert 5 to 100%
+          : 0;
+
+        const responseTimes = convs.filter(c => c.response_time_minutes).map(c => c.response_time_minutes);
+        const avgResponseTime = responseTimes.length > 0
+          ? responseTimes.reduce((a, b) => a + b, 0) / responseTimes.length
+          : 0;
+
+        const criticalCases = convs.filter(c => c.sentiment === 'negative' && c.status === 'open').length;
+
+        setStats({
+          totalMessages,
+          satisfaction: Math.round(avgSatisfaction),
+          avgResponseTime: Number(avgResponseTime.toFixed(1)),
+          criticalCases,
+        });
+      }
+    } catch (err) {
+      console.error("Error fetching stats:", err);
+    }
+  };
+
   return (
-    <div className="flex min-h-screen bg-background">
+    <div className="flex min-h-screen bg-background text-right" dir="rtl">
       <Sidebar activeTab={activeTab} onTabChange={setActiveTab} />
 
       <div className="flex flex-1 flex-col">
         <Header title={currentTabInfo.title} subtitle={currentTabInfo.subtitle} />
 
         <main className="flex-1 overflow-auto p-6">
-          {activeTab === "dashboard" && <DashboardContent />}
+          {activeTab === "dashboard" && <DashboardContent stats={stats} />}
           {activeTab === "analytics" && <AnalyticsContent />}
           {activeTab === "evaluation" && <EmployeeEvaluationList />}
           {activeTab === "performance" && <EmployeePerformance />}
@@ -106,21 +157,21 @@ const Index = () => {
   );
 };
 
-function DashboardContent() {
+function DashboardContent({ stats }: { stats: any }) {
   return (
     <div className="space-y-6">
       {/* KPI Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 text-right">
         <KPICard
           title="إجمالي الرسائل اليوم"
-          value="248"
+          value={stats.totalMessages}
           subtitle="محادثة نشطة"
           icon={MessageSquare}
           trend={{ value: 12, isPositive: true }}
         />
         <KPICard
           title="معدل رضا العملاء"
-          value="87%"
+          value={`${stats.satisfaction}%`}
           subtitle="الأسبوع الحالي"
           icon={TrendingUp}
           trend={{ value: 5, isPositive: true }}
@@ -128,14 +179,14 @@ function DashboardContent() {
         />
         <KPICard
           title="متوسط وقت الاستجابة"
-          value="2.8"
+          value={stats.avgResponseTime}
           subtitle="دقيقة"
           icon={Clock}
           trend={{ value: 8, isPositive: true }}
         />
         <KPICard
           title="الحالات الحرجة"
-          value="4"
+          value={stats.criticalCases}
           subtitle="تحتاج متابعة"
           icon={AlertTriangle}
           trend={{ value: 2, isPositive: false }}
@@ -185,7 +236,7 @@ function AnalyticsContent() {
         <TabsContent value="sentiment" className="space-y-6">
           {/* Sentiment with Time Filter */}
           <SentimentTimeFilter />
-          
+
           {/* Original Charts */}
           <div className="grid gap-6 lg:grid-cols-3">
             <div className="lg:col-span-2">
