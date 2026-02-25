@@ -106,7 +106,7 @@ const Profile = () => {
 
       toast.success("تم حفظ التغييرات بنجاح");
       setIsEditing(false);
-      
+
       // Reload page to refresh profile data
       window.location.reload();
     } catch (error) {
@@ -167,7 +167,7 @@ const Profile = () => {
       {/* Header */}
       <header className="sticky top-0 z-10 flex h-16 items-center justify-between border-b border-border bg-background/95 px-6 backdrop-blur">
         <div className="flex items-center gap-3">
-          <Link to="/" className="text-sm text-muted-foreground hover:text-foreground">
+          <Link to="/admin" className="text-sm text-muted-foreground hover:text-foreground">
             ← العودة للوحة التحكم
           </Link>
         </div>
@@ -260,7 +260,7 @@ const Profile = () => {
               <div className="rounded-lg border border-border p-4">
                 <p className="mb-2 font-medium">آخر تسجيل دخول</p>
                 <p className="text-sm text-muted-foreground">
-                  {user.last_sign_in_at 
+                  {user.last_sign_in_at
                     ? formatDate(user.last_sign_in_at)
                     : "أول تسجيل دخول"}
                 </p>

@@ -9,7 +9,8 @@ async function analyzeArabicSentiment(text) {
         }
 
         const modelId = "CAMeL-Lab/bert-base-arabic-camelbert-da-sentiment";
-        const url = `https://api-inference.huggingface.co/models/${modelId}`;
+        // Updated URL based on Hugging Face's new routing system
+        const url = `https://router.huggingface.co/hf-inference/models/${modelId}`;
 
         const response = await axios.post(
             url,

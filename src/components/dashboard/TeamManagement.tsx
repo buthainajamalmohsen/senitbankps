@@ -1,13 +1,13 @@
-import { useState, useMemo } from "react";
-import { 
-  Users, Phone, Mail, Star, MessageSquare, Clock, MoreVertical, 
-  Search, Filter, Plus, Edit, Eye, UserX, UserCheck, X, Save,
-  TrendingUp, Calendar, Award, ChevronDown
+import { useState, useMemo, useEffect } from "react";
+import {
+  Users, Phone, Mail, Star, MessageSquare, Clock, MoreVertical,
+  Search, Plus, Edit, Eye, UserX, UserCheck, X, Save,
+  TrendingUp, Calendar, Award, Loader2, RefreshCw, Shield
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Progress } from "@/components/ui/progress";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -46,302 +46,315 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
 
+// ===== Types =====
 interface TeamMember {
-  id: number;
-  name: string;
-  role: string;
+  id: string;           // user_id من auth.users
+  profileId: string;    // id من profiles
+  full_name: string;
   email: string;
-  phone: string;
-  status: "online" | "busy" | "offline";
-  rating: number;
-  conversations: number;
+  department: string;
+  avatar_url: string | null;
+  role: "admin" | "supervisor" | "agent";
+  created_at: string;
+  // Stats من conversations
+  totalConversations: number;
   avgResponseTime: string;
   satisfaction: number;
-  isActive: boolean;
-  joinDate: string;
-  skills: string[];
-  bio: string;
+  rating: number;
 }
 
-const initialTeamMembers: TeamMember[] = [
-  {
-    id: 1,
-    name: "سارة خليل",
-    role: "موظفة خدمة عملاء",
-    email: "sara.khalil@pib.ps",
-    phone: "+970 599 111 222",
-    status: "online",
-    rating: 4.8,
-    conversations: 156,
-    avgResponseTime: "2.1 دقيقة",
-    satisfaction: 94,
-    isActive: true,
-    joinDate: "2023-03-15",
-    skills: ["خدمة العملاء", "حل المشكلات", "التواصل"],
-    bio: "موظفة متميزة في خدمة العملاء مع خبرة 3 سنوات في القطاع المصرفي.",
-  },
-  {
-    id: 2,
-    name: "أحمد يوسف",
-    role: "موظف خدمة عملاء",
-    email: "ahmad.yousef@pib.ps",
-    phone: "+970 599 333 444",
-    status: "online",
-    rating: 4.5,
-    conversations: 132,
-    avgResponseTime: "2.8 دقيقة",
-    satisfaction: 89,
-    isActive: true,
-    joinDate: "2023-06-20",
-    skills: ["خدمة العملاء", "المنتجات المصرفية"],
-    bio: "خبرة في التعامل مع استفسارات العملاء المتعلقة بالحسابات والبطاقات.",
-  },
-  {
-    id: 3,
-    name: "لينا عمر",
-    role: "موظفة خدمة عملاء",
-    email: "lina.omar@pib.ps",
-    phone: "+970 599 555 666",
-    status: "busy",
-    rating: 4.7,
-    conversations: 145,
-    avgResponseTime: "2.3 دقيقة",
-    satisfaction: 92,
-    isActive: true,
-    joinDate: "2023-01-10",
-    skills: ["خدمة العملاء", "اللغة الإنجليزية", "التحليل"],
-    bio: "متخصصة في خدمة عملاء VIP والتعامل مع الحالات المعقدة.",
-  },
-  {
-    id: 4,
-    name: "محمود حسن",
-    role: "موظف خدمة عملاء",
-    email: "mahmoud.hassan@pib.ps",
-    phone: "+970 599 777 888",
-    status: "offline",
-    rating: 4.3,
-    conversations: 98,
-    avgResponseTime: "3.2 دقيقة",
-    satisfaction: 85,
-    isActive: true,
-    joinDate: "2023-09-05",
-    skills: ["خدمة العملاء", "التقنية"],
-    bio: "متخصص في الدعم التقني ومساعدة العملاء في استخدام التطبيقات.",
-  },
-  {
-    id: 5,
-    name: "نور الدين",
-    role: "مشرف خدمة العملاء",
-    email: "nour.aldin@pib.ps",
-    phone: "+970 599 999 000",
-    status: "online",
-    rating: 4.9,
-    conversations: 78,
-    avgResponseTime: "1.8 دقيقة",
-    satisfaction: 96,
-    isActive: true,
-    joinDate: "2022-05-12",
-    skills: ["الإدارة", "التدريب", "تحليل الأداء"],
-    bio: "مشرف فريق خدمة العملاء مع خبرة 5 سنوات في إدارة الفرق.",
-  },
-  {
-    id: 6,
-    name: "هبة سالم",
-    role: "موظفة خدمة عملاء",
-    email: "hiba.salem@pib.ps",
-    phone: "+970 598 111 222",
-    status: "online",
-    rating: 4.6,
-    conversations: 121,
-    avgResponseTime: "2.5 دقيقة",
-    satisfaction: 90,
-    isActive: true,
-    joinDate: "2023-04-18",
-    skills: ["خدمة العملاء", "القروض", "التمويل"],
-    bio: "متخصصة في استفسارات القروض والتمويل الإسلامي.",
-  },
-];
+interface NewMemberForm {
+  full_name: string;
+  email: string;
+  password: string;
+  department: string;
+  role: "admin" | "supervisor" | "agent";
+}
 
-const getStatusBadge = (status: "online" | "busy" | "offline") => {
-  const styles = {
-    online: "bg-primary/10 text-primary border-primary/20",
-    busy: "bg-amber-500/10 text-amber-600 border-amber-500/20",
-    offline: "bg-muted text-muted-foreground border-border",
-  };
-  const labels = {
-    online: "متصل",
-    busy: "مشغول",
-    offline: "غير متصل",
-  };
-  return (
-    <Badge variant="outline" className={styles[status]}>
-      <span className={`mr-1.5 h-2 w-2 rounded-full ${status === "online" ? "bg-primary animate-pulse" : status === "busy" ? "bg-amber-500" : "bg-muted-foreground"}`} />
-      {labels[status]}
-    </Badge>
-  );
+// ===== Helpers =====
+const roleLabels: Record<string, string> = {
+  admin: "مشرف عام",
+  supervisor: "مشرف فريق",
+  agent: "موظف خدمة عملاء",
 };
 
-const memberConversations = [
-  { id: 1, customer: "محمد أحمد", message: "استفسار عن الحساب", time: "منذ 5 دقائق", sentiment: "neutral" },
-  { id: 2, customer: "فاطمة علي", message: "شكراً على المساعدة", time: "منذ 15 دقيقة", sentiment: "positive" },
-  { id: 3, customer: "أحمد حسين", message: "مشكلة في التحويل", time: "منذ 30 دقيقة", sentiment: "negative" },
-  { id: 4, customer: "سلمى كريم", message: "تفعيل البطاقة", time: "منذ ساعة", sentiment: "neutral" },
-  { id: 5, customer: "عمر يوسف", message: "خدمة ممتازة", time: "منذ ساعتين", sentiment: "positive" },
-];
+const roleColors: Record<string, string> = {
+  admin: "bg-purple-500/10 text-purple-600 border-purple-500/20",
+  supervisor: "bg-blue-500/10 text-blue-600 border-blue-500/20",
+  agent: "bg-primary/10 text-primary border-primary/20",
+};
 
 export function TeamManagement() {
   const { toast } = useToast();
-  const [teamMembers, setTeamMembers] = useState<TeamMember[]>(initialTeamMembers);
+  const [members, setMembers] = useState<TeamMember[]>([]);
+  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<string>("all");
   const [roleFilter, setRoleFilter] = useState<string>("all");
-  
-  // Dialogs state
+
+  // Dialogs
   const [selectedMember, setSelectedMember] = useState<TeamMember | null>(null);
   const [showProfileDialog, setShowProfileDialog] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [showAddDialog, setShowAddDialog] = useState(false);
-  const [showConversationsDialog, setShowConversationsDialog] = useState(false);
   const [showDeactivateDialog, setShowDeactivateDialog] = useState(false);
-  
-  // Edit form state
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Edit form
   const [editForm, setEditForm] = useState<Partial<TeamMember>>({});
-  
-  // New member form state
-  const [newMemberForm, setNewMemberForm] = useState({
-    name: "",
+
+  // New member form
+  const [newMemberForm, setNewMemberForm] = useState<NewMemberForm>({
+    full_name: "",
     email: "",
-    phone: "",
-    role: "موظف خدمة عملاء",
-    bio: "",
+    password: "",
+    department: "خدمة العملاء",
+    role: "agent",
   });
 
-  // Filtered members
+  // ===== Fetch Data =====
+  const fetchTeam = async () => {
+    setLoading(true);
+    try {
+      // جلب profiles + user_roles مع join
+      const { data: profiles, error } = await supabase
+        .from("profiles" as any)
+        .select(`
+          id,
+          user_id,
+          full_name,
+          email,
+          department,
+          avatar_url,
+          created_at
+        `)
+        .order("created_at", { ascending: true });
+
+      if (error) throw error;
+
+      // جلب الأدوار
+      const { data: roles } = await supabase
+        .from("user_roles" as any)
+        .select("user_id, role");
+
+      // جلب إحصائيات المحادثات لكل موظف
+      const { data: conversations } = await supabase
+        .from("conversations" as any)
+        .select("user_id, status, sentiment, response_time_minutes, satisfaction_score");
+
+      const rolesMap: Record<string, string> = {};
+      (roles || []).forEach((r: any) => {
+        rolesMap[r.user_id] = r.role;
+      });
+
+      const mapped: TeamMember[] = (profiles || []).map((p: any) => {
+        const userConvs = (conversations || []).filter((c: any) => c.user_id === p.user_id);
+        const totalConversations = userConvs.length;
+
+        const avgResponseTime = userConvs.filter((c: any) => c.response_time_minutes).length > 0
+          ? `${(userConvs.reduce((acc: number, c: any) => acc + (c.response_time_minutes || 0), 0) / userConvs.filter((c: any) => c.response_time_minutes).length).toFixed(1)} د`
+          : "—";
+
+        const scores = userConvs.filter((c: any) => c.satisfaction_score).map((c: any) => c.satisfaction_score);
+        const satisfaction = scores.length > 0
+          ? Math.round((scores.reduce((a: number, b: number) => a + b, 0) / scores.length) * 20)
+          : 0;
+
+        const rating = satisfaction > 0 ? parseFloat((satisfaction / 20).toFixed(1)) : 0;
+
+        return {
+          id: p.user_id,
+          profileId: p.id,
+          full_name: p.full_name || "—",
+          email: p.email || "—",
+          department: p.department || "خدمة العملاء",
+          avatar_url: p.avatar_url || null,
+          role: (rolesMap[p.user_id] as any) || "agent",
+          created_at: p.created_at,
+          totalConversations,
+          avgResponseTime,
+          satisfaction,
+          rating,
+        };
+      });
+
+      setMembers(mapped);
+    } catch (err: any) {
+      console.error("Error fetching team:", err);
+      toast({ title: "خطأ", description: "فشل تحميل بيانات الفريق", variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchTeam();
+  }, []);
+
+  // ===== Filtered Members =====
   const filteredMembers = useMemo(() => {
-    return teamMembers.filter((member) => {
-      const matchesSearch = member.name.includes(searchQuery) || 
-                           member.email.includes(searchQuery) ||
-                           member.role.includes(searchQuery);
-      const matchesStatus = statusFilter === "all" || member.status === statusFilter;
-      const matchesRole = roleFilter === "all" || member.role.includes(roleFilter);
-      return matchesSearch && matchesStatus && matchesRole && member.isActive;
+    return members.filter((m) => {
+      const matchesSearch =
+        m.full_name.includes(searchQuery) ||
+        m.email.includes(searchQuery) ||
+        m.department.includes(searchQuery);
+      const matchesRole = roleFilter === "all" || m.role === roleFilter;
+      return matchesSearch && matchesRole;
     });
-  }, [teamMembers, searchQuery, statusFilter, roleFilter]);
+  }, [members, searchQuery, roleFilter]);
 
-  const onlineCount = teamMembers.filter((m) => m.status === "online" && m.isActive).length;
-  const busyCount = teamMembers.filter((m) => m.status === "busy" && m.isActive).length;
-  const activeCount = teamMembers.filter((m) => m.isActive).length;
-  const avgRating = (teamMembers.filter(m => m.isActive).reduce((acc, m) => acc + m.rating, 0) / activeCount).toFixed(1);
+  // ===== Stats =====
+  const totalCount = members.length;
+  const adminCount = members.filter((m) => m.role === "admin").length;
+  const agentCount = members.filter((m) => m.role === "agent").length;
+  const avgRating = members.length > 0
+    ? (members.reduce((acc, m) => acc + m.rating, 0) / members.length).toFixed(1)
+    : "0.0";
 
-  // Handle view profile
+  // ===== Handlers =====
   const handleViewProfile = (member: TeamMember) => {
     setSelectedMember(member);
     setShowProfileDialog(true);
   };
 
-  // Handle edit member
   const handleEditMember = (member: TeamMember) => {
     setSelectedMember(member);
     setEditForm({ ...member });
     setShowEditDialog(true);
   };
 
-  // Handle save edit
-  const handleSaveEdit = () => {
-    if (selectedMember && editForm) {
-      setTeamMembers(prev => prev.map(m => 
-        m.id === selectedMember.id ? { ...m, ...editForm } as TeamMember : m
-      ));
+  const handleSaveEdit = async () => {
+    if (!selectedMember || !editForm) return;
+    setIsSubmitting(true);
+    try {
+      // تحديث الـ profile
+      const { error: profileError } = await supabase
+        .from("profiles" as any)
+        .update({
+          full_name: editForm.full_name,
+          department: editForm.department,
+        })
+        .eq("user_id", selectedMember.id);
+
+      if (profileError) throw profileError;
+
+      // تحديث الدور إذا تغيّر
+      if (editForm.role && editForm.role !== selectedMember.role) {
+        // حذف الدور القديم
+        await supabase
+          .from("user_roles" as any)
+          .delete()
+          .eq("user_id", selectedMember.id);
+
+        // إضافة الدور الجديد
+        const { error: roleError } = await supabase
+          .from("user_roles" as any)
+          .insert({ user_id: selectedMember.id, role: editForm.role });
+
+        if (roleError) throw roleError;
+      }
+
+      toast({ title: "✅ تم التحديث", description: `تم تحديث بيانات ${editForm.full_name}` });
       setShowEditDialog(false);
-      toast({
-        title: "تم التحديث",
-        description: `تم تحديث بيانات ${editForm.name} بنجاح`,
-      });
+      fetchTeam();
+    } catch (err: any) {
+      toast({ title: "خطأ", description: err.message, variant: "destructive" });
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
-  // Handle view conversations
-  const handleViewConversations = (member: TeamMember) => {
-    setSelectedMember(member);
-    setShowConversationsDialog(true);
+  const handleAddMember = async () => {
+    if (!newMemberForm.full_name || !newMemberForm.email || !newMemberForm.password) {
+      toast({ title: "خطأ", description: "يرجى ملء جميع الحقول المطلوبة", variant: "destructive" });
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      // إنشاء حساب جديد في Supabase Auth
+      const { data, error: signUpError } = await supabase.auth.admin
+        ? // إذا كان service role متاح
+        { data: null, error: new Error("use_signup") }
+        : { data: null, error: new Error("use_signup") };
+
+      // نستخدم signUp العادي (يُنشئ profile تلقائياً عبر trigger)
+      const { data: signUpData, error } = await supabase.auth.signUp({
+        email: newMemberForm.email,
+        password: newMemberForm.password,
+        options: {
+          data: { full_name: newMemberForm.full_name },
+        },
+      });
+
+      if (error) throw error;
+
+      const newUserId = signUpData?.user?.id;
+      if (!newUserId) throw new Error("فشل إنشاء المستخدم");
+
+      // تحديث القسم في الـ profile (بعد إنشائه بالـ trigger)
+      setTimeout(async () => {
+        await supabase
+          .from("profiles" as any)
+          .update({ department: newMemberForm.department })
+          .eq("user_id", newUserId);
+
+        // تعيين الدور المطلوب (الـ trigger يضيف 'agent' افتراضياً)
+        if (newMemberForm.role !== "agent") {
+          await supabase.from("user_roles" as any).delete().eq("user_id", newUserId);
+          await supabase.from("user_roles" as any).insert({ user_id: newUserId, role: newMemberForm.role });
+        }
+
+        toast({ title: "✅ تمت الإضافة", description: `تم إضافة ${newMemberForm.full_name} للفريق وإرسال رابط تأكيد إيميله` });
+        setShowAddDialog(false);
+        setNewMemberForm({ full_name: "", email: "", password: "", department: "خدمة العملاء", role: "agent" });
+        fetchTeam();
+      }, 1500);
+
+    } catch (err: any) {
+      toast({ title: "خطأ في الإضافة", description: err.message, variant: "destructive" });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  // Handle deactivate
+  const handleChangeRole = async (member: TeamMember, newRole: "admin" | "supervisor" | "agent") => {
+    try {
+      await supabase.from("user_roles" as any).delete().eq("user_id", member.id);
+      const { error } = await supabase.from("user_roles" as any).insert({ user_id: member.id, role: newRole });
+      if (error) throw error;
+      toast({ title: "✅ تم تغيير الدور", description: `${member.full_name} → ${roleLabels[newRole]}` });
+      fetchTeam();
+    } catch (err: any) {
+      toast({ title: "خطأ", description: err.message, variant: "destructive" });
+    }
+  };
+
   const handleDeactivate = (member: TeamMember) => {
     setSelectedMember(member);
     setShowDeactivateDialog(true);
   };
 
-  // Confirm deactivate
-  const handleConfirmDeactivate = () => {
-    if (selectedMember) {
-      setTeamMembers(prev => prev.map(m => 
-        m.id === selectedMember.id ? { ...m, isActive: false } : m
-      ));
+  const handleConfirmDeactivate = async () => {
+    if (!selectedMember) return;
+    try {
+      // حذف الدور يعني لا صلاحيات
+      await supabase.from("user_roles" as any).delete().eq("user_id", selectedMember.id);
+      toast({ title: "✅ تم إيقاف الوصول", description: `تم سحب صلاحيات ${selectedMember.full_name}` });
       setShowDeactivateDialog(false);
-      toast({
-        title: "تم تعطيل الحساب",
-        description: `تم تعطيل حساب ${selectedMember.name}`,
-        variant: "destructive",
-      });
+      fetchTeam();
+    } catch (err: any) {
+      toast({ title: "خطأ", description: err.message, variant: "destructive" });
     }
   };
 
-  // Handle add new member
-  const handleAddMember = () => {
-    if (!newMemberForm.name || !newMemberForm.email) {
-      toast({
-        title: "خطأ",
-        description: "يرجى ملء الحقول المطلوبة",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    const newMember: TeamMember = {
-      id: Math.max(...teamMembers.map(m => m.id)) + 1,
-      name: newMemberForm.name,
-      email: newMemberForm.email,
-      phone: newMemberForm.phone,
-      role: newMemberForm.role,
-      status: "offline",
-      rating: 0,
-      conversations: 0,
-      avgResponseTime: "-",
-      satisfaction: 0,
-      isActive: true,
-      joinDate: new Date().toISOString().split('T')[0],
-      skills: [],
-      bio: newMemberForm.bio,
-    };
-
-    setTeamMembers(prev => [...prev, newMember]);
-    setShowAddDialog(false);
-    setNewMemberForm({ name: "", email: "", phone: "", role: "موظف خدمة عملاء", bio: "" });
-    toast({
-      title: "تمت الإضافة",
-      description: `تم إضافة ${newMember.name} إلى الفريق`,
-    });
+  const formatDate = (d: string) => {
+    try {
+      return new Date(d).toLocaleDateString("ar-PS", { year: "numeric", month: "long", day: "numeric" });
+    } catch { return "—"; }
   };
 
-  // Handle change status
-  const handleChangeStatus = (memberId: number, newStatus: "online" | "busy" | "offline") => {
-    setTeamMembers(prev => prev.map(m => 
-      m.id === memberId ? { ...m, status: newStatus } : m
-    ));
-    toast({
-      title: "تم تغيير الحالة",
-      description: "تم تحديث حالة الموظف بنجاح",
-    });
-  };
-
-  const clearFilters = () => {
-    setSearchQuery("");
-    setStatusFilter("all");
-    setRoleFilter("all");
-  };
-
+  // ===== Render =====
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Summary Cards */}
@@ -353,7 +366,7 @@ export function TeamManagement() {
                 <Users className="h-6 w-6 text-primary" />
               </div>
               <div>
-                <p className="text-3xl font-bold gradient-text">{activeCount}</p>
+                <p className="text-3xl font-bold">{totalCount}</p>
                 <p className="text-sm text-muted-foreground">إجمالي الفريق</p>
               </div>
             </div>
@@ -362,12 +375,12 @@ export function TeamManagement() {
         <Card className="hover-lift">
           <CardContent className="pt-6">
             <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-positive/10">
-                <span className="h-4 w-4 rounded-full bg-positive animate-pulse" />
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-purple-500/10">
+                <Shield className="h-6 w-6 text-purple-600" />
               </div>
               <div>
-                <p className="text-3xl font-bold text-positive">{onlineCount}</p>
-                <p className="text-sm text-muted-foreground">متصلين الآن</p>
+                <p className="text-3xl font-bold text-purple-600">{adminCount}</p>
+                <p className="text-sm text-muted-foreground">مشرفون</p>
               </div>
             </div>
           </CardContent>
@@ -375,12 +388,12 @@ export function TeamManagement() {
         <Card className="hover-lift">
           <CardContent className="pt-6">
             <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[hsl(45,90%,50%)]/10">
-                <span className="h-4 w-4 rounded-full bg-[hsl(45,90%,50%)]" />
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-positive/10">
+                <UserCheck className="h-6 w-6 text-positive" />
               </div>
               <div>
-                <p className="text-3xl font-bold text-[hsl(45,90%,50%)]">{busyCount}</p>
-                <p className="text-sm text-muted-foreground">مشغولين</p>
+                <p className="text-3xl font-bold text-positive">{agentCount}</p>
+                <p className="text-sm text-muted-foreground">موظفون</p>
               </div>
             </div>
           </CardContent>
@@ -400,19 +413,25 @@ export function TeamManagement() {
         </Card>
       </div>
 
-      {/* Team Members Grid */}
+      {/* Team Members Table */}
       <Card>
         <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <CardTitle className="flex items-center gap-2">
             <Users className="h-5 w-5" />
             أعضاء الفريق
           </CardTitle>
-          <Button onClick={() => setShowAddDialog(true)} className="gap-2">
-            <Plus className="h-4 w-4" />
-            إضافة موظف
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" onClick={fetchTeam} className="gap-2">
+              <RefreshCw className="h-4 w-4" />
+              تحديث
+            </Button>
+            <Button onClick={() => setShowAddDialog(true)} className="gap-2">
+              <Plus className="h-4 w-4" />
+              إضافة موظف
+            </Button>
+          </div>
         </CardHeader>
-        
+
         {/* Filters */}
         <div className="border-b border-border px-6 pb-4">
           <div className="flex flex-wrap items-center gap-3">
@@ -425,198 +444,177 @@ export function TeamManagement() {
                 className="pr-10"
               />
             </div>
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-[130px]">
-                <SelectValue placeholder="الحالة" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">جميع الحالات</SelectItem>
-                <SelectItem value="online">متصل</SelectItem>
-                <SelectItem value="busy">مشغول</SelectItem>
-                <SelectItem value="offline">غير متصل</SelectItem>
-              </SelectContent>
-            </Select>
             <Select value={roleFilter} onValueChange={setRoleFilter}>
-              <SelectTrigger className="w-[140px]">
+              <SelectTrigger className="w-[150px]">
                 <SelectValue placeholder="الدور" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">جميع الأدوار</SelectItem>
-                <SelectItem value="موظف">موظف</SelectItem>
-                <SelectItem value="مشرف">مشرف</SelectItem>
+                <SelectItem value="admin">مشرف عام</SelectItem>
+                <SelectItem value="supervisor">مشرف فريق</SelectItem>
+                <SelectItem value="agent">موظف</SelectItem>
               </SelectContent>
             </Select>
-            {(searchQuery || statusFilter !== "all" || roleFilter !== "all") && (
-              <Button variant="ghost" size="sm" onClick={clearFilters} className="gap-1">
-                <X className="h-4 w-4" />
-                مسح الفلاتر
+            {(searchQuery || roleFilter !== "all") && (
+              <Button variant="ghost" size="sm" onClick={() => { setSearchQuery(""); setRoleFilter("all"); }} className="gap-1">
+                <X className="h-4 w-4" />مسح
               </Button>
             )}
           </div>
         </div>
 
         <CardContent className="pt-6">
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {filteredMembers.map((member, index) => (
-              <Card 
-                key={member.id} 
-                className="border border-border hover-lift animate-fade-in"
-                style={{ animationDelay: `${index * 0.1}s` }}
-              >
-                <CardContent className="pt-6">
-                  <div className="flex items-start justify-between">
-                    <div className="flex gap-3">
-                      <Avatar className="h-14 w-14 ring-2 ring-primary/20">
-                        <AvatarFallback className="bg-primary/10 text-primary text-lg font-bold">
-                          {member.name.split(" ").map((n) => n[0]).join("")}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div>
-                        <h4 className="font-bold text-lg">{member.name}</h4>
-                        <p className="text-sm text-muted-foreground">{member.role}</p>
-                        <div className="mt-1">
-                          {getStatusBadge(member.status)}
-                        </div>
-                      </div>
-                    </div>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="hover:bg-primary/10">
-                          <MoreVertical className="h-4 w-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-48">
-                        <DropdownMenuItem onClick={() => handleViewProfile(member)} className="gap-2">
-                          <Eye className="h-4 w-4" />
-                          عرض الملف الشخصي
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => handleEditMember(member)} className="gap-2">
-                          <Edit className="h-4 w-4" />
-                          تعديل البيانات
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => handleViewConversations(member)} className="gap-2">
-                          <MessageSquare className="h-4 w-4" />
-                          عرض المحادثات
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem className="gap-2">
-                          <span className="text-sm">تغيير الحالة:</span>
-                        </DropdownMenuItem>
-                <DropdownMenuItem 
-                          onClick={() => handleChangeStatus(member.id, "online")}
-                          className="gap-2 pr-6"
-                        >
-                          <span className="h-2 w-2 rounded-full bg-[hsl(145,60%,50%)]" />
-                          متصل
-                        </DropdownMenuItem>
-                        <DropdownMenuItem 
-                          onClick={() => handleChangeStatus(member.id, "busy")}
-                          className="gap-2 pr-6"
-                        >
-                          <span className="h-2 w-2 rounded-full bg-[hsl(45,90%,50%)]" />
-                          مشغول
-                        </DropdownMenuItem>
-                        <DropdownMenuItem 
-                          onClick={() => handleChangeStatus(member.id, "offline")}
-                          className="gap-2 pr-6"
-                        >
-                          <span className="h-2 w-2 rounded-full bg-muted-foreground" />
-                          غير متصل
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem 
-                          onClick={() => handleDeactivate(member)} 
-                          className="gap-2 text-destructive focus:text-destructive"
-                        >
-                          <UserX className="h-4 w-4" />
-                          تعطيل الحساب
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </div>
-
-                  <div className="mt-4 space-y-2">
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors">
-                      <Mail className="h-4 w-4" />
-                      <span dir="ltr" className="truncate">{member.email}</span>
-                    </div>
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors">
-                      <Phone className="h-4 w-4" />
-                      <span dir="ltr">{member.phone}</span>
-                    </div>
-                  </div>
-
-                  <div className="mt-4 grid grid-cols-3 gap-2 border-t border-border pt-4 text-center">
-                    <div className="hover-scale cursor-default">
-                      <div className="flex items-center justify-center gap-1">
-                        <Star className="h-4 w-4 text-secondary" />
-                        <span className="font-bold text-lg">{member.rating}</span>
-                      </div>
-                      <p className="text-xs text-muted-foreground">التقييم</p>
-                    </div>
-                    <div className="hover-scale cursor-default">
-                      <div className="flex items-center justify-center gap-1">
-                        <MessageSquare className="h-4 w-4 text-primary" />
-                        <span className="font-bold text-lg">{member.conversations}</span>
-                      </div>
-                      <p className="text-xs text-muted-foreground">محادثة</p>
-                    </div>
-                    <div className="hover-scale cursor-default">
-                      <div className="flex items-center justify-center gap-1">
-                        <Clock className="h-4 w-4 text-muted-foreground" />
-                        <span className="font-bold text-sm">{member.avgResponseTime}</span>
-                      </div>
-                      <p className="text-xs text-muted-foreground">الاستجابة</p>
-                    </div>
-                  </div>
-
-                  <div className="mt-4">
-                    <div className="mb-2 flex items-center justify-between text-sm">
-                      <span className="text-muted-foreground">رضا العملاء</span>
-                      <span className="font-bold text-positive">{member.satisfaction}%</span>
-                    </div>
-                    <Progress value={member.satisfaction} className="h-2" />
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-
-          {filteredMembers.length === 0 && (
+          {loading ? (
+            <div className="flex items-center justify-center py-16">
+              <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            </div>
+          ) : filteredMembers.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-center">
               <Users className="h-12 w-12 text-muted-foreground/50 mb-4" />
               <p className="text-lg font-medium text-muted-foreground">لا توجد نتائج</p>
-              <p className="text-sm text-muted-foreground">جرب تغيير معايير البحث</p>
+            </div>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {filteredMembers.map((member, index) => (
+                <Card
+                  key={member.id}
+                  className="border border-border hover-lift animate-fade-in"
+                  style={{ animationDelay: `${index * 0.05}s` }}
+                >
+                  <CardContent className="pt-6">
+                    <div className="flex items-start justify-between">
+                      <div className="flex gap-3">
+                        <Avatar className="h-14 w-14 ring-2 ring-primary/20">
+                          <AvatarImage src={member.avatar_url || undefined} />
+                          <AvatarFallback className="bg-primary/10 text-primary text-lg font-bold">
+                            {member.full_name.split(" ").map((n) => n[0]).join("").slice(0, 2)}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div>
+                          <h4 className="font-bold text-base">{member.full_name}</h4>
+                          <p className="text-sm text-muted-foreground">{member.department}</p>
+                          <div className="mt-1">
+                            <Badge variant="outline" className={`text-xs ${roleColors[member.role]}`}>
+                              {roleLabels[member.role]}
+                            </Badge>
+                          </div>
+                        </div>
+                      </div>
+
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon" className="hover:bg-primary/10">
+                            <MoreVertical className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-52 bg-popover">
+                          <DropdownMenuItem onClick={() => handleViewProfile(member)} className="gap-2">
+                            <Eye className="h-4 w-4" /> عرض الملف الشخصي
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => handleEditMember(member)} className="gap-2">
+                            <Edit className="h-4 w-4" /> تعديل البيانات
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem className="gap-2 text-xs text-muted-foreground cursor-default select-none">
+                            تغيير الدور:
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => handleChangeRole(member, "admin")} className="gap-2 pr-6">
+                            <span className="h-2 w-2 rounded-full bg-purple-500" /> مشرف عام
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => handleChangeRole(member, "supervisor")} className="gap-2 pr-6">
+                            <span className="h-2 w-2 rounded-full bg-blue-500" /> مشرف فريق
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => handleChangeRole(member, "agent")} className="gap-2 pr-6">
+                            <span className="h-2 w-2 rounded-full bg-primary" /> موظف
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            onClick={() => handleDeactivate(member)}
+                            className="gap-2 text-destructive focus:text-destructive"
+                          >
+                            <UserX className="h-4 w-4" /> سحب الصلاحيات
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
+
+                    <div className="mt-4 space-y-2">
+                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <Mail className="h-4 w-4" />
+                        <span dir="ltr" className="truncate">{member.email}</span>
+                      </div>
+                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <Calendar className="h-4 w-4" />
+                        <span>انضم: {formatDate(member.created_at)}</span>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 grid grid-cols-3 gap-2 border-t border-border pt-4 text-center">
+                      <div>
+                        <div className="flex items-center justify-center gap-1">
+                          <Star className="h-4 w-4 text-secondary" />
+                          <span className="font-bold">{member.rating > 0 ? member.rating : "—"}</span>
+                        </div>
+                        <p className="text-xs text-muted-foreground">التقييم</p>
+                      </div>
+                      <div>
+                        <div className="flex items-center justify-center gap-1">
+                          <MessageSquare className="h-4 w-4 text-primary" />
+                          <span className="font-bold">{member.totalConversations}</span>
+                        </div>
+                        <p className="text-xs text-muted-foreground">محادثة</p>
+                      </div>
+                      <div>
+                        <div className="flex items-center justify-center gap-1">
+                          <Clock className="h-4 w-4 text-muted-foreground" />
+                          <span className="font-bold text-sm">{member.avgResponseTime}</span>
+                        </div>
+                        <p className="text-xs text-muted-foreground">الاستجابة</p>
+                      </div>
+                    </div>
+
+                    {member.satisfaction > 0 && (
+                      <div className="mt-4">
+                        <div className="mb-2 flex items-center justify-between text-sm">
+                          <span className="text-muted-foreground">رضا العملاء</span>
+                          <span className="font-bold text-positive">{member.satisfaction}%</span>
+                        </div>
+                        <Progress value={member.satisfaction} className="h-2" />
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              ))}
             </div>
           )}
         </CardContent>
       </Card>
 
-      {/* View Profile Dialog */}
+      {/* ===== View Profile Dialog ===== */}
       <Dialog open={showProfileDialog} onOpenChange={setShowProfileDialog}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-3">
               <Avatar className="h-12 w-12">
+                <AvatarImage src={selectedMember?.avatar_url || undefined} />
                 <AvatarFallback className="bg-primary/10 text-primary text-lg">
-                  {selectedMember?.name.split(" ").map((n) => n[0]).join("")}
+                  {selectedMember?.full_name.split(" ").map((n) => n[0]).join("").slice(0, 2)}
                 </AvatarFallback>
               </Avatar>
               <div>
-                <span>{selectedMember?.name}</span>
-                <p className="text-sm font-normal text-muted-foreground">{selectedMember?.role}</p>
+                <span>{selectedMember?.full_name}</span>
+                <p className="text-sm font-normal text-muted-foreground">{selectedMember?.department}</p>
               </div>
             </DialogTitle>
           </DialogHeader>
-          
+
           {selectedMember && (
             <Tabs defaultValue="info" className="mt-4">
               <TabsList className="w-full justify-start">
-                <TabsTrigger value="info">المعلومات الأساسية</TabsTrigger>
+                <TabsTrigger value="info">المعلومات</TabsTrigger>
                 <TabsTrigger value="performance">الأداء</TabsTrigger>
-                <TabsTrigger value="skills">المهارات</TabsTrigger>
               </TabsList>
-              
+
               <TabsContent value="info" className="space-y-4 mt-4">
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1">
@@ -624,27 +622,25 @@ export function TeamManagement() {
                     <p className="font-medium" dir="ltr">{selectedMember.email}</p>
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-muted-foreground">رقم الهاتف</Label>
-                    <p className="font-medium" dir="ltr">{selectedMember.phone}</p>
+                    <Label className="text-muted-foreground">القسم</Label>
+                    <p className="font-medium">{selectedMember.department}</p>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-muted-foreground">الدور</Label>
+                    <Badge variant="outline" className={roleColors[selectedMember.role]}>
+                      {roleLabels[selectedMember.role]}
+                    </Badge>
                   </div>
                   <div className="space-y-1">
                     <Label className="text-muted-foreground">تاريخ الانضمام</Label>
                     <p className="font-medium flex items-center gap-2">
                       <Calendar className="h-4 w-4 text-muted-foreground" />
-                      {selectedMember.joinDate}
+                      {formatDate(selectedMember.created_at)}
                     </p>
                   </div>
-                  <div className="space-y-1">
-                    <Label className="text-muted-foreground">الحالة</Label>
-                    <div>{getStatusBadge(selectedMember.status)}</div>
-                  </div>
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-muted-foreground">نبذة</Label>
-                  <p className="text-sm">{selectedMember.bio}</p>
                 </div>
               </TabsContent>
-              
+
               <TabsContent value="performance" className="mt-4">
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Card>
@@ -652,7 +648,7 @@ export function TeamManagement() {
                       <div className="flex items-center gap-3">
                         <Star className="h-8 w-8 text-secondary" />
                         <div>
-                          <p className="text-2xl font-bold">{selectedMember.rating}</p>
+                          <p className="text-2xl font-bold">{selectedMember.rating > 0 ? selectedMember.rating : "—"}</p>
                           <p className="text-sm text-muted-foreground">التقييم العام</p>
                         </div>
                       </div>
@@ -663,7 +659,7 @@ export function TeamManagement() {
                       <div className="flex items-center gap-3">
                         <MessageSquare className="h-8 w-8 text-primary" />
                         <div>
-                          <p className="text-2xl font-bold">{selectedMember.conversations}</p>
+                          <p className="text-2xl font-bold">{selectedMember.totalConversations}</p>
                           <p className="text-sm text-muted-foreground">إجمالي المحادثات</p>
                         </div>
                       </div>
@@ -685,7 +681,7 @@ export function TeamManagement() {
                       <div className="flex items-center gap-3">
                         <TrendingUp className="h-8 w-8 text-positive" />
                         <div>
-                          <p className="text-2xl font-bold">{selectedMember.satisfaction}%</p>
+                          <p className="text-2xl font-bold">{selectedMember.satisfaction > 0 ? `${selectedMember.satisfaction}%` : "—"}</p>
                           <p className="text-sm text-muted-foreground">رضا العملاء</p>
                         </div>
                       </div>
@@ -693,95 +689,63 @@ export function TeamManagement() {
                   </Card>
                 </div>
               </TabsContent>
-              
-              <TabsContent value="skills" className="mt-4">
-                <div className="flex flex-wrap gap-2">
-                  {selectedMember.skills.map((skill, index) => (
-                    <Badge key={index} variant="secondary" className="text-sm py-1 px-3">
-                      <Award className="h-3 w-3 ml-1" />
-                      {skill}
-                    </Badge>
-                  ))}
-                </div>
-              </TabsContent>
             </Tabs>
           )}
         </DialogContent>
       </Dialog>
 
-      {/* Edit Member Dialog */}
+      {/* ===== Edit Member Dialog ===== */}
       <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>تعديل بيانات الموظف</DialogTitle>
-            <DialogDescription>
-              قم بتعديل بيانات {selectedMember?.name}
-            </DialogDescription>
+            <DialogDescription>تعديل بيانات {selectedMember?.full_name}</DialogDescription>
           </DialogHeader>
-          
+
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label>الاسم</Label>
+              <Label>الاسم الكامل</Label>
               <Input
-                value={editForm.name || ""}
-                onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                value={editForm.full_name || ""}
+                onChange={(e) => setEditForm({ ...editForm, full_name: e.target.value })}
               />
             </div>
             <div className="space-y-2">
-              <Label>البريد الإلكتروني</Label>
+              <Label>القسم</Label>
               <Input
-                type="email"
-                dir="ltr"
-                value={editForm.email || ""}
-                onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>رقم الهاتف</Label>
-              <Input
-                dir="ltr"
-                value={editForm.phone || ""}
-                onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
+                value={editForm.department || ""}
+                onChange={(e) => setEditForm({ ...editForm, department: e.target.value })}
               />
             </div>
             <div className="space-y-2">
               <Label>الدور الوظيفي</Label>
-              <Select 
-                value={editForm.role || ""} 
-                onValueChange={(value) => setEditForm({ ...editForm, role: value })}
+              <Select
+                value={editForm.role || "agent"}
+                onValueChange={(v) => setEditForm({ ...editForm, role: v as any })}
               >
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="موظف خدمة عملاء">موظف خدمة عملاء</SelectItem>
-                  <SelectItem value="موظفة خدمة عملاء">موظفة خدمة عملاء</SelectItem>
-                  <SelectItem value="مشرف خدمة العملاء">مشرف خدمة العملاء</SelectItem>
-                  <SelectItem value="مديرة خدمة العملاء">مديرة خدمة العملاء</SelectItem>
+                  <SelectItem value="agent">موظف خدمة عملاء</SelectItem>
+                  <SelectItem value="supervisor">مشرف فريق</SelectItem>
+                  <SelectItem value="admin">مشرف عام</SelectItem>
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-2">
-              <Label>نبذة</Label>
-              <Textarea
-                value={editForm.bio || ""}
-                onChange={(e) => setEditForm({ ...editForm, bio: e.target.value })}
-                rows={3}
-              />
-            </div>
           </div>
-          
+
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowEditDialog(false)}>إلغاء</Button>
-            <Button onClick={handleSaveEdit} className="gap-2">
-              <Save className="h-4 w-4" />
+            <Button variant="outline" onClick={() => setShowEditDialog(false)} disabled={isSubmitting}>إلغاء</Button>
+            <Button onClick={handleSaveEdit} className="gap-2" disabled={isSubmitting}>
+              {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
               حفظ التغييرات
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Add Member Dialog */}
+      {/* ===== Add Member Dialog ===== */}
       <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
         <DialogContent>
           <DialogHeader>
@@ -790,17 +754,17 @@ export function TeamManagement() {
               إضافة موظف جديد
             </DialogTitle>
             <DialogDescription>
-              أضف موظفاً جديداً إلى فريق خدمة العملاء
+              سيتم إنشاء حساب جديد وإرسال رابط تأكيد للبريد الإلكتروني
             </DialogDescription>
           </DialogHeader>
-          
+
           <div className="space-y-4 py-4">
             <div className="space-y-2">
               <Label>الاسم الكامل *</Label>
               <Input
-                value={newMemberForm.name}
-                onChange={(e) => setNewMemberForm({ ...newMemberForm, name: e.target.value })}
-                placeholder="أدخل اسم الموظف"
+                value={newMemberForm.full_name}
+                onChange={(e) => setNewMemberForm({ ...newMemberForm, full_name: e.target.value })}
+                placeholder="محمد أحمد"
               />
             </div>
             <div className="space-y-2">
@@ -810,131 +774,71 @@ export function TeamManagement() {
                 dir="ltr"
                 value={newMemberForm.email}
                 onChange={(e) => setNewMemberForm({ ...newMemberForm, email: e.target.value })}
-                placeholder="example@pib.ps"
+                placeholder="employee@pib.ps"
               />
             </div>
             <div className="space-y-2">
-              <Label>رقم الهاتف</Label>
+              <Label>كلمة المرور المبدئية *</Label>
               <Input
+                type="password"
                 dir="ltr"
-                value={newMemberForm.phone}
-                onChange={(e) => setNewMemberForm({ ...newMemberForm, phone: e.target.value })}
-                placeholder="+970 5XX XXX XXX"
+                value={newMemberForm.password}
+                onChange={(e) => setNewMemberForm({ ...newMemberForm, password: e.target.value })}
+                placeholder="••••••••"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>القسم</Label>
+              <Input
+                value={newMemberForm.department}
+                onChange={(e) => setNewMemberForm({ ...newMemberForm, department: e.target.value })}
+                placeholder="خدمة العملاء"
               />
             </div>
             <div className="space-y-2">
               <Label>الدور الوظيفي</Label>
-              <Select 
-                value={newMemberForm.role} 
-                onValueChange={(value) => setNewMemberForm({ ...newMemberForm, role: value })}
+              <Select
+                value={newMemberForm.role}
+                onValueChange={(v) => setNewMemberForm({ ...newMemberForm, role: v as any })}
               >
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="موظف خدمة عملاء">موظف خدمة عملاء</SelectItem>
-                  <SelectItem value="موظفة خدمة عملاء">موظفة خدمة عملاء</SelectItem>
-                  <SelectItem value="مشرف خدمة العملاء">مشرف خدمة العملاء</SelectItem>
+                  <SelectItem value="agent">موظف خدمة عملاء</SelectItem>
+                  <SelectItem value="supervisor">مشرف فريق</SelectItem>
+                  <SelectItem value="admin">مشرف عام</SelectItem>
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-2">
-              <Label>نبذة مختصرة</Label>
-              <Textarea
-                value={newMemberForm.bio}
-                onChange={(e) => setNewMemberForm({ ...newMemberForm, bio: e.target.value })}
-                placeholder="نبذة مختصرة عن الموظف..."
-                rows={3}
-              />
-            </div>
           </div>
-          
+
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowAddDialog(false)}>إلغاء</Button>
-            <Button onClick={handleAddMember} className="gap-2">
-              <Plus className="h-4 w-4" />
+            <Button variant="outline" onClick={() => setShowAddDialog(false)} disabled={isSubmitting}>إلغاء</Button>
+            <Button onClick={handleAddMember} className="gap-2" disabled={isSubmitting}>
+              {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserCheck className="h-4 w-4" />}
               إضافة الموظف
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* View Conversations Dialog */}
-      <Dialog open={showConversationsDialog} onOpenChange={setShowConversationsDialog}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <MessageSquare className="h-5 w-5" />
-              محادثات {selectedMember?.name}
-            </DialogTitle>
-            <DialogDescription>
-              آخر المحادثات التي أجراها الموظف
-            </DialogDescription>
-          </DialogHeader>
-          
-          <div className="space-y-3 max-h-[400px] overflow-y-auto py-4">
-            {memberConversations.map((conv) => (
-              <div 
-                key={conv.id} 
-                className="flex items-start gap-3 p-4 rounded-lg border border-border hover:bg-accent/50 transition-colors"
-              >
-                <Avatar className="h-10 w-10">
-                  <AvatarFallback className="bg-primary/10 text-primary text-sm">
-                    {conv.customer.split(" ").map((n) => n[0]).join("")}
-                  </AvatarFallback>
-                </Avatar>
-                <div className="flex-1">
-                  <div className="flex items-center justify-between">
-                    <h4 className="font-medium">{conv.customer}</h4>
-                    <span className="text-xs text-muted-foreground">{conv.time}</span>
-                  </div>
-                  <p className="text-sm text-muted-foreground mt-1">{conv.message}</p>
-                </div>
-                <Badge 
-                  variant="outline" 
-                  className={
-                    conv.sentiment === "positive" ? "bg-positive/10 text-positive border-positive/20" :
-                    conv.sentiment === "negative" ? "bg-destructive/10 text-destructive border-destructive/20" :
-                    "bg-muted text-muted-foreground border-border"
-                  }
-                >
-                  {conv.sentiment === "positive" ? "إيجابي" : conv.sentiment === "negative" ? "سلبي" : "محايد"}
-                </Badge>
-              </div>
-            ))}
-          </div>
-          
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowConversationsDialog(false)}>إغلاق</Button>
-            <Button className="gap-2">
-              <Eye className="h-4 w-4" />
-              عرض جميع المحادثات
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Deactivate Confirmation Dialog */}
+      {/* ===== Deactivate Confirm Dialog ===== */}
       <AlertDialog open={showDeactivateDialog} onOpenChange={setShowDeactivateDialog}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle className="flex items-center gap-2 text-destructive">
-              <UserX className="h-5 w-5" />
-              تعطيل حساب الموظف
-            </AlertDialogTitle>
+            <AlertDialogTitle>سحب الصلاحيات</AlertDialogTitle>
             <AlertDialogDescription>
-              هل أنت متأكد من تعطيل حساب <strong>{selectedMember?.name}</strong>؟
-              <br />
-              لن يتمكن الموظف من تسجيل الدخول أو استقبال المحادثات.
+              هل أنت متأكد من سحب صلاحيات <strong>{selectedMember?.full_name}</strong>؟ لن يستطيع الوصول للنظام بعد ذلك.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>إلغاء</AlertDialogCancel>
-            <AlertDialogAction 
+            <AlertDialogAction
               onClick={handleConfirmDeactivate}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              className="bg-destructive hover:bg-destructive/90"
             >
-              تأكيد التعطيل
+              تأكيد السحب
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

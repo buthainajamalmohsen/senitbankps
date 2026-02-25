@@ -1,5 +1,6 @@
 const { whatsapp, supabase, defaultAgentId } = require('../config');
 const { processMessageWithAI } = require('../services/aiService');
+const { assignAgent } = require('../services/routingService');
 
 // Verify Webhook (Meta GET request)
 const verifyWebhook = (req, res) => {
@@ -41,10 +42,12 @@ const handleIncomingMessage = async (req, res) => {
                 if (error) throw error;
 
                 if (!conversation) {
+                    const assignedAgentId = await assignAgent();
+
                     const { data: newConv, error: createError } = await supabase
                         .from('conversations')
                         .insert({
-                            user_id: defaultAgentId,
+                            user_id: assignedAgentId,
                             customer_name: body.entry[0].changes[0].value.contacts[0]?.profile?.name || 'WhatsApp User',
                             customer_phone: senderPhone,
                             channel: 'whatsapp',

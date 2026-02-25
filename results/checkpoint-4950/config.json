@@ -1,0 +1,45 @@
+{
+  "add_cross_attention": false,
+  "architectures": [
+    "BertForSequenceClassification"
+  ],
+  "attention_probs_dropout_prob": 0.1,
+  "bos_token_id": null,
+  "classifier_dropout": null,
+  "dtype": "float32",
+  "eos_token_id": null,
+  "hidden_act": "gelu",
+  "hidden_dropout_prob": 0.1,
+  "hidden_size": 768,
+  "id2label": {
+    "0": "ATM",
+    "1": "\u0627\u0644\u062a\u0645\u0648\u064a\u0644",
+    "2": "\u0627\u0644\u062e\u062f\u0645\u0627\u062a \u0627\u0644\u0627\u0644\u0643\u062a\u0631\u0648\u0646\u064a\u0629",
+    "3": "\u0627\u0644\u0631\u0648\u0627\u062a\u0628",
+    "4": "\u0627\u0644\u0634\u064a\u0643\u0627\u062a",
+    "5": "\u0634\u0643\u0627\u0648\u0649"
+  },
+  "initializer_range": 0.02,
+  "intermediate_size": 3072,
+  "is_decoder": false,
+  "label2id": {
+    "ATM": 0,
+    "\u0627\u0644\u062a\u0645\u0648\u064a\u0644": 1,
+    "\u0627\u0644\u062e\u062f\u0645\u0627\u062a \u0627\u0644\u0627\u0644\u0643\u062a\u0631\u0648\u0646\u064a\u0629": 2,
+    "\u0627\u0644\u0631\u0648\u0627\u062a\u0628": 3,
+    "\u0627\u0644\u0634\u064a\u0643\u0627\u062a": 4,
+    "\u0634\u0643\u0627\u0648\u0649": 5
+  },
+  "layer_norm_eps": 1e-12,
+  "max_position_embeddings": 512,
+  "model_type": "bert",
+  "num_attention_heads": 12,
+  "num_hidden_layers": 12,
+  "pad_token_id": 0,
+  "problem_type": "single_label_classification",
+  "tie_word_embeddings": true,
+  "transformers_version": "5.2.0",
+  "type_vocab_size": 2,
+  "use_cache": false,
+  "vocab_size": 64000
+}

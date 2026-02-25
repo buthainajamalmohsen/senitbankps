@@ -1,5 +1,6 @@
 const { supabase, defaultAgentId } = require('../config');
 const { processMessageWithAI, evaluatePerformance } = require('../services/aiService');
+const { assignAgent } = require('../services/routingService');
 
 const handleTwilioWebhook = async (req, res) => {
     try {
@@ -23,14 +24,16 @@ const handleTwilioWebhook = async (req, res) => {
 
         // 2. Create new conversation if none exists
         if (!conversation) {
-            if (!defaultAgentId) {
-                return res.status(500).send('Configuration Error: No default agent');
+            const assignedAgentId = await assignAgent();
+
+            if (!assignedAgentId) {
+                return res.status(500).send('Configuration Error: No default agent or eligible agents available');
             }
 
             const { data: newConv, error: createError } = await supabase
                 .from('conversations')
                 .insert({
-                    user_id: defaultAgentId,
+                    user_id: assignedAgentId,
                     customer_name: 'WhatsApp User',
                     customer_phone: cleanPhone,
                     channel: 'whatsapp',

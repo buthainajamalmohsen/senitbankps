@@ -70,149 +70,8 @@ interface Conversation {
   messages: Message[];
 }
 
-const sampleConversations: Conversation[] = [
-  {
-    id: "1",
-    customerName: "محمد أحمد",
-    customerEmail: "mohammed@example.com",
-    lastMessage: "لقد انتظرت أكثر من ساعة ولم أتلق أي رد! هذا غير مقبول",
-    time: "منذ 5 دقائق",
-    channel: "whatsapp",
-    sentiment: "negative",
-    status: "active",
-    unreadCount: 3,
-    assignedTo: "سارة خليل",
-    messages: [
-      { id: "m1", sender: "customer", content: "السلام عليكم، أحتاج مساعدة بخصوص حسابي", time: "10:30 ص" },
-      { id: "m2", sender: "agent", content: "وعليكم السلام، كيف يمكنني مساعدتك؟", time: "10:32 ص" },
-      { id: "m3", sender: "customer", content: "لقد انتظرت أكثر من ساعة ولم أتلق أي رد! هذا غير مقبول", time: "11:35 ص" },
-    ],
-  },
-  {
-    id: "2",
-    customerName: "فاطمة علي",
-    customerEmail: "fatima@example.com",
-    lastMessage: "شكراً جزيلاً على المساعدة السريعة",
-    time: "منذ 12 دقيقة",
-    channel: "facebook",
-    sentiment: "positive",
-    status: "resolved",
-    unreadCount: 0,
-    assignedTo: "أحمد محمود",
-    messages: [
-      { id: "m1", sender: "customer", content: "مرحباً، هل يمكنكم مساعدتي في تفعيل الخدمة؟", time: "9:00 ص" },
-      { id: "m2", sender: "agent", content: "بالتأكيد، سأقوم بتفعيلها الآن", time: "9:02 ص" },
-      { id: "m3", sender: "customer", content: "شكراً جزيلاً على المساعدة السريعة", time: "9:05 ص" },
-    ],
-  },
-  {
-    id: "3",
-    customerName: "أحمد حسين",
-    customerEmail: "ahmed.h@example.com",
-    lastMessage: "أريد الاستفسار عن رسوم التحويل الدولي",
-    time: "منذ 18 دقيقة",
-    channel: "livechat",
-    sentiment: "neutral",
-    status: "pending",
-    unreadCount: 1,
-    assignedTo: "محمد سعيد",
-    messages: [
-      { id: "m1", sender: "customer", content: "أريد الاستفسار عن رسوم التحويل الدولي", time: "10:00 ص" },
-    ],
-  },
-  {
-    id: "4",
-    customerName: "سلمى كريم",
-    customerEmail: "salma@example.com",
-    lastMessage: "المشكلة لم تُحل بعد والتطبيق لا يعمل",
-    time: "منذ 25 دقيقة",
-    channel: "whatsapp",
-    sentiment: "negative",
-    status: "active",
-    unreadCount: 5,
-    assignedTo: "سارة خليل",
-    messages: [
-      { id: "m1", sender: "customer", content: "التطبيق لا يعمل عندي", time: "9:30 ص" },
-      { id: "m2", sender: "agent", content: "هل يمكنك إعادة تشغيل التطبيق؟", time: "9:35 ص" },
-      { id: "m3", sender: "customer", content: "جربت ذلك ولم ينفع", time: "9:40 ص" },
-      { id: "m4", sender: "agent", content: "سنعمل على حل المشكلة", time: "9:45 ص" },
-      { id: "m5", sender: "customer", content: "المشكلة لم تُحل بعد والتطبيق لا يعمل", time: "10:00 ص" },
-    ],
-  },
-  {
-    id: "5",
-    customerName: "يوسف العلي",
-    customerEmail: "yousef@example.com",
-    lastMessage: "أحتاج مساعدة في فتح حساب جديد",
-    time: "منذ 30 دقيقة",
-    channel: "instagram",
-    sentiment: "neutral",
-    status: "pending",
-    unreadCount: 2,
-    assignedTo: "ليلى أحمد",
-    messages: [
-      { id: "m1", sender: "customer", content: "مرحباً", time: "9:00 ص" },
-      { id: "m2", sender: "customer", content: "أحتاج مساعدة في فتح حساب جديد", time: "9:01 ص" },
-    ],
-  },
-  {
-    id: "6",
-    customerName: "نور الدين",
-    customerEmail: "nour@example.com",
-    lastMessage: "خدمة ممتازة، شكراً لفريق الدعم",
-    time: "منذ 45 دقيقة",
-    channel: "facebook",
-    sentiment: "positive",
-    status: "resolved",
-    unreadCount: 0,
-    assignedTo: "أحمد محمود",
-    messages: [
-      { id: "m1", sender: "customer", content: "خدمة ممتازة، شكراً لفريق الدعم", time: "8:30 ص" },
-      { id: "m2", sender: "agent", content: "شكراً لك، سعداء بخدمتك!", time: "8:32 ص" },
-    ],
-  },
-  {
-    id: "7",
-    customerName: "هناء محمود",
-    customerEmail: "hanaa@example.com",
-    lastMessage: "متى سيتم تفعيل بطاقتي الجديدة؟",
-    time: "منذ ساعة",
-    channel: "livechat",
-    sentiment: "neutral",
-    status: "active",
-    unreadCount: 1,
-    assignedTo: "محمد سعيد",
-    messages: [
-      { id: "m1", sender: "customer", content: "متى سيتم تفعيل بطاقتي الجديدة؟", time: "9:00 ص" },
-    ],
-  },
-  {
-    id: "8",
-    customerName: "عمر خالد",
-    customerEmail: "omar@example.com",
-    lastMessage: "لماذا تم رفض طلب القرض الخاص بي؟",
-    time: "منذ ساعتين",
-    channel: "whatsapp",
-    sentiment: "negative",
-    status: "pending",
-    unreadCount: 4,
-    assignedTo: "سارة خليل",
-    messages: [
-      { id: "m1", sender: "customer", content: "لماذا تم رفض طلب القرض الخاص بي؟", time: "8:00 ص" },
-      { id: "m2", sender: "customer", content: "أحتاج توضيح عاجل", time: "8:05 ص" },
-      { id: "m3", sender: "customer", content: "هل من أحد هنا؟", time: "8:15 ص" },
-      { id: "m4", sender: "customer", content: "أنتظر الرد", time: "8:30 ص" },
-    ],
-  },
-];
+// Conversations are loaded from Supabase dynamically
 
-const teamMembers = [
-  "سارة خليل",
-  "أحمد محمود",
-  "محمد سعيد",
-  "ليلى أحمد",
-  "خالد منصور",
-];
 
 const statusLabels: Record<string, string> = {
   active: "نشط",
@@ -241,20 +100,29 @@ export function ConversationsPage() {
   const [replyMessage, setReplyMessage] = useState("");
   const [selectedAgent, setSelectedAgent] = useState("");
 
+  const [teamMembers, setTeamMembers] = useState<string[]>([]);
+
   useEffect(() => {
     fetchConversations();
+    fetchTeamMembers();
 
-    // Subscribe to new messages
+    // Subscribe to realtime
     const channel = supabase
       .channel('conversations-realtime')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'conversations' }, () => fetchConversations())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'conversation_messages' }, () => fetchConversations())
       .subscribe();
 
-    return () => {
-      supabase.removeChannel(channel);
-    };
+    return () => { supabase.removeChannel(channel); };
   }, []);
+
+  const fetchTeamMembers = async () => {
+    const { data } = await supabase
+      .from('profiles' as any)
+      .select('full_name')
+      .order('full_name');
+    if (data) setTeamMembers((data as any[]).map(p => p.full_name).filter(Boolean));
+  };
 
   const fetchConversations = async () => {
     try {
@@ -356,15 +224,21 @@ export function ConversationsPage() {
         .eq('id', selectedConversation.id)
         .single();
 
-      if (!convData?.customer_phone) {
+      const convRow = convData as any;
+      if (!convRow?.customer_phone) {
         throw new Error("رقم الهاتف غير موجود لهذه المحادثة");
       }
 
+      const { data: { session } } = await supabase.auth.getSession();
+
       const response = await fetch(`${API_URL}/api/whatsapp/send`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session?.access_token}`
+        },
         body: JSON.stringify({
-          to: convData.customer_phone,
+          to: convRow.customer_phone,
           message: replyMessage,
           conversationId: selectedConversation.id
         })
@@ -410,58 +284,105 @@ export function ConversationsPage() {
     setIsAssignDialogOpen(true);
   };
 
-  const handleConfirmAssign = () => {
+  const handleConfirmAssign = async () => {
     if (!selectedAgent || !selectedConversation) return;
+    try {
+      // البحث عن user_id من الاسم في profiles
+      const { data: profileData } = await supabase
+        .from('profiles' as any)
+        .select('user_id')
+        .eq('full_name', selectedAgent)
+        .single();
 
-    setConversations(prev =>
-      prev.map(c =>
-        c.id === selectedConversation.id
-          ? { ...c, assignedTo: selectedAgent }
-          : c
-      )
-    );
+      const profileRow = profileData as any;
+      if (profileRow?.user_id) {
+        await supabase
+          .from('conversations' as any)
+          .update({ user_id: profileRow.user_id })
+          .eq('id', selectedConversation.id);
+      }
 
-    setIsAssignDialogOpen(false);
-    toast.success(`تم تعيين المحادثة إلى ${selectedAgent}`);
+      setConversations(prev =>
+        prev.map(c =>
+          c.id === selectedConversation.id
+            ? { ...c, assignedTo: selectedAgent }
+            : c
+        )
+      );
+      setIsAssignDialogOpen(false);
+      toast.success(`تم تعيين المحادثة إلى ${selectedAgent}`);
+    } catch (err: any) {
+      toast.error(err.message || "فشل تعيين الموظف");
+    }
   };
 
-  const handleArchive = (conv: Conversation) => {
-    setConversations(prev => prev.filter(c => c.id !== conv.id));
-    toast.success("تم أرشفة المحادثة");
+  const handleArchive = async (conv: Conversation) => {
+    try {
+      await supabase
+        .from('conversations' as any)
+        .update({ status: 'archived' })
+        .eq('id', conv.id);
+      setConversations(prev => prev.filter(c => c.id !== conv.id));
+      toast.success("تم أرشفة المحادثة");
+    } catch (err: any) {
+      toast.error(err.message || "فشل الأرشفة");
+    }
   };
 
-  const handleMarkPriority = (conv: Conversation) => {
-    setConversations(prev =>
-      prev.map(c =>
-        c.id === conv.id ? { ...c, status: "active" as const } : c
-      )
-    );
-    toast.success("تم تحديد المحادثة كأولوية");
+  const handleMarkPriority = async (conv: Conversation) => {
+    try {
+      await supabase
+        .from('conversations' as any)
+        .update({ status: 'open' })
+        .eq('id', conv.id);
+      setConversations(prev =>
+        prev.map(c =>
+          c.id === conv.id ? { ...c, status: "active" as const } : c
+        )
+      );
+      toast.success("تم تحديد المحادثة كأولوية");
+    } catch (err: any) {
+      toast.error(err.message || "فشل تحديد الأولوية");
+    }
   };
 
-  const handleMarkResolved = (conv: Conversation) => {
-    setConversations(prev =>
-      prev.map(c =>
-        c.id === conv.id ? { ...c, status: "resolved" as const } : c
-      )
-    );
-    toast.success("تم تحديد المحادثة كمحلولة");
+  const handleMarkResolved = async (conv: Conversation) => {
+    try {
+      await supabase
+        .from('conversations' as any)
+        .update({ status: 'resolved' })
+        .eq('id', conv.id);
+      setConversations(prev =>
+        prev.map(c =>
+          c.id === conv.id ? { ...c, status: "resolved" as const } : c
+        )
+      );
+      toast.success("تم تحديد المحادثة كمحلولة ✅");
+    } catch (err: any) {
+      toast.error(err.message || "فشل التحديث");
+    }
   };
 
   const handleExport = () => {
-    const data = JSON.stringify(filteredConversations, null, 2);
-    const blob = new Blob([data], { type: "application/json" });
+    // تصدير CSV بدل JSON
+    const headers = ["المعرّف", "العميل", "الرسالة الأخيرة", "الحالة", "المشاعر", "القناة", "الموظف المعيّن"];
+    const rows = filteredConversations.map(c => [
+      c.id, c.customerName, c.lastMessage, c.status, c.sentiment, c.channel, c.assignedTo
+    ]);
+    const csvContent = [headers, ...rows].map(r => r.map(v => `"${v}"`).join(",")).join("\n");
+    const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "conversations.json";
+    a.download = `conversations_${new Date().toLocaleDateString('ar')}.csv`;
     a.click();
-    toast.success("تم تصدير المحادثات");
+    URL.revokeObjectURL(url);
+    toast.success("تم تصدير المحادثات بصيغة CSV");
   };
 
   const handleRefresh = () => {
-    setConversations(sampleConversations);
-    toast.success("تم تحديث المحادثات");
+    fetchConversations();
+    toast.success("جاري تحديث المحادثات...");
   };
 
   const clearFilters = () => {
@@ -773,8 +694,8 @@ export function ConversationsPage() {
                 >
                   <div
                     className={`max-w-[80%] rounded-lg p-3 ${msg.sender === "agent"
-                        ? "bg-primary text-primary-foreground"
-                        : "bg-card border border-border"
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-card border border-border"
                       }`}
                   >
                     <p className="text-sm">{msg.content}</p>

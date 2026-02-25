@@ -33,7 +33,7 @@ export default function Auth() {
 
   useEffect(() => {
     if (user && !authLoading) {
-      navigate("/");
+      navigate("/admin");
     }
   }, [user, authLoading, navigate]);
 

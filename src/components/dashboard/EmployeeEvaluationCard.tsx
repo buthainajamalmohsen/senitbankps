@@ -11,8 +11,15 @@ import {
 import { ChevronDown, Star, MessageSquare, TrendingUp, TrendingDown, Sparkles, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+interface ChatMessage {
+  content: string;
+  sender_type: 'customer' | 'employee';
+  sent_at: string;
+}
+
 interface MessageEvaluation {
   id: string;
+  transcript?: ChatMessage[];
   customerMessage: string;
   employeeResponse: string;
   summary: string;
@@ -64,9 +71,12 @@ const getSentimentBadge = (sentiment: "positive" | "neutral" | "negative") => {
     neutral: "محايد",
     negative: "سلبي",
   };
+  const label = labels[sentiment as keyof typeof labels] || "إيجابي";
+  const variant = variants[sentiment as keyof typeof variants] || "bg-positive/10 text-positive border-positive/20";
+
   return (
-    <Badge variant="outline" className={cn("text-xs", variants[sentiment])}>
-      {labels[sentiment]}
+    <Badge variant="outline" className={cn("text-xs", variant)}>
+      {label}
     </Badge>
   );
 };
@@ -75,199 +85,231 @@ export function EmployeeEvaluationCard({ employee, onEvaluateWithAI }: EmployeeE
   const [isOpen, setIsOpen] = useState(false);
 
   return (
-    <Card>
+    <Card className="overflow-hidden border-border bg-card/50 backdrop-blur-sm">
       <Collapsible open={isOpen} onOpenChange={setIsOpen}>
         <CollapsibleTrigger asChild>
-          <CardHeader className="cursor-pointer hover:bg-muted/50 transition-colors">
+          <CardHeader className="cursor-pointer hover:bg-muted/50 transition-all duration-200 py-6 px-8">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-4">
-                <Avatar className="h-12 w-12">
+              <div className="flex items-center gap-6">
+                <Avatar className="h-14 w-14 border-2 border-primary/10">
                   <AvatarImage src={employee.avatar} />
-                  <AvatarFallback className="bg-primary/10 text-primary">
-                    {employee.name.slice(0, 2)}
+                  <AvatarFallback className="bg-primary/5 text-primary text-xl font-bold">
+                    {employee.name ? employee.name.slice(0, 2) : "???"}
                   </AvatarFallback>
                 </Avatar>
                 <div>
-                  <CardTitle className="text-base">{employee.name}</CardTitle>
-                  <p className="text-sm text-muted-foreground">{employee.department}</p>
+                  <CardTitle className="text-xl font-bold tracking-tight">{employee.name}</CardTitle>
+                  <p className="text-sm text-muted-foreground font-medium mt-0.5">{employee.department}</p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-6">
+              <div className="flex items-center gap-8">
                 {/* Overall Score */}
-                <div className="text-center">
-                  <div className={cn("text-2xl font-bold", getScoreColor(employee.overallScore))}>
-                    {employee.overallScore > 0 ? employee.overallScore.toFixed(1) : "-"}
-                    <span className="text-sm text-muted-foreground">/10</span>
+                <div className="text-center px-4">
+                  <div className={cn("text-3xl font-extrabold flex items-baseline gap-0.5 justify-center", getScoreColor(Number(employee.overallScore)))}>
+                    {employee.overallScore != null && !isNaN(Number(employee.overallScore))
+                      ? Number(employee.overallScore).toFixed(1)
+                      : "10.0"}
+                    <span className="text-sm text-muted-foreground font-medium">/10</span>
                   </div>
-                  <p className="text-xs text-muted-foreground">التقييم العام</p>
+                  <p className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground mt-1">التقييم العام</p>
                 </div>
 
                 {/* Stats */}
-                <div className="hidden md:flex items-center gap-4 text-sm">
+                <div className="hidden lg:flex items-center gap-6 text-sm border-x border-border/50 px-8">
                   <div className="text-center">
-                    <div className="font-semibold">{employee.totalConversations}</div>
-                    <p className="text-xs text-muted-foreground">محادثة</p>
+                    <div className="font-bold text-lg">{employee.totalConversations}</div>
+                    <p className="text-[10px] uppercase font-bold text-muted-foreground">محادثة</p>
                   </div>
                   <div className="text-center">
-                    <div className="font-semibold">{employee.avgResponseTime}</div>
-                    <p className="text-xs text-muted-foreground">وقت الرد</p>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    {employee.trend >= 0 ? (
-                      <TrendingUp className="h-4 w-4 text-positive" />
-                    ) : (
-                      <TrendingDown className="h-4 w-4 text-negative" />
-                    )}
-                    <span className={employee.trend >= 0 ? "text-positive" : "text-negative"}>
-                      {employee.trend >= 0 ? "+" : ""}{employee.trend}%
-                    </span>
+                    <div className="font-bold text-lg">{employee.avgResponseTime}</div>
+                    <p className="text-[10px] uppercase font-bold text-muted-foreground">وقت الرد</p>
                   </div>
                 </div>
 
-                <ChevronDown
-                  className={cn(
-                    "h-5 w-5 text-muted-foreground transition-transform",
-                    isOpen && "rotate-180"
-                  )}
-                />
+                <div className="flex items-center gap-3 pr-4">
+                  <div className={cn(
+                    "px-2 py-0.5 rounded-full flex items-center gap-1 text-xs font-bold",
+                    employee.trend >= 0 ? "bg-positive/10 text-positive" : "bg-negative/10 text-negative"
+                  )}>
+                    {employee.trend >= 0 ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
+                    {employee.trend >= 0 ? "+" : ""}{employee.trend}%
+                  </div>
+                  <ChevronDown
+                    className={cn(
+                      "h-5 w-5 text-muted-foreground transition-transform duration-300",
+                      isOpen && "rotate-180"
+                    )}
+                  />
+                </div>
               </div>
             </div>
           </CardHeader>
         </CollapsibleTrigger>
 
         <CollapsibleContent>
-          <CardContent className="pt-0">
-            <div className="space-y-4">
+          <CardContent className="px-8 pb-8 pt-2">
+            <div className="space-y-6">
               {/* AI Evaluate Button */}
               {onEvaluateWithAI && employee.totalConversations > 0 && (
-                <div className="flex items-center justify-between pb-3 border-b border-border">
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <MessageSquare className="h-4 w-4" />
-                    <span>آخر الرسائل المُقيّمة</span>
+                <div className="flex items-center justify-between pb-4 border-b border-border/50">
+                  <div className="flex items-center gap-2">
+                    <div className="h-2 w-2 rounded-full bg-primary" />
+                    <span className="text-sm font-bold text-foreground">المحادثات الموثقة والقابلة للتحليل</span>
                   </div>
                   <Button
-                    variant="outline"
+                    variant="default"
                     size="sm"
                     onClick={(e) => {
                       e.stopPropagation();
                       onEvaluateWithAI(employee.id);
                     }}
                     disabled={employee.isLoading}
-                    className="gap-2"
+                    className="gap-2 bg-primary hover:bg-primary/90 text-primary-foreground font-bold shadow-lg shadow-primary/20"
                   >
                     {employee.isLoading ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (
                       <Sparkles className="h-4 w-4" />
                     )}
-                    تقييم بالذكاء الاصطناعي
+                    إجراء تقييم شامل (Gemini AI)
                   </Button>
                 </div>
               )}
 
               {/* AI Summary */}
               {employee.aiSummary && (
-                <div className="rounded-lg bg-primary/5 border border-primary/20 p-4">
-                  <div className="flex items-center gap-2 mb-2">
-                    <Sparkles className="h-4 w-4 text-primary" />
-                    <span className="font-medium text-primary">ملخص الذكاء الاصطناعي</span>
+                <div className="rounded-2xl bg-primary/5 border border-primary/10 overflow-hidden">
+                  <div className="bg-primary/10 px-6 py-3 flex items-center gap-3 border-b border-primary/10">
+                    <Sparkles className="h-5 w-5 text-primary" />
+                    <span className="font-bold text-primary tracking-tight">رؤى الذكاء الاصطناعي للأداء</span>
                   </div>
-                  <p className="text-sm mb-3">{employee.aiSummary}</p>
-                  
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    {employee.strengths && employee.strengths.length > 0 && (
-                      <div>
-                        <p className="text-xs font-medium text-positive mb-1">نقاط القوة:</p>
-                        <ul className="text-xs space-y-1">
-                          {employee.strengths.map((s, i) => (
-                            <li key={i} className="flex items-start gap-1">
-                              <span className="text-positive">•</span>
-                              <span>{s}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                    {employee.improvements && employee.improvements.length > 0 && (
-                      <div>
-                        <p className="text-xs font-medium text-warning mb-1">مجالات التحسين:</p>
-                        <ul className="text-xs space-y-1">
-                          {employee.improvements.map((i, idx) => (
-                            <li key={idx} className="flex items-start gap-1">
-                              <span className="text-warning">•</span>
-                              <span>{i}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
+                  <div className="p-6">
+                    <p className="text-sm leading-relaxed text-foreground/90 font-medium mb-6">
+                      {employee.aiSummary}
+                    </p>
+
+                    <div className="grid gap-6 sm:grid-cols-2">
+                      {employee?.strengths && employee.strengths?.length > 0 && (
+                        <div className="bg-positive/5 rounded-xl p-4 border border-positive/10">
+                          <p className="text-xs font-black text-positive uppercase tracking-widest mb-3">نقاط التميز والأداء:</p>
+                          <ul className="space-y-2">
+                            {employee.strengths?.map((s, i) => (
+                              <li key={i} className="flex items-start gap-2 text-sm">
+                                <span className="text-positive mt-1">✓</span>
+                                <span>{s}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                      {employee?.improvements && employee.improvements?.length > 0 && (
+                        <div className="bg-warning/5 rounded-xl p-4 border border-warning/10">
+                          <p className="text-xs font-black text-warning uppercase tracking-widest mb-3">توصيات التطوير:</p>
+                          <ul className="space-y-2">
+                            {employee.improvements?.map((i, idx) => (
+                              <li key={idx} className="flex items-start gap-2 text-sm">
+                                <span className="text-warning mt-1">!</span>
+                                <span>{i}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
               )}
 
-              {/* Messages */}
-              {employee.messages.length > 0 ? (
-                <div className="space-y-3">
-                  {employee.messages.map((msg) => (
+              {/* Messages / Conversations */}
+              {(employee?.messages?.length || 0) > 0 ? (
+                <div className="space-y-4 max-h-[700px] overflow-y-auto pr-3 custom-scrollbar">
+                  {employee.messages?.map((msg) => (
                     <div
                       key={msg.id}
-                      className="rounded-lg border border-border bg-muted/30 p-4"
+                      className="rounded-2xl border border-border bg-muted/20 hover:bg-muted/30 transition-all duration-200 overflow-hidden"
                     >
-                      <div className="flex items-start justify-between gap-4">
-                        <div className="flex-1 space-y-2">
-                          {/* Customer Message */}
-                          <div className="text-sm">
-                            <span className="font-medium text-muted-foreground">المحادثة: </span>
-                            <span className="text-foreground">{msg.customerMessage}</span>
+                      <div className="p-6">
+                        <div className="flex flex-col md:flex-row items-start justify-between gap-6">
+                          <div className="flex-1 w-full space-y-4">
+                            {/* Transcript / Complete Conversation View */}
+                            <div className="space-y-3">
+                              {msg.transcript && msg.transcript.length > 0 ? (
+                                msg.transcript.map((chat, idx) => (
+                                  <div
+                                    key={idx}
+                                    className={cn(
+                                      "p-4 rounded-2xl text-sm max-w-[90%] md:max-w-[85%] shadow-sm",
+                                      chat.sender_type === 'customer'
+                                        ? "bg-slate-800 text-slate-100 mr-auto rounded-tl-none border border-slate-700"
+                                        : "bg-primary/10 text-foreground ml-auto rounded-tr-none border border-primary/20"
+                                    )}
+                                  >
+                                    <div className="flex justify-between items-center mb-1.5 gap-4">
+                                      <span className="text-[10px] font-black uppercase tracking-widest opacity-60">
+                                        {chat.sender_type === 'customer' ? 'العميل' : 'قسم الخدمة'}
+                                      </span>
+                                    </div>
+                                    <p className="whitespace-pre-wrap leading-relaxed">{chat.content}</p>
+                                  </div>
+                                ))
+                              ) : (
+                                <div className="space-y-3">
+                                  <div className="bg-slate-800 text-slate-100 p-4 rounded-2xl rounded-tl-none mr-auto max-w-[85%] border border-slate-700 shadow-sm">
+                                    <span className="text-[10px] font-black uppercase tracking-widest opacity-60 block mb-1">العميل</span>
+                                    <p className="whitespace-pre-wrap text-sm">{msg.customerMessage}</p>
+                                  </div>
+                                  <div className="bg-primary/10 text-foreground p-4 rounded-2xl rounded-tr-none ml-auto max-w-[85%] border border-primary/20 shadow-sm">
+                                    <span className="text-[10px] font-black uppercase tracking-widest opacity-60 block mb-1">قسم الخدمة</span>
+                                    <p className="whitespace-pre-wrap text-sm">{msg.employeeResponse}</p>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="pt-4 border-t border-border/50 flex items-center gap-3">
+                              <div className="h-1.5 w-1.5 rounded-full bg-primary" />
+                              <p className="text-[10px] uppercase font-black text-primary tracking-widest">{msg.summary}</p>
+                            </div>
                           </div>
 
-                          {/* Employee Response */}
-                          <div className="text-sm">
-                            <span className="font-medium text-muted-foreground">الحالة: </span>
-                            <span className="text-foreground">{msg.employeeResponse}</span>
+                          {/* Score & Sentiment Dashboard */}
+                          <div className="flex md:flex-col items-center gap-4 bg-background px-6 py-4 rounded-2xl border border-border/50 min-w-[120px]">
+                            <div
+                              className={cn(
+                                "flex h-16 w-16 items-center justify-center rounded-2xl text-white font-black text-xl shadow-lg transform rotate-3",
+                                getScoreBgColor(msg.score)
+                              )}
+                            >
+                              {msg.score}
+                            </div>
+                            <div className="flex flex-col items-center gap-2">
+                              <div className="flex items-center gap-0.5">
+                                {[1, 2, 3, 4, 5].map((star) => (
+                                  <Star
+                                    key={star}
+                                    className={cn(
+                                      "h-3 w-3",
+                                      star <= Math.round(msg.score / 2)
+                                        ? "fill-secondary text-secondary"
+                                        : "text-muted"
+                                    )}
+                                  />
+                                ))}
+                              </div>
+                              {getSentimentBadge(msg.sentiment)}
+                            </div>
                           </div>
-
-                          {/* AI Summary */}
-                          <div className="mt-3 rounded-md bg-primary/5 border border-primary/10 p-3">
-                            <p className="text-xs font-medium text-primary mb-1">ملخص التقييم:</p>
-                            <p className="text-sm">{msg.summary}</p>
-                          </div>
-                        </div>
-
-                        {/* Score & Sentiment */}
-                        <div className="flex flex-col items-center gap-2">
-                          <div
-                            className={cn(
-                              "flex h-14 w-14 items-center justify-center rounded-full text-white font-bold text-lg",
-                              getScoreBgColor(msg.score)
-                            )}
-                          >
-                            {msg.score}
-                          </div>
-                          <div className="flex items-center gap-0.5">
-                            {[1, 2, 3, 4, 5].map((star) => (
-                              <Star
-                                key={star}
-                                className={cn(
-                                  "h-3 w-3",
-                                  star <= Math.round(msg.score / 2)
-                                    ? "fill-secondary text-secondary"
-                                    : "text-muted"
-                                )}
-                              />
-                            ))}
-                          </div>
-                          {getSentimentBadge(msg.sentiment)}
                         </div>
                       </div>
                     </div>
                   ))}
                 </div>
               ) : (
-                <div className="text-center py-8 text-muted-foreground">
-                  <MessageSquare className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                  <p>لا توجد محادثات لهذا الموظف</p>
+                <div className="text-center py-16 bg-muted/10 rounded-2xl border border-dashed border-border">
+                  <MessageSquare className="h-12 w-12 mx-auto mb-4 opacity-20" />
+                  <p className="text-lg font-bold text-muted-foreground">لا توجد سجلات محادثات حقيقية للموظف حالياً</p>
+                  <p className="text-sm text-muted-foreground/60 mt-1">سيتم أرشفة المحادثات هنا فور اكتمالها</p>
                 </div>
               )}
             </div>

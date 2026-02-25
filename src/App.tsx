@@ -9,6 +9,7 @@ import { ProtectedRoute } from "@/components/ProtectedRoute";
 import Index from "./pages/Index";
 import Profile from "./pages/Profile";
 import Auth from "./pages/Auth";
+import Landing from "./pages/Landing";
 import ConversationsDashboard from "./pages/ConversationsDashboard";
 import NotFound from "./pages/NotFound";
 
@@ -23,9 +24,10 @@ const App = () => (
           <Sonner />
           <BrowserRouter>
             <Routes>
+              <Route path="/" element={<Landing />} />
               <Route path="/auth" element={<Auth />} />
               <Route
-                path="/"
+                path="/admin"
                 element={
                   <ProtectedRoute>
                     <Index />

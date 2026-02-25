@@ -32,40 +32,6 @@ import { ResolutionRateChart } from "@/components/dashboard/ResolutionRateChart"
 import { EmployeeEvaluationList } from "@/components/dashboard/EmployeeEvaluationList";
 
 
-const recentAlerts = [
-  {
-    customerName: "محمد أحمد",
-    message: "لقد انتظرت أكثر من ساعة ولم أتلق أي رد! هذا غير مقبول من بنك بهذا الحجم.",
-    time: "منذ 5 دقائق",
-    channel: "whatsapp" as const,
-    sentiment: "negative" as const,
-    isUrgent: true,
-  },
-  {
-    customerName: "فاطمة علي",
-    message: "شكراً جزيلاً على المساعدة السريعة، تم حل مشكلتي بالكامل!",
-    time: "منذ 12 دقيقة",
-    channel: "facebook" as const,
-    sentiment: "positive" as const,
-    isUrgent: false,
-  },
-  {
-    customerName: "أحمد حسين",
-    message: "أريد الاستفسار عن رسوم التحويل الدولي",
-    time: "منذ 18 دقيقة",
-    channel: "livechat" as const,
-    sentiment: "neutral" as const,
-    isUrgent: false,
-  },
-  {
-    customerName: "سلمى كريم",
-    message: "المشكلة لم تُحل بعد والتطبيق لا يعمل بشكل صحيح",
-    time: "منذ 25 دقيقة",
-    channel: "whatsapp" as const,
-    sentiment: "negative" as const,
-    isUrgent: true,
-  },
-];
 
 const tabTitles: Record<string, { title: string; subtitle: string }> = {
   dashboard: { title: "لوحة المعلومات", subtitle: "نظرة عامة على أداء خدمة العملاء" },
@@ -86,6 +52,7 @@ const Index = () => {
     avgResponseTime: 0,
     criticalCases: 0,
   });
+  const [recentAlerts, setRecentAlerts] = useState<any[]>([]);
   const currentTabInfo = tabTitles[activeTab] || tabTitles.dashboard;
 
   useEffect(() => {
@@ -110,7 +77,7 @@ const Index = () => {
 
         const satisfactionScores = convs.filter(c => c.satisfaction_score).map(c => c.satisfaction_score);
         const avgSatisfaction = satisfactionScores.length > 0
-          ? (satisfactionScores.reduce((a, b) => a + b, 0) / satisfactionScores.length) * 20 // Convert 5 to 100%
+          ? (satisfactionScores.reduce((a, b) => a + b, 0) / satisfactionScores.length) * 20
           : 0;
 
         const responseTimes = convs.filter(c => c.response_time_minutes).map(c => c.response_time_minutes);
@@ -126,11 +93,42 @@ const Index = () => {
           avgResponseTime: Number(avgResponseTime.toFixed(1)),
           criticalCases,
         });
+
+        // جلب آخر 4 محادثات لعرضها في الرسائل الأخيرة
+        const { data: recentConvs } = await supabase
+          .from('conversations' as any)
+          .select('id, customer_name, customer_phone, channel, sentiment, created_at, conversation_messages(content, sent_at)')
+          .order('created_at', { ascending: false })
+          .limit(4);
+
+        if (recentConvs) {
+          const mapped = (recentConvs as any[]).map(c => {
+            const msgs = (c.conversation_messages || []).sort(
+              (a: any, b: any) => new Date(b.sent_at).getTime() - new Date(a.sent_at).getTime()
+            );
+            const lastMsg = msgs[0]?.content || "لا توجد رسائل";
+            const diffMs = Date.now() - new Date(c.created_at).getTime();
+            const diffMins = Math.floor(diffMs / 60000);
+            const timeAgo = diffMins < 60 ? `منذ ${diffMins} دقيقة` :
+              diffMins < 1440 ? `منذ ${Math.floor(diffMins / 60)} ساعة` : `منذ ${Math.floor(diffMins / 1440)} يوم`;
+
+            return {
+              customerName: c.customer_name || c.customer_phone || "عميل",
+              message: lastMsg,
+              time: timeAgo,
+              channel: (c.channel || "whatsapp"),
+              sentiment: (c.sentiment?.toLowerCase() || "neutral"),
+              isUrgent: c.sentiment?.toLowerCase() === "negative",
+            };
+          });
+          setRecentAlerts(mapped);
+        }
       }
     } catch (err) {
       console.error("Error fetching stats:", err);
     }
   };
+
 
   return (
     <div className="flex min-h-screen bg-background text-right" dir="rtl">
@@ -140,8 +138,8 @@ const Index = () => {
         <Header title={currentTabInfo.title} subtitle={currentTabInfo.subtitle} />
 
         <main className="flex-1 overflow-auto p-6">
-          {activeTab === "dashboard" && <DashboardContent stats={stats} />}
-          {activeTab === "analytics" && <AnalyticsContent />}
+          {activeTab === "dashboard" && <DashboardContent stats={stats} recentAlerts={recentAlerts} />}
+          {activeTab === "analytics" && <AnalyticsContent stats={stats} />}
           {activeTab === "evaluation" && <EmployeeEvaluationList />}
           {activeTab === "performance" && <EmployeePerformance />}
           {activeTab === "alerts" && <SmartAlerts />}
@@ -157,7 +155,7 @@ const Index = () => {
   );
 };
 
-function DashboardContent({ stats }: { stats: any }) {
+function DashboardContent({ stats, recentAlerts }: { stats: any; recentAlerts: any[] }) {
   return (
     <div className="space-y-6">
       {/* KPI Cards */}
@@ -222,7 +220,7 @@ function DashboardContent({ stats }: { stats: any }) {
   );
 }
 
-function AnalyticsContent() {
+function AnalyticsContent({ stats }: { stats: any }) {
   return (
     <div className="space-y-6">
       <Tabs defaultValue="sentiment" className="w-full">
@@ -267,12 +265,47 @@ function AnalyticsContent() {
         </TabsContent>
 
         <TabsContent value="benchmark">
-          <div className="rounded-lg border border-border bg-card p-8 text-center">
-            <Activity className="mx-auto h-12 w-12 text-muted-foreground" />
-            <h3 className="mt-4 text-lg font-bold">المقارنة المعيارية</h3>
-            <p className="mt-2 text-muted-foreground">
-              قارن أداء خدمة العملاء مع المعايير الصناعية
-            </p>
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {[
+              { label: "متوسط وقت الاستجابة", yours: stats.avgResponseTime, industry: 5, unit: "د", isGood: stats.avgResponseTime <= 5 },
+              { label: "رضا العملاء", yours: stats.satisfaction, industry: 75, unit: "%", isGood: stats.satisfaction >= 75 },
+              { label: "معدل الحل من أول تواصل", yours: 68, industry: 70, unit: "%", isGood: false },
+            ].map((item) => (
+              <div key={item.label} className="rounded-lg border border-border bg-card p-5">
+                <h4 className="font-bold mb-4">{item.label}</h4>
+                <div className="space-y-3">
+                  <div>
+                    <div className="flex justify-between text-sm mb-1">
+                      <span className="text-muted-foreground">أداؤك</span>
+                      <span className={`font-bold ${item.isGood ? 'text-positive' : 'text-negative'}`}>
+                        {item.yours}{item.unit}
+                      </span>
+                    </div>
+                    <div className="h-2 rounded-full bg-muted">
+                      <div
+                        className={`h-2 rounded-full ${item.isGood ? 'bg-positive' : 'bg-negative'}`}
+                        style={{ width: `${Math.min((item.yours / (item.industry * 1.5)) * 100, 100)}%` }}
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <div className="flex justify-between text-sm mb-1">
+                      <span className="text-muted-foreground">المعيار الصناعي</span>
+                      <span className="font-bold text-muted-foreground">{item.industry}{item.unit}</span>
+                    </div>
+                    <div className="h-2 rounded-full bg-muted">
+                      <div
+                        className="h-2 rounded-full bg-primary/40"
+                        style={{ width: `${Math.min((item.industry / (item.industry * 1.5)) * 100, 100)}%` }}
+                      />
+                    </div>
+                  </div>
+                  <p className={`text-xs font-medium mt-2 ${item.isGood ? 'text-positive' : 'text-secondary-foreground'}`}>
+                    {item.isGood ? '✅ أداء ممتاز - فوق المعيار' : '⚠️ يحتاج تحسين'}
+                  </p>
+                </div>
+              </div>
+            ))}
           </div>
         </TabsContent>
       </Tabs>

@@ -14,8 +14,8 @@ export function EmployeeEvaluationList() {
 
   const filteredEmployees = employees
     .filter((emp) =>
-      emp.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      emp.department.toLowerCase().includes(searchQuery.toLowerCase())
+      (emp.name?.toLowerCase() || "").includes(searchQuery.toLowerCase()) ||
+      (emp.department?.toLowerCase() || "").includes(searchQuery.toLowerCase())
     )
     .sort((a, b) => {
       if (sortBy === "score") return b.overallScore - a.overallScore;
@@ -79,7 +79,7 @@ export function EmployeeEvaluationList() {
             <RefreshCw className="h-4 w-4 ml-2" />
             تحديث
           </Button>
-          
+
           <div className="relative">
             <Search className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -134,10 +134,10 @@ export function EmployeeEvaluationList() {
 
       {/* Employee Cards */}
       <div className="space-y-4">
-        {filteredEmployees.map((employee) => (
-          <EmployeeEvaluationCard 
-            key={employee.id} 
-            employee={employee} 
+        {filteredEmployees?.map((employee) => (
+          <EmployeeEvaluationCard
+            key={employee.id}
+            employee={employee}
             onEvaluateWithAI={evaluateWithAI}
           />
         ))}
@@ -146,8 +146,8 @@ export function EmployeeEvaluationList() {
       {filteredEmployees.length === 0 && (
         <div className="rounded-lg border border-border bg-card p-8 text-center">
           <p className="text-muted-foreground">
-            {employees.length === 0 
-              ? "لا يوجد موظفين حالياً" 
+            {employees.length === 0
+              ? "لا يوجد موظفين حالياً"
               : "لا يوجد موظفين مطابقين للبحث"}
           </p>
         </div>

@@ -1,0 +1,6 @@
+@echo off
+echo Building for production...
+npx vercel build --prod
+echo Deploying prebuilt output...
+npx vercel deploy --prebuilt --prod --yes
+pause
