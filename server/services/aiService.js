@@ -31,8 +31,9 @@ async function processMessageWithAI(conversationId, message, customerPhone) {
     try {
         console.log(`Processing message for conversation ${conversationId} with AI...`);
 
-        // 1. تحليل المشاعر (Sentiment) من خلال السحاب (HuggingFace)
-        const sentiment = await analyzeArabicSentiment(message);
+        // 1. تحليل المشاعر (Sentiment) - الأولوية للقواعد المحلية أولاً
+        let sentiment = await analyzeArabicSentiment(message);
+        console.log(`[AI] Initial Sentiment: ${sentiment}`);
 
         // 2. تصنيف الفئة (Category) من خلال الموديل المحلي (Local BERT)
         const category = await classifyMessageCategory(message);
@@ -44,11 +45,34 @@ async function processMessageWithAI(conversationId, message, customerPhone) {
             .from('conversations')
             .update({
                 sentiment: sentiment,
-                category: category // تأكد أن هذا العمود موجود في الجدول
+                category: category
             })
             .eq('id', conversationId);
 
         if (updateError) console.error('Supabase Update Error:', updateError);
+
+        // 4. Create notification if sentiment is negative
+        if (sentiment === 'negative') {
+            // First, find who is assigned to this conversation
+            const { data: conv } = await supabase
+                .from('conversations')
+                .select('user_id')
+                .eq('id', conversationId)
+                .single();
+
+            if (conv && conv.user_id) {
+                const { error: notifError } = await supabase
+                    .from('notifications')
+                    .insert([{
+                        user_id: conv.user_id,
+                        title: 'رسالة سلبية جديدة',
+                        message: `تم تصنيف المشكلة: ${category}`,
+                        type: 'urgent'
+                    }]);
+
+                if (notifError) console.error('Failed to insert notification:', notifError);
+            }
+        }
 
         return { sentiment, category };
     } catch (error) {
@@ -87,7 +111,7 @@ async function evaluatePerformance(employeeName, conversations) {
         }
         يجب أن يكون الرد JSON فقط، وباللغة العربية في الحقول النصية.`;
 
-        const model = "google/gemini-2.0-flash-001:free"; // استخدام النسخة المجانية لتجنب مشاكل الرصيد
+        const model = "google/gemini-2.0-flash-001"; // استخدام نسخة مستقرة لضمان عدم حدوث 404
 
         const response = await openai.chat.completions.create({
             model: model,
@@ -130,7 +154,43 @@ async function evaluatePerformance(employeeName, conversations) {
     }
 }
 
+async function generateSuggestedReplies(conversation) {
+    try {
+        const lastMessage = conversation.messages && conversation.messages.length > 0
+            ? conversation.messages[conversation.messages.length - 1].content
+            : "";
+
+        const prompt = `بناءً على الرسالة الأخيرة من العميل في البنك الإسلامي الفلسطيني (PIB): "${lastMessage}"
+        
+        اقترح 3 ردود قصيرة ومناسبة واحترافية ليختار منها الموظف. 
+        يجب أن تكون الردود بلهجة مهذبة ومباشرة.
+        
+        يرجى تقديم النتيجة بصيغة JSON حصراً كالتالي:
+        {
+          "suggestions": ["الرد الأول", "الرد الثاني", "الرد الثالث"]
+        }`;
+
+        const model = "google/gemini-2.0-flash-001";
+
+        const response = await openai.chat.completions.create({
+            model: model,
+            messages: [
+                { role: "system", content: "You are a helpful customer service assistant for PIB. Output ONLY JSON." },
+                { role: "user", content: prompt }
+            ],
+            response_format: { type: "json_object" }
+        });
+
+        const content = response.choices[0]?.message?.content;
+        return JSON.parse(content);
+    } catch (error) {
+        console.error('Suggest Replies Error:', error);
+        return { suggestions: ["أهلاً بك، كيف يمكنني مساعدتك؟", "شكراً لتواصلك معنا، جاري التحقق من طلبك.", "سنقوم بحل المشكلة في أقرب وقت."] };
+    }
+}
+
 module.exports = {
     processMessageWithAI,
-    evaluatePerformance
+    evaluatePerformance,
+    generateSuggestedReplies
 };

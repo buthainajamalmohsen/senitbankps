@@ -10,7 +10,7 @@ import { BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Toolti
 
 interface ConversationAnalytic {
     id: string;
-    content: string;
+    content: string; // Will use last message
     sentiment: string;
     agent_name: string;
     main_type: string;
@@ -50,16 +50,37 @@ export default function ConversationsDashboard() {
         try {
             setLoading(true);
             const { data, error } = await supabase
-                .from('conversation_analytics' as any)
-                .select('*')
+                .from('conversations' as any)
+                .select('*, conversation_messages(*), profiles(full_name)')
                 .order('created_at', { ascending: false });
 
             if (error) throw error;
 
             if (data) {
-                const typedData = data as unknown as ConversationAnalytic[];
-                setConversations(typedData);
-                calculateStats(typedData);
+                const mappedData: ConversationAnalytic[] = (data as any[]).map(conv => {
+                    const messages = conv.conversation_messages || [];
+                    const lastMessage = messages.length > 0 ?
+                        messages.sort((a: any, b: any) => new Date(b.sent_at).getTime() - new Date(a.sent_at).getTime())[0].content
+                        : "لا توجد رسائل";
+
+                    // Capitalize first letter of sentiment for the UI
+                    const rawSentiment = conv.sentiment || 'neutral';
+                    const capSentiment = rawSentiment.charAt(0).toUpperCase() + rawSentiment.slice(1);
+
+                    return {
+                        id: conv.id,
+                        content: lastMessage,
+                        sentiment: capSentiment,
+                        agent_name: conv.profiles?.full_name || conv.assigned_to || 'آلي', // fallback
+                        main_type: conv.category || 'غير مصنف',
+                        sub_type1: conv.channel || 'whatsapp',
+                        language: 'العربية', // Defaulting to Arabic for now
+                        created_at: conv.created_at
+                    };
+                });
+
+                setConversations(mappedData);
+                calculateStats(mappedData);
             }
         } catch (error) {
             console.error('Error fetching conversations:', error);
@@ -289,8 +310,8 @@ export default function ConversationsDashboard() {
                                                 {conv.language}
                                             </div>
                                         </TableCell>
-                                        <TableCell className="max-w-xs truncate text-xs text-muted-foreground">
-                                            {conv.content.substring(50, 150)}...
+                                        <TableCell className="max-w-xs truncate text-xs text-muted-foreground" title={conv.content}>
+                                            {conv.content}
                                         </TableCell>
                                     </TableRow>
                                 ))}

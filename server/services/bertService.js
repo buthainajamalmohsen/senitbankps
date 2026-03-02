@@ -3,6 +3,15 @@ const { huggingface } = require('../config');
 
 async function analyzeArabicSentiment(text) {
     try {
+        const lowerText = text.toLowerCase();
+        // Regex override for common positive Palestinian/Arabic phrases (including root variations)
+        const positiveKeywords = /يعطيك|عافي|شكرا|كفو|ممتاز|بارك|جزاك|حبيبي|يسلمو|عالشغل|تمام|كويس/;
+
+        if (positiveKeywords.test(lowerText)) {
+            console.log(`[Sentiment] Rule match: Positive for "${text}"`);
+            return 'positive';
+        }
+
         if (!huggingface.apiKey) {
             console.warn('Hugging Face API Key is missing. Skipping sentiment analysis.');
             return 'neutral';

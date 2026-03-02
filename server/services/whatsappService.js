@@ -1,7 +1,7 @@
 const axios = require('axios');
 const { whatsapp, supabase } = require('../config');
 
-async function sendWhatsAppMessage(to, message, conversationId = null) {
+async function sendWhatsAppMessage(to, message, conversationId = null, senderName = 'Bank Representative') {
     try {
         const url = `https://graph.facebook.com/v18.0/${whatsapp.phoneNumberId}/messages`;
 
@@ -43,7 +43,7 @@ async function sendWhatsAppMessage(to, message, conversationId = null) {
                         conversation_id: conversationId,
                         content: message,
                         sender_type: 'employee',
-                        sender_name: 'Bank Representative', // Or pass the agent name
+                        sender_name: senderName,
                         sent_at: new Date()
                     });
             }

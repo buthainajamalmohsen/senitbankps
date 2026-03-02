@@ -18,18 +18,53 @@ const verifyWebhook = (req, res) => {
     }
 };
 
+const { downloadMedia, performOCR, transcribeAudio } = require('../services/mediaService');
+
 // Handle Incoming Messages (Meta POST request)
 const handleIncomingMessage = async (req, res) => {
     try {
         const body = req.body;
+        console.log('--- Incoming Webhook Body ---');
+        console.log(JSON.stringify(body, null, 2));
+        console.log('---------------------------');
 
         if (body.object === 'whatsapp_business_account') {
             if (body.entry && body.entry[0].changes && body.entry[0].changes[0].value.messages) {
                 const message = body.entry[0].changes[0].value.messages[0];
-                const senderPhone = message.from; // Phone number of the sender
-                const messageText = message.text ? message.text.body : '';
+                const senderPhone = message.from;
+                let messageText = '';
+                let mediaInfo = null;
 
-                console.log(`Received message from ${senderPhone}: ${messageText}`);
+                // Handle Different Message Types
+                if (message.type === 'text') {
+                    messageText = message.text.body;
+                } else if (message.type === 'image') {
+                    console.log('Received image from', senderPhone);
+                    try {
+                        const { buffer } = await downloadMedia(message.image.id);
+                        const ocrText = await performOCR(buffer);
+                        messageText = `[صورة] استخراج النص: ${ocrText}`;
+                        mediaInfo = { type: 'image', media_id: message.image.id };
+                    } catch (e) {
+                        messageText = '[صورة] فشل استخراج النص';
+                    }
+                } else if (message.type === 'audio' || message.type === 'voice') {
+                    console.log('Received audio from', senderPhone);
+                    try {
+                        const { buffer } = await downloadMedia(message.audio ? message.audio.id : message.voice.id);
+                        const transcription = await transcribeAudio(buffer, (message.audio || message.voice).mime_type);
+                        messageText = `[صوت] تفريغ: ${transcription}`;
+                        mediaInfo = { type: 'audio', media_id: (message.audio || message.voice).id };
+                    } catch (e) {
+                        messageText = '[رسالة صوتية]';
+                    }
+                } else if (message.type === 'document') {
+                    messageText = `[مستند: ${message.document.filename || 'ملف'}]`;
+                } else {
+                    messageText = `[نوع رسالة غير مدعوم: ${message.type}]`;
+                }
+
+                console.log(`Final message content: ${messageText}`);
 
                 // 1. Find or Create Conversation
                 let { data: conversation, error } = await supabase
@@ -61,7 +96,7 @@ const handleIncomingMessage = async (req, res) => {
                 }
 
                 // 2. Store message
-                await supabase
+                const { error: insertError } = await supabase
                     .from('conversation_messages')
                     .insert({
                         conversation_id: conversation.id,
@@ -71,7 +106,13 @@ const handleIncomingMessage = async (req, res) => {
                         sent_at: new Date()
                     });
 
-                // 3. AI Processing (Optional)
+                if (insertError) {
+                    console.error('❌ FAILED to insert message into DB:', JSON.stringify(insertError));
+                } else {
+                    console.log('✅ Message saved to DB successfully for conversation:', conversation.id);
+                }
+
+                // 3. AI Processing
                 processMessageWithAI(conversation.id, messageText, senderPhone).catch(err => console.error("AI Error:", err));
             }
             res.sendStatus(200);
@@ -85,7 +126,7 @@ const handleIncomingMessage = async (req, res) => {
 };
 
 const sendMessage = async (req, res) => {
-    const { to, message, conversationId } = req.body;
+    const { to, message, conversationId, senderName } = req.body;
 
     if (!to || !message) {
         return res.status(400).json({ error: 'Missing phone number (to) or message content' });
@@ -93,7 +134,7 @@ const sendMessage = async (req, res) => {
 
     try {
         const { sendWhatsAppMessage } = require('../services/whatsappService');
-        const result = await sendWhatsAppMessage(to, message, conversationId);
+        const result = await sendWhatsAppMessage(to, message, conversationId, senderName);
         res.json({ success: true, result });
     } catch (error) {
         res.status(500).json({ error: error.message });

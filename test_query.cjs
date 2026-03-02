@@ -11,7 +11,7 @@ async function testFetch() {
     console.log("Fetching conversations...");
     const { data, error } = await supabase
         .from('conversations')
-        .select('*, conversation_messages(*), profiles:user_id(full_name)')
+        .select('*, conversation_messages(*)')
         .order('created_at', { ascending: false })
         .limit(5);
 
@@ -19,6 +19,7 @@ async function testFetch() {
         console.error("Query Error:", error.message, error.details, error.hint);
     } else {
         console.log("Query Success! Found", data.length, "conversations.");
+        data.forEach(c => console.log(`- ID: ${c.id}, Name: ${c.customer_name}, Status: ${c.status}`));
     }
 }
 

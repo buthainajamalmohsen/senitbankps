@@ -1,5 +1,5 @@
 const { supabase, defaultAgentId } = require('../config');
-const { processMessageWithAI, evaluatePerformance } = require('../services/aiService');
+const { processMessageWithAI, evaluatePerformance, generateSuggestedReplies } = require('../services/aiService');
 const { assignAgent } = require('../services/routingService');
 
 const handleTwilioWebhook = async (req, res) => {
@@ -87,7 +87,24 @@ const handleEvaluation = async (req, res) => {
     }
 };
 
+const handleSuggestReplies = async (req, res) => {
+    const { conversation } = req.body;
+
+    if (!conversation) {
+        return res.status(400).json({ error: 'Missing conversation data' });
+    }
+
+    try {
+        const suggestions = await generateSuggestedReplies(conversation);
+        res.json({ success: true, suggestions });
+    } catch (error) {
+        console.error('Suggest Replies Controller Error:', error);
+        res.status(500).json({ error: error.message });
+    }
+};
+
 module.exports = {
     handleTwilioWebhook,
-    handleEvaluation
+    handleEvaluation,
+    handleSuggestReplies
 };

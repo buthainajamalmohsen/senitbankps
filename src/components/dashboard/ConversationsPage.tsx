@@ -16,6 +16,7 @@ import {
   UserPlus,
   Download,
   RefreshCw,
+  Sparkles,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -100,21 +101,203 @@ export function ConversationsPage() {
   const [replyMessage, setReplyMessage] = useState("");
   const [selectedAgent, setSelectedAgent] = useState("");
 
+  const [currentUserName, setCurrentUserName] = useState("Bank Representative");
   const [teamMembers, setTeamMembers] = useState<string[]>([]);
+  const [isEvaluating, setIsEvaluating] = useState(false);
+  const [evaluationResult, setEvaluationResult] = useState<any>(null);
+  const [suggestedReplies, setSuggestedReplies] = useState<string[]>([]);
+  const [isSuggesting, setIsSuggesting] = useState(false);
 
   useEffect(() => {
     fetchConversations();
     fetchTeamMembers();
+    fetchCurrentUser();
 
     // Subscribe to realtime
     const channel = supabase
       .channel('conversations-realtime')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'conversations' }, () => fetchConversations())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'conversation_messages' }, () => fetchConversations())
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'conversation_messages' }, (payload) => {
+        handleRealtimeMessage(payload.new);
+      })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'conversations' }, (payload) => {
+        handleRealtimeConversationUpdate(payload.new);
+      })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications' }, (payload) => {
+        const notif = payload.new;
+        if (notif.type === 'urgent' || notif.type === 'warning') {
+          toast.error(`${notif.title}\n${notif.message}`, { duration: 6000 });
+        } else {
+          toast.info(`${notif.title}\n${notif.message}`);
+        }
+      })
       .subscribe();
 
-    return () => { supabase.removeChannel(channel); };
+    // Fallback: poll every 5 seconds to catch any messages missed by real-time
+    const pollInterval = setInterval(async () => {
+      try {
+        const { data, error } = await supabase
+          .from('conversations' as any)
+          .select('*, conversation_messages(*)')
+          .order('created_at', { ascending: false });
+
+        const { data: profilesData } = await supabase
+          .from('profiles' as any)
+          .select('user_id, full_name');
+
+        const profilesMap: Record<string, string> = {};
+        if (profilesData) {
+          (profilesData as any[]).forEach(p => { profilesMap[p.user_id] = p.full_name; });
+        }
+
+        if (!error && data) {
+          const mapped: Conversation[] = data.map((conv: any) => {
+            const messages = (conv.conversation_messages || [])
+              .sort((a: any, b: any) => new Date(a.sent_at).getTime() - new Date(b.sent_at).getTime())
+              .map((m: any) => ({
+                id: m.id,
+                sender: m.sender_type === 'customer' ? 'customer' : 'agent',
+                content: m.content,
+                time: m.sent_at && !isNaN(new Date(m.sent_at).getTime())
+                  ? new Date(m.sent_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
+                  : "غير معروف"
+              }));
+            const lastMsg = messages.length > 0 ? messages[messages.length - 1].content : "";
+            let displayTime = "غير معروف";
+            if (conv.created_at) {
+              const date = new Date(conv.created_at);
+              if (!isNaN(date.getTime())) displayTime = date.toLocaleDateString('ar-EG');
+            }
+            return {
+              id: conv.id,
+              customerName: conv.customer_name || conv.customer_phone || "عميل غير معروف",
+              customerEmail: "",
+              lastMessage: lastMsg,
+              time: displayTime,
+              channel: (conv.channel || "whatsapp") as ChannelType,
+              sentiment: (conv.sentiment?.toLowerCase() || "neutral") as any,
+              status: conv.status === 'open' ? 'active' : conv.status === 'resolved' ? 'resolved' : 'pending',
+              unreadCount: 0,
+              assignedTo: profilesMap[conv.user_id] || "غير معين",
+              messages
+            };
+          });
+
+          // Only update if there are actual changes (new messages)
+          setConversations(prev => {
+            const hasChanges = mapped.some(newConv => {
+              const oldConv = prev.find(c => c.id === newConv.id);
+              return !oldConv || oldConv.messages.length !== newConv.messages.length;
+            });
+            if (!hasChanges) return prev;
+
+            // Update conversations but preserve selected conversation messages
+            setSelectedConversation(prevSelected => {
+              if (!prevSelected) return prevSelected;
+              const updated = mapped.find(c => c.id === prevSelected.id);
+              if (!updated) return prevSelected;
+              if (updated.messages.length > prevSelected.messages.length) {
+                return updated;
+              }
+              return prevSelected;
+            });
+
+            return mapped;
+          });
+        }
+      } catch (e) {
+        // Silent poll - don't show errors
+      }
+    }, 5000);
+
+    return () => {
+      supabase.removeChannel(channel);
+      clearInterval(pollInterval);
+    };
   }, []);
+
+
+  const handleRealtimeMessage = (newMsg: any) => {
+    const formattedMsg: Message = {
+      id: newMsg.id,
+      sender: newMsg.sender_type === 'customer' ? 'customer' : 'agent',
+      content: newMsg.content,
+      time: new Date(newMsg.sent_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
+    };
+
+    setConversations(prev => prev.map(conv => {
+      if (conv.id === newMsg.conversation_id) {
+        // Prevent duplicate messages if already inserted locally
+        if (conv.messages.some(m => m.id === newMsg.id)) return conv;
+
+        const updatedMessages = [...conv.messages, formattedMsg];
+        return {
+          ...conv,
+          messages: updatedMessages,
+          lastMessage: formattedMsg.content,
+          time: "الآن"
+        };
+      }
+      return conv;
+    }));
+
+    // Update selected conversation if it's the one receiving the message
+    setSelectedConversation(prev => {
+      if (prev && prev.id === newMsg.conversation_id) {
+        if (prev.messages.some(m => m.id === newMsg.id)) return prev;
+
+        const updated = {
+          ...prev,
+          messages: [...prev.messages, formattedMsg]
+        };
+        // Auto-fetch suggestions if message is from customer
+        if (formattedMsg.sender === 'customer') {
+          fetchSuggestedReplies(updated);
+        }
+        return updated;
+      }
+      return prev;
+    });
+  };
+
+  const handleRealtimeConversationUpdate = (updatedConv: any) => {
+    setConversations(prev => prev.map(conv => {
+      if (conv.id === updatedConv.id) {
+        return {
+          ...conv,
+          status: updatedConv.status === 'open' ? 'active' : updatedConv.status === 'resolved' ? 'resolved' : 'pending',
+          sentiment: (updatedConv.sentiment?.toLowerCase() || "neutral") as any,
+          assignedTo: teamMembers.find(m => m === updatedConv.assigned_to) || conv.assignedTo
+        };
+      }
+      return conv;
+    }));
+  };
+
+  const fetchSuggestedReplies = async (conv: Conversation) => {
+    setIsSuggesting(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const API_URL = import.meta.env.VITE_API_URL || "https://eagles-towers-lamb-stranger.trycloudflare.com";
+
+      const response = await fetch(`${API_URL}/api/suggest-replies`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session?.access_token}`
+        },
+        body: JSON.stringify({ conversation: conv })
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        setSuggestedReplies(data.suggestions?.suggestions || []);
+      }
+    } catch (error) {
+      console.error("Error fetching suggestions:", error);
+    } finally {
+      setIsSuggesting(false);
+    }
+  };
 
   const fetchTeamMembers = async () => {
     const { data } = await supabase
@@ -124,48 +307,88 @@ export function ConversationsPage() {
     if (data) setTeamMembers((data as any[]).map(p => p.full_name).filter(Boolean));
   };
 
+  const fetchCurrentUser = async () => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (session?.user?.id) {
+      const { data } = await supabase
+        .from('profiles' as any)
+        .select('full_name')
+        .eq('user_id', session.user.id)
+        .single();
+      if (data && (data as any).full_name) {
+        setCurrentUserName((data as any).full_name);
+      }
+    }
+  };
+
   const fetchConversations = async () => {
     try {
       setLoading(true);
       const { data, error } = await supabase
         .from('conversations' as any)
-        .select('*, conversation_messages(*), profiles:user_id(full_name)')
+        .select('*, conversation_messages(*)')
         .order('created_at', { ascending: false });
+
+      const { data: profilesData } = await supabase
+        .from('profiles' as any)
+        .select('user_id, full_name');
+
+      const profilesMap: Record<string, string> = {};
+      if (profilesData) {
+        (profilesData as any[]).forEach(p => {
+          profilesMap[p.user_id] = p.full_name;
+        });
+      }
 
       if (error) throw error;
 
       if (data) {
         const mapped: Conversation[] = data.map((conv: any) => {
           const messages = (conv.conversation_messages || [])
-            .sort((a: any, b: any) => new Date(a.sent_at).getTime() - new Date(b.sent_at).getTime())
+            .sort((a: any, b: any) => {
+              const dateA = a.sent_at ? new Date(a.sent_at).getTime() : 0;
+              const dateB = b.sent_at ? new Date(b.sent_at).getTime() : 0;
+              return dateA - dateB;
+            })
             .map((m: any) => ({
               id: m.id,
               sender: m.sender_type === 'customer' ? 'customer' : 'agent',
               content: m.content,
-              time: new Date(m.sent_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
+              time: m.sent_at && !isNaN(new Date(m.sent_at).getTime())
+                ? new Date(m.sent_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
+                : "غير معروف"
             }));
 
           const lastMsg = messages.length > 0 ? messages[messages.length - 1].content : "";
 
+          // Safe date parsing for conv.created_at
+          let displayTime = "غير معروف";
+          if (conv.created_at) {
+            const date = new Date(conv.created_at);
+            if (!isNaN(date.getTime())) {
+              displayTime = date.toLocaleDateString('ar-EG');
+            }
+          }
+
           return {
             id: conv.id,
-            customerName: conv.customer_name || conv.customer_phone,
+            customerName: conv.customer_name || conv.customer_phone || "عميل غير معروف",
             customerEmail: "",
             lastMessage: lastMsg,
-            time: new Date(conv.created_at).toLocaleDateString('ar-EG'),
+            time: displayTime,
             channel: (conv.channel || "whatsapp") as ChannelType,
             sentiment: (conv.sentiment?.toLowerCase() || "neutral") as any,
             status: conv.status === 'open' ? 'active' : conv.status === 'resolved' ? 'resolved' : 'pending',
             unreadCount: 0,
-            assignedTo: conv.profiles?.full_name || "غير معين",
+            assignedTo: profilesMap[conv.user_id] || "غير معين",
             messages
           };
         });
         setConversations(mapped);
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error fetching conversations:", error);
-      toast.error("خطأ في تحميل المحادثات");
+      toast.error(`خطأ في تحميل المحادثات: ${error.message || "سبب غير معروف"}`);
     } finally {
       setLoading(false);
     }
@@ -200,17 +423,23 @@ export function ConversationsPage() {
 
   const handleViewConversation = (conv: Conversation) => {
     setSelectedConversation(conv);
+    setEvaluationResult(null); // Clear previous evaluation
+    setSuggestedReplies([]); // Clear previous suggestions
     setIsViewDialogOpen(true);
     // Mark as read
     setConversations(prev =>
       prev.map(c => c.id === conv.id ? { ...c, unreadCount: 0 } : c)
     );
+    // Fetch suggestions for the selected conversation
+    fetchSuggestedReplies(conv);
   };
 
   const handleSendReply = async () => {
     if (!replyMessage.trim() || !selectedConversation) return;
 
     const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+    console.log("[DEBUG] Sending reply to:", selectedConversation.id, "at", API_URL);
+    console.log("[DEBUG] Message:", replyMessage);
 
     try {
       // Find the customer phone number (should be saved in our real data)
@@ -230,6 +459,7 @@ export function ConversationsPage() {
       }
 
       const { data: { session } } = await supabase.auth.getSession();
+      console.log("[DEBUG] Session Token:", !!session?.access_token);
 
       const response = await fetch(`${API_URL}/api/whatsapp/send`, {
         method: 'POST',
@@ -240,11 +470,16 @@ export function ConversationsPage() {
         body: JSON.stringify({
           to: convRow.customer_phone,
           message: replyMessage,
-          conversationId: selectedConversation.id
+          conversationId: selectedConversation.id,
+          senderName: currentUserName
         })
       });
 
-      if (!response.ok) throw new Error("فشل إرسال الرسالة عبر البوابة");
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        console.error("[DEBUG] Backend Error:", errorData, "Status:", response.status);
+        throw new Error(errorData.error || "فشل إرسال الرسالة عبر البوابة");
+      }
 
       const newMessage: Message = {
         id: `m${Date.now()}`,
@@ -273,8 +508,38 @@ export function ConversationsPage() {
       setReplyMessage("");
       toast.success("تم إرسال الرد بنجاح");
     } catch (error: any) {
-      console.error("Send error:", error);
-      toast.error(error.message || "فشل إرسال الرد");
+      console.error("Reply Error:", error);
+      toast.error(`حدث خطأ: ${error.message}`);
+    }
+  };
+
+  const handleEvaluate = async () => {
+    if (!selectedConversation) return;
+    setIsEvaluating(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+      const response = await fetch(`${API_URL}/api/evaluate-conversation`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session?.access_token}`
+        },
+        body: JSON.stringify({
+          conversations: [selectedConversation],
+          employee_name: selectedConversation.assignedTo
+        })
+      });
+
+      if (!response.ok) throw new Error("فشل التقييم من الغادم");
+      const data = await response.json();
+      setEvaluationResult(data.evaluation);
+      toast.success("تم التلخيص والتقييم بنجاح!");
+    } catch (error: any) {
+      console.error(error);
+      toast.error(`حدث خطأ: ${error.message}`);
+    } finally {
+      setIsEvaluating(false);
     }
   };
 
@@ -709,30 +974,78 @@ export function ConversationsPage() {
             </div>
           </ScrollArea>
 
+          {evaluationResult && (
+            <div className="bg-primary/5 border border-primary/20 rounded-lg p-4 space-y-2 max-h-[150px] overflow-y-auto">
+              <div className="flex justify-between items-center mb-2">
+                <h4 className="font-bold flex items-center gap-2 text-primary">
+                  <Sparkles className="h-4 w-4" /> ملخص وتقييم المحادثة الآلي
+                </h4>
+                <div className="text-sm font-bold bg-primary text-primary-foreground px-2 py-1 rounded">
+                  التقييم: {evaluationResult.overall_score}/10
+                </div>
+              </div>
+              <p className="text-sm text-foreground/90"><strong>الملخص:</strong> {evaluationResult.summary}</p>
+              {evaluationResult.strengths && evaluationResult.strengths.length > 0 && (
+                <p className="text-xs text-green-600 dark:text-green-400"><strong>نقاط القوة:</strong> {evaluationResult.strengths.join('، ')}</p>
+              )}
+              {evaluationResult.improvements && evaluationResult.improvements.length > 0 && (
+                <p className="text-xs text-destructive"><strong>للتحسين:</strong> {evaluationResult.improvements.join('، ')}</p>
+              )}
+            </div>
+          )}
+
           {/* Reply Input */}
+          {/* AI Suggested Replies */}
+          {suggestedReplies.length > 0 && (
+            <div className="flex flex-wrap gap-2 mb-3 animate-in fade-in slide-in-from-bottom-2">
+              <span className="text-xs text-muted-foreground w-full mb-1 flex items-center gap-1">
+                <Sparkles className="h-3 w-3 text-amber-500" /> ردود مقترحة:
+              </span>
+              {suggestedReplies.map((suggestion, idx) => (
+                <button
+                  key={idx}
+                  onClick={() => setReplyMessage(suggestion)}
+                  className="text-xs bg-amber-50 text-amber-700 border border-amber-200 px-3 py-1.5 rounded-full hover:bg-amber-100 transition-colors duration-200"
+                >
+                  {suggestion}
+                </button>
+              ))}
+            </div>
+          )}
+
           <div className="flex gap-2">
-            <Textarea
+            <Input
               placeholder="اكتب ردك هنا..."
               value={replyMessage}
               onChange={(e) => setReplyMessage(e.target.value)}
-              className="min-h-[80px] resize-none"
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  handleSendReply();
-                }
-              }}
+              onKeyDown={(e) => e.key === "Enter" && handleSendReply()}
+              className="flex-1"
             />
+            <Button onClick={handleSendReply} size="icon">
+              <Send className="h-4 w-4" />
+            </Button>
           </div>
 
-          <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={() => setIsViewDialogOpen(false)}>
-              إغلاق
+          <DialogFooter className="gap-2 sm:justify-between items-center w-full">
+            <Button
+              variant="secondary"
+              onClick={handleEvaluate}
+              disabled={isEvaluating}
+              className="gap-2 h-9"
+            >
+              {isEvaluating ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4 text-yellow-500" />}
+              {isEvaluating ? "جاري التقييم..." : "تقييم وتلخيص"}
             </Button>
-            <Button onClick={handleSendReply} disabled={!replyMessage.trim()} className="gap-2">
-              <Send className="h-4 w-4" />
-              إرسال الرد
-            </Button>
+
+            <div className="flex gap-2">
+              <Button variant="outline" onClick={() => setIsViewDialogOpen(false)}>
+                إغلاق
+              </Button>
+              <Button onClick={handleSendReply} disabled={!replyMessage.trim()} className="gap-2">
+                <Send className="h-4 w-4" />
+                إرسال الرد
+              </Button>
+            </div>
           </DialogFooter>
         </DialogContent>
       </Dialog>
