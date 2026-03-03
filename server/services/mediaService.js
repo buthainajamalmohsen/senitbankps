@@ -34,12 +34,12 @@ async function performOCR(imageBuffer) {
         const base64Image = imageBuffer.toString('base64');
 
         const response = await openai.chat.completions.create({
-            model: "nvidia/nemotron-nano-12b-v2-vl:free",
+            model: "meta-llama/llama-3.2-11b-vision-instruct:free",
             messages: [
                 {
                     role: "user",
                     content: [
-                        { type: "text", text: "استخرج النص العربي الموجود في هذه الصورة بدقة. إذا كانت الصورة تحتوي على مستند بنكي أو بطاقة، استخرج المعلومات الهامة منها. أجب بالنص المستخرج فقط." },
+                        { type: "text", text: "استخرج النص العربي من هذه الصورة. إذا لم تجد نصاً، أجب بكلمة 'لا يوجد نص'. لا تخمن ولا تضيف أي كلام من عندك." },
                         {
                             type: "image_url",
                             image_url: {
@@ -53,21 +53,21 @@ async function performOCR(imageBuffer) {
 
         const ocrText = response.choices[0]?.message?.content?.trim();
         console.log('OCR Result:', ocrText);
-        return ocrText || 'لم يتم العثور على نص في الصورة';
+        return ocrText || '';
     } catch (error) {
         console.error('OCR Error:', error.message);
-        return '[فشل استخراج النص من الصورة]';
+        return '';
     }
 }
 
 async function transcribeAudio(audioBuffer, mimeType) {
     try {
-        console.log('Transcribing audio with Hugging Face Whisper...');
+        console.log(`Transcribing audio (${mimeType}) with Hugging Face...`);
         const { huggingface } = require('../config');
 
         if (!huggingface.apiKey) {
-            console.warn('Hugging Face API Key is missing, falling back to placeholder.');
-            return '[رسالة صوتية] (لم يتم تكوين مفتاح Hugging Face)';
+            console.warn('Hugging Face API Key is missing.');
+            return '';
         }
 
         const response = await axios.post(
@@ -76,17 +76,17 @@ async function transcribeAudio(audioBuffer, mimeType) {
             {
                 headers: {
                     Authorization: `Bearer ${huggingface.apiKey}`,
-                    'Content-Type': mimeType
+                    'Content-Type': 'application/octet-stream'
                 }
             }
         );
 
         const transcription = response.data.text || '';
         console.log('Transcription Result:', transcription);
-        return transcription || '[رسالة صوتية بدون نص]';
+        return transcription;
     } catch (error) {
         console.error('Transcription Error:', error.response?.data || error.message);
-        return '[رسالة صوتية] (فشل التفريغ النصي)';
+        return '';
     }
 }
 

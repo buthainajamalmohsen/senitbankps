@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { handleTwilioWebhook, handleEvaluation, handleSuggestReplies } = require('../controllers/whatsappController');
-const { verifyWebhook, handleIncomingMessage, sendMessage } = require('../controllers/metaWhatsappController');
+const { verifyWebhook, handleIncomingMessage, sendMessage, getMedia } = require('../controllers/metaWhatsappController');
 const { validateTwilioWebhook } = require('../middleware/twilioValidator');
 const { requireAuth } = require('../middleware/authMiddleware');
 
@@ -20,6 +20,9 @@ router.post('/api/evaluate-conversation', requireAuth, handleEvaluation);
 
 // AI Suggest Replies endpoint
 router.post('/api/suggest-replies', requireAuth, handleSuggestReplies);
+
+// Media proxy (authenticated)
+router.get('/api/media/:mediaId', requireAuth, getMedia);
 
 // Basic health check
 router.get('/health', (req, res) => res.json({ status: 'healthy' }));

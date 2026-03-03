@@ -32,39 +32,47 @@ const handleIncomingMessage = async (req, res) => {
             if (body.entry && body.entry[0].changes && body.entry[0].changes[0].value.messages) {
                 const message = body.entry[0].changes[0].value.messages[0];
                 const senderPhone = message.from;
-                let messageText = '';
+                let displayContent = '';
+                let aiAnalysisText = '';
                 let mediaInfo = null;
 
                 // Handle Different Message Types
                 if (message.type === 'text') {
-                    messageText = message.text.body;
+                    displayContent = message.text.body;
+                    aiAnalysisText = displayContent;
                 } else if (message.type === 'image') {
                     console.log('Received image from', senderPhone);
+                    displayContent = '[صورة]';
+                    mediaInfo = { type: 'image', media_id: message.image.id };
                     try {
                         const { buffer } = await downloadMedia(message.image.id);
                         const ocrText = await performOCR(buffer);
-                        messageText = `[صورة] استخراج النص: ${ocrText}`;
-                        mediaInfo = { type: 'image', media_id: message.image.id };
+                        aiAnalysisText = ocrText;
                     } catch (e) {
-                        messageText = '[صورة] فشل استخراج النص';
+                        aiAnalysisText = '';
                     }
                 } else if (message.type === 'audio' || message.type === 'voice') {
                     console.log('Received audio from', senderPhone);
+                    displayContent = '[رسالة صوتية]';
+                    const mediaId = message.audio ? message.audio.id : message.voice.id;
+                    const mimeType = (message.audio || message.voice).mime_type;
+                    mediaInfo = { type: 'audio', media_id: mediaId };
                     try {
-                        const { buffer } = await downloadMedia(message.audio ? message.audio.id : message.voice.id);
-                        const transcription = await transcribeAudio(buffer, (message.audio || message.voice).mime_type);
-                        messageText = `[صوت] تفريغ: ${transcription}`;
-                        mediaInfo = { type: 'audio', media_id: (message.audio || message.voice).id };
+                        const { buffer } = await downloadMedia(mediaId);
+                        const transcription = await transcribeAudio(buffer, mimeType);
+                        aiAnalysisText = transcription;
                     } catch (e) {
-                        messageText = '[رسالة صوتية]';
+                        aiAnalysisText = '';
                     }
                 } else if (message.type === 'document') {
-                    messageText = `[مستند: ${message.document.filename || 'ملف'}]`;
+                    displayContent = `[مستند: ${message.document.filename || 'ملف'}]`;
+                    aiAnalysisText = displayContent;
                 } else {
-                    messageText = `[نوع رسالة غير مدعوم: ${message.type}]`;
+                    displayContent = `[نوع رسالة غير مدعوم: ${message.type}]`;
+                    aiAnalysisText = '';
                 }
 
-                console.log(`Final message content: ${messageText}`);
+                console.log(`Display: ${displayContent} | AI Text: ${aiAnalysisText}`);
 
                 // 1. Find or Create Conversation
                 let { data: conversation, error } = await supabase
@@ -95,14 +103,16 @@ const handleIncomingMessage = async (req, res) => {
                     conversation = newConv;
                 }
 
-                // 2. Store message
+                // 2. Store message (Only displayContent goes here)
                 const { error: insertError } = await supabase
                     .from('conversation_messages')
                     .insert({
                         conversation_id: conversation.id,
-                        content: messageText,
+                        content: displayContent,
                         sender_type: 'customer',
                         sender_name: conversation.customer_name || 'Customer',
+                        media_type: mediaInfo?.type,
+                        media_id: mediaInfo?.media_id,
                         sent_at: new Date()
                     });
 
@@ -112,8 +122,8 @@ const handleIncomingMessage = async (req, res) => {
                     console.log('✅ Message saved to DB successfully for conversation:', conversation.id);
                 }
 
-                // 3. AI Processing
-                processMessageWithAI(conversation.id, messageText, senderPhone).catch(err => console.error("AI Error:", err));
+                // 3. AI Processing (Use aiAnalysisText here)
+                processMessageWithAI(conversation.id, aiAnalysisText || displayContent, senderPhone).catch(err => console.error("AI Error:", err));
             }
             res.sendStatus(200);
         } else {
@@ -141,8 +151,21 @@ const sendMessage = async (req, res) => {
     }
 };
 
+const getMedia = async (req, res) => {
+    const { mediaId } = req.params;
+    try {
+        const { buffer, mimeType } = await downloadMedia(mediaId);
+        res.setHeader('Content-Type', mimeType);
+        res.send(buffer);
+    } catch (error) {
+        console.error('Error fetching media:', error);
+        res.status(500).send('Error fetching media');
+    }
+};
+
 module.exports = {
     verifyWebhook,
     handleIncomingMessage,
-    sendMessage
+    sendMessage,
+    getMedia
 };

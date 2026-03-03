@@ -55,6 +55,8 @@ interface Message {
   sender: "customer" | "agent";
   content: string;
   time: string;
+  mediaType?: string;
+  mediaId?: string;
 }
 
 interface Conversation {
@@ -107,6 +109,13 @@ export function ConversationsPage() {
   const [evaluationResult, setEvaluationResult] = useState<any>(null);
   const [suggestedReplies, setSuggestedReplies] = useState<string[]>([]);
   const [isSuggesting, setIsSuggesting] = useState(false);
+  const [sessionToken, setSessionToken] = useState<string>("");
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session?.access_token) setSessionToken(session.access_token);
+    });
+  }, []);
 
   useEffect(() => {
     fetchConversations();
@@ -157,6 +166,8 @@ export function ConversationsPage() {
                 id: m.id,
                 sender: m.sender_type === 'customer' ? 'customer' : 'agent',
                 content: m.content,
+                mediaType: m.media_type,
+                mediaId: m.media_id,
                 time: m.sent_at && !isNaN(new Date(m.sent_at).getTime())
                   ? new Date(m.sent_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
                   : "غير معروف"
@@ -354,6 +365,8 @@ export function ConversationsPage() {
               id: m.id,
               sender: m.sender_type === 'customer' ? 'customer' : 'agent',
               content: m.content,
+              mediaType: m.media_type,
+              mediaId: m.media_id,
               time: m.sent_at && !isNaN(new Date(m.sent_at).getTime())
                 ? new Date(m.sent_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
                 : "غير معروف"
@@ -963,7 +976,33 @@ export function ConversationsPage() {
                       : "bg-card border border-border"
                       }`}
                   >
-                    <p className="text-sm">{msg.content}</p>
+                    {msg.mediaType === 'image' && msg.mediaId && (
+                      <div className="mb-2">
+                        <img
+                          src={`${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/media/${msg.mediaId}?access_token=${sessionToken}`}
+                          alt="صورة من العميل"
+                          className="rounded-md max-w-full h-auto cursor-pointer hover:opacity-90 transition-opacity"
+                          onClick={() => window.open(`${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/media/${msg.mediaId}?access_token=${sessionToken}`, '_blank')}
+                        />
+                      </div>
+                    )}
+                    {msg.mediaType === 'audio' && msg.mediaId && (
+                      <div className="mb-2 min-w-[200px]">
+                        <audio
+                          controls
+                          className="w-full h-8"
+                          src={`${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/media/${msg.mediaId}?access_token=${sessionToken}`}
+                        >
+                          متصفحك لا يدعم تشغيل الصوت.
+                        </audio>
+                      </div>
+                    )}
+                    {/* Show content only if it's not a simple media label or if there's no media */}
+                    {!((msg.mediaType === 'image' || msg.mediaType === 'audio') &&
+                      (msg.content === '[صورة]' || msg.content === '[رسالة صوتية]' || !msg.content.trim())
+                    ) && (
+                        <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
+                      )}
                     <p className={`mt-1 text-xs ${msg.sender === "agent" ? "text-primary-foreground/70" : "text-muted-foreground"
                       }`}>
                       {msg.time}
