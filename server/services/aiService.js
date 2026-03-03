@@ -111,7 +111,7 @@ async function evaluatePerformance(employeeName, conversations) {
         }
         يجب أن يكون الرد JSON فقط، وباللغة العربية في الحقول النصية.`;
 
-        const model = "google/gemini-2.0-flash-001"; // استخدام نسخة مستقرة لضمان عدم حدوث 404
+        const model = "meta-llama/llama-3.3-70b-instruct:free"; // استخدام أقوى موديل متاح مجاناً حالياً على OpenRouter
 
         const response = await openai.chat.completions.create({
             model: model,
@@ -170,7 +170,7 @@ async function generateSuggestedReplies(conversation) {
           "suggestions": ["الرد الأول", "الرد الثاني", "الرد الثالث"]
         }`;
 
-        const model = "google/gemini-2.0-flash-001";
+        const model = "meta-llama/llama-3.3-70b-instruct:free";
 
         const response = await openai.chat.completions.create({
             model: model,
@@ -182,7 +182,14 @@ async function generateSuggestedReplies(conversation) {
         });
 
         const content = response.choices[0]?.message?.content;
-        return JSON.parse(content);
+        try {
+            return JSON.parse(content);
+        } catch (e) {
+            console.warn("Direct JSON parsing failed for suggestions, trying regex extraction...");
+            const jsonMatch = content.match(/\{[\s\S]*\}/);
+            if (jsonMatch) return JSON.parse(jsonMatch[0]);
+            throw new Error("AI returned invalid JSON format for suggestions");
+        }
     } catch (error) {
         console.error('Suggest Replies Error:', error);
         return { suggestions: ["أهلاً بك، كيف يمكنني مساعدتك؟", "شكراً لتواصلك معنا، جاري التحقق من طلبك.", "سنقوم بحل المشكلة في أقرب وقت."] };

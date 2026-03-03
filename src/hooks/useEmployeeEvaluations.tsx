@@ -135,7 +135,93 @@ export function useEmployeeEvaluations() {
     }
   };
 
+  const evaluateWithAI = async (employeeId: string) => {
+    const employee = employees.find(e => e.id === employeeId);
+    if (!employee) return;
+
+    try {
+      // 1. Mark as loading
+      setEmployees(prev => prev.map(e => e.id === employeeId ? { ...e, isLoading: true } : e));
+      toast.info("جاري تحليل أداء الموظف عبر الذكاء الاصطناعي...");
+
+      // 2. Format conversations for the API
+      const conversationsForAI = employee.messages.map(m => ({
+        id: m.id,
+        summary: m.summary,
+        sentiment: m.sentiment,
+        messages: m.transcript.map(t => ({
+          role: t.sender_type === 'customer' ? 'user' : 'assistant',
+          content: t.content
+        }))
+      }));
+
+      // 3. Get session for auth
+      const { data: { session } } = await supabase.auth.getSession();
+
+      // 4. Call backend API
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/evaluate-conversation`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session?.access_token}`
+        },
+        body: JSON.stringify({
+          employee_name: employee.name,
+          conversations: conversationsForAI
+        })
+      });
+
+      if (!response.ok) throw new Error("فشل الاتصال بسيرفر التقييم");
+
+      const result = await response.json();
+
+      if (result.success && result.evaluation) {
+        const evalData = result.evaluation;
+
+        // 5. Update local state
+        setEmployees(prev => prev.map(e => {
+          if (e.id === employeeId) {
+            return {
+              ...e,
+              overallScore: evalData.overall_score,
+              aiSummary: evalData.summary,
+              strengths: evalData.strengths || e.strengths,
+              improvements: evalData.improvements || e.improvements,
+              messages: e.messages.map(m => {
+                const msgEval = evalData.message_evaluations?.find((me: any) => me.id === m.id);
+                return msgEval ? { ...m, score: msgEval.score, summary: msgEval.summary } : m;
+              }),
+              isLoading: false
+            };
+          }
+          return e;
+        }));
+
+        toast.success(`تم إتمام تقييم ${employee.name} بنجاح!`);
+
+        // 6. Optional: Sync score back to Supabase conversations
+        // This is usually done in the backend, but we do it here for total consistency
+        for (const msgEval of (evalData.message_evaluations || [])) {
+          if (msgEval.id) {
+            await (supabase
+              .from("conversations" as any)
+              .update({
+                overall_score: msgEval.score / 2, // Convert back to 5-star scale for DB
+                summary: msgEval.summary
+              } as any)
+              .eq("id", msgEval.id));
+          }
+        }
+      }
+
+    } catch (err: any) {
+      console.error("AI Evaluation Error:", err);
+      toast.error(`فشل التقييم: ${err.message}`);
+      setEmployees(prev => prev.map(e => e.id === employeeId ? { ...e, isLoading: false } : e));
+    }
+  };
+
   useEffect(() => { fetchEmployeeData(); }, [role]);
 
-  return { employees, isLoading, error, refetch: fetchEmployeeData };
+  return { employees, isLoading, error, refetch: fetchEmployeeData, evaluateWithAI };
 }
