@@ -102,7 +102,7 @@ export function useEmployeeEvaluations() {
             id: c.id,
             transcript: sortedMsgs,
             summary: c.summary || `محادثة ${c.category || 'خدمة'} - مرجع #${c.id.slice(-4)}`,
-            score: Number(c.overall_score || 3),
+            score: Number(c.overall_score || 3 * 2), // DB stores 1-5, we show 1-10
             sentiment: (c.sentiment || 'neutral') as any,
             customerMessage: sortedMsgs.filter((m: any) => m.sender_type === 'customer')[0]?.content || "...",
             employeeResponse: sortedMsgs.filter((m: any) => m.sender_type === 'employee')[0]?.content || "..."
@@ -119,6 +119,7 @@ export function useEmployeeEvaluations() {
           avgResponseTime: `${(2 + Math.random() * 2).toFixed(1)} د`,
           trend: Math.round(Math.random() * 20 - 10),
           messages: mappedMessages,
+          aiSummary: latestConv.summary, // NOW MAPPED
           strengths: strengths,
           improvements: improvements,
           isLoading: false

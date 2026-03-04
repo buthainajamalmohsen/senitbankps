@@ -80,6 +80,28 @@ const handleEvaluation = async (req, res) => {
 
     try {
         const evaluation = await evaluatePerformance(employee_name, conversations);
+
+        // Persist evaluation to DB for analytics
+        // Get employee ID from the first conversation (they should all belong to the same agent)
+        const employeeId = conversations[0]?.user_id;
+        const supervisorId = req.user?.id;
+
+        if (employeeId && evaluation) {
+            const { error: saveError } = await supabase
+                .from('evaluations')
+                .insert([{
+                    employee_id: employeeId,
+                    supervisor_id: supervisorId,
+                    overall_score: evaluation.overall_score || 0,
+                    summary: evaluation.summary,
+                    strengths: evaluation.strengths || [],
+                    improvements: evaluation.improvements || [],
+                    status: 'confirmed'
+                }]);
+
+            if (saveError) console.error('Failed to save evaluation to DB:', saveError);
+        }
+
         res.json({ success: true, evaluation });
     } catch (error) {
         console.error('Evaluation Controller Error:', error);

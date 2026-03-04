@@ -30,16 +30,17 @@ async function downloadMedia(mediaId) {
 
 async function performOCR(imageBuffer) {
     try {
-        console.log('Sending image to Gemini for OCR...');
+        console.log('Sending image for OCR (Vision model)...');
         const base64Image = imageBuffer.toString('base64');
 
+        // Using a more vision-focused model and a strict prompt to avoid hallucinations
         const response = await openai.chat.completions.create({
             model: "meta-llama/llama-3.2-11b-vision-instruct:free",
             messages: [
                 {
                     role: "user",
                     content: [
-                        { type: "text", text: "استخرج النص العربي من هذه الصورة. إذا لم تجد نصاً، أجب بكلمة 'لا يوجد نص'. لا تخمن ولا تضيف أي كلام من عندك." },
+                        { type: "text", text: "استخرج النص العربي الموجود في الصورة بدقة. لا تقم بتأليف أي نص غير موجود. إذا كانت الصورة لا تحتوي على نص، أجب بـ 'لا يوجد نص'." },
                         {
                             type: "image_url",
                             image_url: {
@@ -53,7 +54,9 @@ async function performOCR(imageBuffer) {
 
         const ocrText = response.choices[0]?.message?.content?.trim();
         console.log('OCR Result:', ocrText);
-        return ocrText || '';
+        // If it starts with "لا يوجد نص" or common hallucination patterns, return empty or safe text
+        if (ocrText?.toLowerCase().includes("لا يوجد") || ocrText?.length < 2) return '';
+        return ocrText;
     } catch (error) {
         console.error('OCR Error:', error.message);
         return '';
@@ -70,6 +73,7 @@ async function transcribeAudio(audioBuffer, mimeType) {
             return '';
         }
 
+        // WhatsApp OGG/OPUS often needs to be sent as application/octet-stream for Hugging Face
         const response = await axios.post(
             'https://api-inference.huggingface.co/models/openai/whisper-large-v3-turbo',
             audioBuffer,

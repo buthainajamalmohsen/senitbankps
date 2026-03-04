@@ -4,6 +4,7 @@ const { handleTwilioWebhook, handleEvaluation, handleSuggestReplies } = require(
 const { verifyWebhook, handleIncomingMessage, sendMessage, getMedia } = require('../controllers/metaWhatsappController');
 const { validateTwilioWebhook } = require('../middleware/twilioValidator');
 const { requireAuth } = require('../middleware/authMiddleware');
+const { getGlobalStats, getPeriodicReports } = require('../controllers/AnalyticsController');
 
 // Twilio Webhook (Legacy)
 router.post('/webhook/twilio', validateTwilioWebhook, handleTwilioWebhook);
@@ -23,6 +24,10 @@ router.post('/api/suggest-replies', requireAuth, handleSuggestReplies);
 
 // Media proxy (authenticated)
 router.get('/api/media/:mediaId', requireAuth, getMedia);
+
+// Global Analytics (authenticated, managers/admins)
+router.get('/api/analytics', requireAuth, getGlobalStats);
+router.get('/api/analytics/reports', requireAuth, getPeriodicReports);
 
 // Basic health check
 router.get('/health', (req, res) => res.json({ status: 'healthy' }));

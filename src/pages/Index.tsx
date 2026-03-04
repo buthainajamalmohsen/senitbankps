@@ -30,6 +30,7 @@ import { CustomerSatisfactionTrend } from "@/components/dashboard/CustomerSatisf
 import { PeakHoursChart } from "@/components/dashboard/PeakHoursChart";
 import { ResolutionRateChart } from "@/components/dashboard/ResolutionRateChart";
 import { EmployeeEvaluationList } from "@/components/dashboard/EmployeeEvaluationList";
+import { ManagerPeriodicReports } from "@/components/dashboard/ManagerPeriodicReports";
 
 
 
@@ -223,6 +224,7 @@ function DashboardContent({ stats, recentAlerts }: { stats: any; recentAlerts: a
 function AnalyticsContent({ stats }: { stats: any }) {
   return (
     <div className="space-y-6">
+      <ManagerPeriodicReports />
       <Tabs defaultValue="sentiment" className="w-full">
         <TabsList className="mb-6 w-full justify-start">
           <TabsTrigger value="sentiment">تحليل المشاعر</TabsTrigger>
