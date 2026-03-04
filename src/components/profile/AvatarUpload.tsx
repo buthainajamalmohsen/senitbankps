@@ -44,7 +44,10 @@ export function AvatarUpload({ userId, currentAvatarUrl, fullName, onUploadCompl
         .from("avatars")
         .upload(filePath, file, { upsert: true });
 
-      if (uploadError) throw uploadError;
+      if (uploadError) {
+        console.error("Supabase Storage Error:", uploadError);
+        throw uploadError;
+      }
 
       // Get public URL
       const { data: { publicUrl } } = supabase.storage
@@ -60,13 +63,17 @@ export function AvatarUpload({ userId, currentAvatarUrl, fullName, onUploadCompl
         .update({ avatar_url: urlWithTimestamp })
         .eq("user_id", userId);
 
-      if (updateError) throw updateError;
+      if (updateError) {
+        console.error("Profile Update Error:", updateError);
+        throw updateError;
+      }
 
       onUploadComplete(urlWithTimestamp);
       toast.success("تم تحديث الصورة الشخصية بنجاح");
-    } catch (error) {
-      console.error("Error uploading avatar:", error);
-      toast.error("حدث خطأ أثناء رفع الصورة");
+    } catch (error: any) {
+      console.error("Full Upload Debug Context:", error);
+      const errorMessage = error.message || "حدث خطأ غير معروف";
+      toast.error(`خطأ في الرفع: ${errorMessage}`);
     } finally {
       setIsUploading(false);
     }

@@ -201,75 +201,77 @@ const Profile = () => {
           </CardContent>
         </Card>
 
-        <div className="grid gap-6 md:grid-cols-2">
-          {/* Personal Information */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <User className="h-5 w-5" />
-                المعلومات الشخصية
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex items-center gap-3">
-                <Mail className="h-5 w-5 text-muted-foreground" />
-                <div>
-                  <p className="text-sm text-muted-foreground">البريد الإلكتروني</p>
-                  <p className="font-medium">{profile.email}</p>
-                </div>
-              </div>
-              <Separator />
-              <div className="flex items-center gap-3">
-                <Building className="h-5 w-5 text-muted-foreground" />
-                <div>
-                  <p className="text-sm text-muted-foreground">القسم</p>
-                  <p className="font-medium">{profile.department || "غير محدد"}</p>
-                </div>
-              </div>
-              <Separator />
-              <div className="flex items-center gap-3">
-                <Calendar className="h-5 w-5 text-muted-foreground" />
-                <div>
-                  <p className="text-sm text-muted-foreground">تاريخ الانضمام</p>
-                  <p className="font-medium">{formatDate(user.created_at)}</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Permissions & Access */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Shield className="h-5 w-5" />
-                الصلاحيات والوصول
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="rounded-lg bg-muted/50 p-4">
-                <p className="mb-2 font-medium">صلاحيات {role ? roleLabels[role] : "المستخدم"}</p>
-                <ul className="space-y-2 text-sm text-muted-foreground">
-                  {permissions.map((permission, index) => (
-                    <li key={index} className="flex items-center gap-2">
-                      <span className="h-2 w-2 rounded-full bg-primary" />
-                      {permission}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <div className="rounded-lg border border-border p-4">
-                <p className="mb-2 font-medium">آخر تسجيل دخول</p>
-                <p className="text-sm text-muted-foreground">
-                  {user.last_sign_in_at
-                    ? formatDate(user.last_sign_in_at)
-                    : "أول تسجيل دخول"}
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Performance Summary */}
+        <div className="grid gap-6">
+          {/* Performance Summary - Moved below header */}
           <PerformanceStats userId={user.id} />
+
+          <div className="grid gap-6 md:grid-cols-2">
+            {/* Personal Information */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <User className="h-5 w-5" />
+                  المعلومات الشخصية
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="flex items-center gap-3">
+                  <Mail className="h-5 w-5 text-muted-foreground" />
+                  <div>
+                    <p className="text-sm text-muted-foreground">البريد الإلكتروني</p>
+                    <p className="font-medium">{profile.email}</p>
+                  </div>
+                </div>
+                <Separator />
+                <div className="flex items-center gap-3">
+                  <Building className="h-5 w-5 text-muted-foreground" />
+                  <div>
+                    <p className="text-sm text-muted-foreground">القسم</p>
+                    <p className="font-medium">{profile.department || "غير محدد"}</p>
+                  </div>
+                </div>
+                <Separator />
+                <div className="flex items-center gap-3">
+                  <Calendar className="h-5 w-5 text-muted-foreground" />
+                  <div>
+                    <p className="text-sm text-muted-foreground">تاريخ الانضمام</p>
+                    <p className="font-medium">{formatDate(user.created_at)}</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Permissions & Access */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Shield className="h-5 w-5" />
+                  الصلاحيات والوصول
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="rounded-lg bg-muted/50 p-4">
+                  <p className="mb-2 font-medium">صلاحيات {role ? roleLabels[role] : "المستخدم"}</p>
+                  <ul className="space-y-2 text-sm text-muted-foreground">
+                    {permissions.map((permission, index) => (
+                      <li key={index} className="flex items-center gap-2">
+                        <span className="h-2 w-2 rounded-full bg-primary" />
+                        {permission}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="rounded-lg border border-border p-4">
+                  <p className="mb-2 font-medium">آخر تسجيل دخول</p>
+                  <p className="text-sm text-muted-foreground">
+                    {user.last_sign_in_at
+                      ? formatDate(user.last_sign_in_at)
+                      : "أول تسجيل دخول"}
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
         </div>
       </main>
 
