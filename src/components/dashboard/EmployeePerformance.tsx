@@ -81,7 +81,7 @@ export function EmployeePerformance() {
 
       <div className="p-5">
         <div className="h-[250px] w-full" dir="ltr">
-          <ResponsiveContainer width="100%" height="100%">
+          <ResponsiveContainer className="notranslate" dir="ltr" width="100%" height="100%">
             <BarChart data={data} layout="vertical" margin={{ left: 60 }}>
               <CartesianGrid strokeDasharray="3 3" className="stroke-border" horizontal={false} />
               <XAxis type="number" domain={[0, 100]} tick={{ fontSize: 12 }} />

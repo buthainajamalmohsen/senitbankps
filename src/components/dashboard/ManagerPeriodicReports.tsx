@@ -159,7 +159,7 @@ export function ManagerPeriodicReports() {
                     <div className="space-y-8">
                         <div className="h-[300px] w-full" dir="ltr">
                             <h5 className="text-sm font-bold mb-4 text-right">اتجاه حجم الخدمة والمشاعر</h5>
-                            <ResponsiveContainer width="100%" height="100%">
+                            <ResponsiveContainer className="notranslate" dir="ltr" width="100%" height="100%">
                                 <AreaChart data={data}>
                                     <defs>
                                         <linearGradient id="colorTotal" x1="0" y1="0" x2="0" y2="1">
@@ -188,7 +188,7 @@ export function ManagerPeriodicReports() {
 
                         <div className="h-[350px] w-full" dir="ltr">
                             <h5 className="text-sm font-bold mb-4 text-right">تحليل المشاكل مقارنة بالفترة</h5>
-                            <ResponsiveContainer width="100%" height="100%">
+                            <ResponsiveContainer className="notranslate" dir="ltr" width="100%" height="100%">
                                 <BarChart data={data}>
                                     <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
                                     <XAxis dataKey="label" />
@@ -210,7 +210,7 @@ export function ManagerPeriodicReports() {
 
                         <div className="h-[350px] w-full" dir="ltr">
                             <h5 className="text-sm font-bold mb-4 text-right">توزيع المحادثات حسب الفئة خلال الفترة</h5>
-                            <ResponsiveContainer width="100%" height="100%">
+                            <ResponsiveContainer className="notranslate" dir="ltr" width="100%" height="100%">
                                 <BarChart
                                     layout="vertical"
                                     data={(() => {

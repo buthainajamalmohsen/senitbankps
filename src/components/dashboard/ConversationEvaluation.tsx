@@ -101,7 +101,7 @@ export function ConversationEvaluation({ evaluation }: ConversationEvaluationPro
       <div className="rounded-lg border border-border bg-card p-5">
         <h4 className="mb-4 font-bold">تحليل الأداء التفصيلي</h4>
         <div className="h-[280px] w-full">
-          <ResponsiveContainer width="100%" height="100%">
+          <ResponsiveContainer className="notranslate" dir="ltr" width="100%" height="100%">
             <RadarChart data={radarData}>
               <PolarGrid className="stroke-border" />
               <PolarAngleAxis

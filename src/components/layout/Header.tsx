@@ -1,4 +1,4 @@
-import { Bell, Search, User, MessageSquare, AlertTriangle, CheckCircle } from "lucide-react";
+import { Bell, Search, User, MessageSquare, AlertTriangle, CheckCircle, Languages } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -47,6 +47,30 @@ export function Header({ title, subtitle, onTabChange }: HeaderProps) {
     }
   };
 
+  const toggleLanguage = () => {
+    const html = document.documentElement;
+    const isArabic = html.lang === 'ar' || html.dir === 'rtl';
+    const newLang = isArabic ? 'en' : 'ar';
+    const newDir = isArabic ? 'ltr' : 'rtl';
+
+    // Set doc attributes
+    html.dir = newDir;
+    html.lang = newLang;
+
+    // Set translation cookie to force Google Translate
+    document.cookie = `googtrans=/ar/${newLang}; path=/`;
+    document.cookie = `googtrans=/ar/${newLang}; path=/; domain=${window.location.hostname}`;
+
+    // Trigger translation through the invisible combo box
+    const select = document.querySelector('.goog-te-combo') as HTMLSelectElement;
+    if (select) {
+      select.value = newLang;
+      select.dispatchEvent(new Event('change'));
+    } else {
+      window.location.reload();
+    }
+  };
+
   return (
     <header className="sticky top-0 z-10 flex h-16 items-center justify-between border-b border-border bg-background/95 px-6 backdrop-blur">
       <div>
@@ -63,6 +87,16 @@ export function Header({ title, subtitle, onTabChange }: HeaderProps) {
             className="w-[240px] pr-9 text-sm"
           />
         </div>
+
+        {/* Translation Icon */}
+        <Button variant="ghost" size="icon" className="group/lang relative" onClick={toggleLanguage}>
+          <Languages className="h-5 w-5 text-muted-foreground group-hover/lang:text-primary transition-colors" />
+          <span className="sr-only">تغيير اللغة</span>
+          {/* Tooltip-like effect on hover */}
+          <span className="absolute -bottom-10 left-1/2 -translate-x-1/2 bg-popover border px-2 py-1 rounded text-[10px] opacity-0 group-hover/lang:opacity-100 transition-opacity whitespace-nowrap shadow-sm">
+            Toggle English/عربي
+          </span>
+        </Button>
 
         {/* Notifications */}
         <Popover>

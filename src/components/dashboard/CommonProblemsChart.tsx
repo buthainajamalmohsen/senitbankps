@@ -31,7 +31,7 @@ export function CommonProblemsChart() {
       </CardHeader>
       <CardContent>
         <div className="h-[300px] w-full">
-          <ResponsiveContainer width="100%" height="100%">
+          <ResponsiveContainer className="notranslate" dir="ltr" width="100%" height="100%">
             <BarChart
               data={problemsData}
               layout="vertical"

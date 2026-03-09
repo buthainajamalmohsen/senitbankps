@@ -33,7 +33,7 @@ export function ResponseTimeChart() {
       </CardHeader>
       <CardContent>
         <div className="h-[250px] w-full">
-          <ResponsiveContainer width="100%" height="100%">
+          <ResponsiveContainer className="notranslate" dir="ltr" width="100%" height="100%">
             <LineChart data={responseTimeData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
               <XAxis

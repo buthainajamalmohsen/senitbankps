@@ -21,7 +21,7 @@ export function ResolutionRateChart() {
       <CardContent>
         <div className="flex items-center gap-6">
           <div className="h-[180px] w-[180px]">
-            <ResponsiveContainer width="100%" height="100%">
+            <ResponsiveContainer className="notranslate" dir="ltr" width="100%" height="100%">
               <PieChart>
                 <Pie
                   data={resolutionData}
