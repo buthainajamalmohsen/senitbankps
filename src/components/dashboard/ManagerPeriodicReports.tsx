@@ -22,12 +22,6 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger
-} from "@/components/ui/tabs"; // Using same UI patterns
 
 const periods = [
     { id: 'daily', label: 'يومي' },
@@ -66,6 +60,44 @@ export function ManagerPeriodicReports() {
     };
 
     const totalConvs = data.reduce((acc, curr) => acc + curr.total, 0);
+    const totalPositive = data.reduce((acc, curr) => acc + curr.positive, 0);
+    const totalNegative = data.reduce((acc, curr) => acc + curr.negative, 0);
+
+    // Calculate REAL positivity rate
+    const positivityRate = totalConvs > 0
+        ? Math.round((totalPositive / totalConvs) * 100)
+        : 0;
+
+    // Calculate trend (improvement/decline)
+    const lastTwo = data.slice(-2);
+    let trendValue = 0;
+    if (lastTwo.length === 2) {
+        if (lastTwo[0].total === 0) {
+            trendValue = lastTwo[1].total > 0 ? 100 : 0; // Cap it if starting from zero
+        } else {
+            trendValue = ((lastTwo[1].total - lastTwo[0].total) / lastTwo[0].total) * 100;
+        }
+    }
+
+    const handleExportCSV = () => {
+        if (data.length === 0) return;
+
+        let csvContent = "\uFEFF"; // BOM for Excel Arabic support
+        csvContent += "الفترة,الإجمالي,إيجابي,محايد,سلبي\n";
+
+        data.forEach(row => {
+            csvContent += `${row.label},${row.total},${row.positive},${row.neutral},${row.negative}\n`;
+        });
+
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.setAttribute("href", url);
+        link.setAttribute("download", `تقرير_سينت_بنك_${selectedPeriod}_${new Date().toLocaleDateString('ar-EG')}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    };
 
     return (
         <div className="rounded-lg border border-border bg-card shadow-card">
@@ -102,15 +134,17 @@ export function ManagerPeriodicReports() {
                 <div className="rounded-lg bg-orange-500/5 p-4 border border-orange-500/10">
                     <p className="text-xs text-muted-foreground">التغيير عن الفترة السابقة</p>
                     <div className="flex items-center justify-between mt-1">
-                        <h4 className="text-2xl font-bold text-orange-600">%8.2+</h4>
-                        <TrendingUp className="h-8 w-8 text-orange-500 opacity-50" />
+                        <h4 className={cn("text-2xl font-bold", trendValue >= 0 ? "text-green-600" : "text-orange-600")}>
+                            {trendValue >= 0 ? "+" : ""}{trendValue.toFixed(1)}%
+                        </h4>
+                        <TrendingUp className={cn("h-8 w-8 opacity-50", trendValue >= 0 ? "text-green-500" : "text-orange-500")} />
                     </div>
                 </div>
 
                 <div className="rounded-lg bg-green-500/5 p-4 border border-green-500/10">
                     <p className="text-xs text-muted-foreground">معدل الإيجابية العام</p>
                     <div className="flex items-center justify-between mt-1">
-                        <h4 className="text-2xl font-bold text-green-600">74%</h4>
+                        <h4 className="text-2xl font-bold text-green-600">{positivityRate}%</h4>
                         <TrendingUp className="h-8 w-8 text-green-600 opacity-50" />
                     </div>
                 </div>
@@ -152,16 +186,59 @@ export function ManagerPeriodicReports() {
                             </ResponsiveContainer>
                         </div>
 
-                        <div className="h-[300px] w-full" dir="ltr">
+                        <div className="h-[350px] w-full" dir="ltr">
                             <h5 className="text-sm font-bold mb-4 text-right">تحليل المشاكل مقارنة بالفترة</h5>
                             <ResponsiveContainer width="100%" height="100%">
                                 <BarChart data={data}>
                                     <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
                                     <XAxis dataKey="label" />
                                     <YAxis />
-                                    <Tooltip />
+                                    <Tooltip
+                                        contentStyle={{
+                                            backgroundColor: "hsl(var(--card))",
+                                            border: "1px solid hsl(var(--border))",
+                                            borderRadius: "8px",
+                                            direction: "rtl",
+                                        }}
+                                    />
                                     <Legend />
                                     <Bar dataKey="total" name="الإجمالي" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
+                                    <Bar dataKey="negative" name="سلبي" fill="hsl(0, 84%, 60%)" radius={[4, 4, 0, 0]} />
+                                </BarChart>
+                            </ResponsiveContainer>
+                        </div>
+
+                        <div className="h-[350px] w-full" dir="ltr">
+                            <h5 className="text-sm font-bold mb-4 text-right">توزيع المحادثات حسب الفئة خلال الفترة</h5>
+                            <ResponsiveContainer width="100%" height="100%">
+                                <BarChart
+                                    layout="vertical"
+                                    data={(() => {
+                                        const catTotals: Record<string, number> = {};
+                                        data.forEach(item => {
+                                            if (item.categories) {
+                                                Object.entries(item.categories).forEach(([cat, count]) => {
+                                                    catTotals[cat] = (catTotals[cat] || 0) + (count as number);
+                                                });
+                                            }
+                                        });
+                                        return Object.entries(catTotals)
+                                            .map(([name, value]) => ({ name, value }))
+                                            .sort((a, b) => b.value - a.value);
+                                    })()}
+                                >
+                                    <CartesianGrid strokeDasharray="3 3" horizontal={false} className="stroke-border" />
+                                    <XAxis type="number" />
+                                    <YAxis dataKey="name" type="category" width={100} tick={{ fontSize: 12 }} />
+                                    <Tooltip
+                                        contentStyle={{
+                                            backgroundColor: "hsl(var(--card))",
+                                            border: "1px solid hsl(var(--border))",
+                                            borderRadius: "8px",
+                                            direction: "rtl",
+                                        }}
+                                    />
+                                    <Bar dataKey="value" name="عدد المحادثات" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} />
                                 </BarChart>
                             </ResponsiveContainer>
                         </div>
@@ -172,9 +249,9 @@ export function ManagerPeriodicReports() {
             <div className="flex justify-end p-5 border-t border-border">
                 <button
                     className="flex items-center gap-2 rounded-md bg-secondary px-4 py-2 text-sm font-bold text-secondary-foreground hover:opacity-90 transition-all"
-                    onClick={() => alert('جاري تصدير التقرير PDF بصيغة رسمية للبنك...')}
+                    onClick={handleExportCSV}
                 >
-                    تصدير التقرير الرسمي <Download className="h-4 w-4" />
+                    تنزيل البيانات (CSV) <Download className="h-4 w-4" />
                 </button>
             </div>
         </div>

@@ -1,9 +1,9 @@
 import { cn } from "@/lib/utils";
 
-type SentimentType = "positive" | "neutral" | "negative";
+type SentimentType = "positive" | "neutral" | "negative" | null;
 
 interface SentimentBadgeProps {
-  sentiment: SentimentType;
+  sentiment: SentimentType | string;
   size?: "sm" | "md" | "lg";
   showLabel?: boolean;
 }
@@ -11,18 +11,23 @@ interface SentimentBadgeProps {
 const sentimentConfig = {
   positive: {
     label: "إيجابي",
-    className: "bg-positive/15 text-positive border-positive/30",
-    dotClassName: "bg-positive",
+    className: "bg-green-100 text-green-700 border-green-200",
+    dotClassName: "bg-green-500",
   },
   neutral: {
     label: "محايد",
-    className: "bg-secondary/20 text-secondary-foreground border-secondary/30",
-    dotClassName: "bg-secondary",
+    className: "bg-blue-100 text-blue-700 border-blue-200",
+    dotClassName: "bg-blue-500",
   },
   negative: {
     label: "سلبي",
-    className: "bg-negative/15 text-negative border-negative/30",
-    dotClassName: "bg-negative",
+    className: "bg-red-100 text-red-700 border-red-200",
+    dotClassName: "bg-red-500",
+  },
+  processing: {
+    label: "محايد",
+    className: "bg-blue-100 text-blue-700 border-blue-200 animate-pulse",
+    dotClassName: "bg-blue-500",
   },
 };
 
@@ -37,7 +42,7 @@ export function SentimentBadge({
   size = "md",
   showLabel = true,
 }: SentimentBadgeProps) {
-  const config = sentimentConfig[sentiment];
+  const config = sentimentConfig[sentiment as keyof typeof sentimentConfig] || sentimentConfig.processing;
 
   return (
     <span

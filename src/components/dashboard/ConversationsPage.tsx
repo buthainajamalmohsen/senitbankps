@@ -17,6 +17,11 @@ import {
   Download,
   RefreshCw,
   Sparkles,
+  ShieldAlert,
+  AlertTriangle,
+  Building2,
+  CircleDot,
+  FileBox,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -57,6 +62,8 @@ interface Message {
   time: string;
   mediaType?: string;
   mediaId?: string;
+  mediaUrl?: string;
+  transcription?: string;
 }
 
 interface Conversation {
@@ -71,6 +78,9 @@ interface Conversation {
   unreadCount: number;
   assignedTo: string;
   messages: Message[];
+  category?: string;
+  metadata?: any;
+  lastMessageAt: number;
 }
 
 // Conversations are loaded from Supabase dynamically
@@ -95,6 +105,7 @@ export function ConversationsPage() {
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [sentimentFilter, setSentimentFilter] = useState<string>("all");
   const [channelFilter, setChannelFilter] = useState<string>("all");
+  const [categoryFilter, setCategoryFilter] = useState<string>("all");
 
   // Dialog states
   const [selectedConversation, setSelectedConversation] = useState<Conversation | null>(null);
@@ -110,6 +121,13 @@ export function ConversationsPage() {
   const [suggestedReplies, setSuggestedReplies] = useState<string[]>([]);
   const [isSuggesting, setIsSuggesting] = useState(false);
   const [sessionToken, setSessionToken] = useState<string>("");
+  const [currentTime, setCurrentTime] = useState(Date.now());
+
+  // Update current time every minute to refresh "Very New" status
+  useEffect(() => {
+    const timer = setInterval(() => setCurrentTime(Date.now()), 60000);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -168,6 +186,8 @@ export function ConversationsPage() {
                 content: m.content,
                 mediaType: m.media_type,
                 mediaId: m.media_id,
+                mediaUrl: m.media_url,
+                transcription: m.transcription,
                 time: m.sent_at && !isNaN(new Date(m.sent_at).getTime())
                   ? new Date(m.sent_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
                   : "غير معروف"
@@ -185,11 +205,16 @@ export function ConversationsPage() {
               lastMessage: lastMsg,
               time: displayTime,
               channel: (conv.channel || "whatsapp") as ChannelType,
-              sentiment: (conv.sentiment?.toLowerCase() || "neutral") as any,
+              sentiment: conv.sentiment ? conv.sentiment.toLowerCase() : null,
               status: conv.status === 'open' ? 'active' : conv.status === 'resolved' ? 'resolved' : 'pending',
               unreadCount: 0,
               assignedTo: profilesMap[conv.user_id] || "غير معين",
-              messages
+              messages,
+              category: conv.category,
+              metadata: conv.metadata,
+              lastMessageAt: conv.conversation_messages && conv.conversation_messages.length > 0
+                ? Math.max(...conv.conversation_messages.map((m: any) => new Date(m.sent_at || 0).getTime()))
+                : new Date(conv.created_at || 0).getTime()
             };
           });
 
@@ -226,12 +251,35 @@ export function ConversationsPage() {
     };
   }, []);
 
+  useEffect(() => {
+    const handleOpenConversation = (event: any) => {
+      const conversationId = event.detail?.id;
+      if (!conversationId) return;
+
+      const conv = conversations.find(c => c.id === conversationId);
+      if (conv) {
+        handleViewConversation(conv);
+      } else {
+        // If not found in current list, wait a bit or could fetch, 
+        // but for now let's hope it's loaded
+        console.log("Conversation not found for ID:", conversationId);
+      }
+    };
+
+    window.addEventListener('open-conversation', handleOpenConversation as EventListener);
+    return () => window.removeEventListener('open-conversation', handleOpenConversation as EventListener);
+  }, [conversations]);
+
 
   const handleRealtimeMessage = (newMsg: any) => {
     const formattedMsg: Message = {
       id: newMsg.id,
       sender: newMsg.sender_type === 'customer' ? 'customer' : 'agent',
       content: newMsg.content,
+      mediaType: newMsg.media_type,
+      mediaId: newMsg.media_id,
+      mediaUrl: newMsg.media_url,
+      transcription: newMsg.transcription,
       time: new Date(newMsg.sent_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
     };
 
@@ -245,7 +293,8 @@ export function ConversationsPage() {
           ...conv,
           messages: updatedMessages,
           lastMessage: formattedMsg.content,
-          time: "الآن"
+          time: "الآن",
+          lastMessageAt: new Date().getTime()
         };
       }
       return conv;
@@ -276,8 +325,11 @@ export function ConversationsPage() {
         return {
           ...conv,
           status: updatedConv.status === 'open' ? 'active' : updatedConv.status === 'resolved' ? 'resolved' : 'pending',
-          sentiment: (updatedConv.sentiment?.toLowerCase() || "neutral") as any,
-          assignedTo: teamMembers.find(m => m === updatedConv.assigned_to) || conv.assignedTo
+          sentiment: updatedConv.sentiment ? updatedConv.sentiment.toLowerCase() : null,
+          assignedTo: teamMembers.find(m => m === updatedConv.assigned_to) || conv.assignedTo,
+          category: updatedConv.category,
+          metadata: updatedConv.metadata,
+          lastMessageAt: new Date(updatedConv.updated_at || updatedConv.created_at || Date.now()).getTime()
         };
       }
       return conv;
@@ -367,6 +419,8 @@ export function ConversationsPage() {
               content: m.content,
               mediaType: m.media_type,
               mediaId: m.media_id,
+              mediaUrl: m.media_url,
+              transcription: m.transcription,
               time: m.sent_at && !isNaN(new Date(m.sent_at).getTime())
                 ? new Date(m.sent_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
                 : "غير معروف"
@@ -390,11 +444,16 @@ export function ConversationsPage() {
             lastMessage: lastMsg,
             time: displayTime,
             channel: (conv.channel || "whatsapp") as ChannelType,
-            sentiment: (conv.sentiment?.toLowerCase() || "neutral") as any,
+            sentiment: conv.sentiment ? conv.sentiment.toLowerCase() : null,
             status: conv.status === 'open' ? 'active' : conv.status === 'resolved' ? 'resolved' : 'pending',
             unreadCount: 0,
             assignedTo: profilesMap[conv.user_id] || "غير معين",
-            messages
+            messages,
+            category: conv.category,
+            metadata: conv.metadata,
+            lastMessageAt: conv.conversation_messages && conv.conversation_messages.length > 0
+              ? Math.max(...conv.conversation_messages.map((m: any) => new Date(m.sent_at || 0).getTime()))
+              : new Date(conv.created_at || 0).getTime()
           };
         });
         setConversations(mapped);
@@ -414,18 +473,43 @@ export function ConversationsPage() {
         conv.lastMessage.toLowerCase().includes(searchQuery.toLowerCase()) ||
         conv.assignedTo.toLowerCase().includes(searchQuery.toLowerCase());
 
-      const matchesStatus =
-        statusFilter === "all" || conv.status === statusFilter;
+      const matchesStatus = statusFilter === "all" || conv.status === statusFilter;
+      const matchesSentiment = sentimentFilter === "all" || conv.sentiment === sentimentFilter;
+      const matchesChannel = channelFilter === "all" || conv.channel === channelFilter;
+      const matchesCategory = categoryFilter === "all" || conv.category === categoryFilter;
 
-      const matchesSentiment =
-        sentimentFilter === "all" || conv.sentiment === sentimentFilter;
-
-      const matchesChannel =
-        channelFilter === "all" || conv.channel === channelFilter;
-
-      return matchesSearch && matchesStatus && matchesSentiment && matchesChannel;
+      return matchesSearch && matchesStatus && matchesSentiment && matchesChannel && matchesCategory;
     });
-  }, [conversations, searchQuery, statusFilter, sentimentFilter, channelFilter]);
+  }, [conversations, searchQuery, statusFilter, sentimentFilter, channelFilter, categoryFilter]);
+
+  const sortedConversations = useMemo(() => {
+    return [...filteredConversations].sort((a: any, b: any) => {
+      // Priority 1: Very New (Last 5 minutes)
+      const isAVeryNew = (currentTime - a.lastMessageAt) < 300000;
+      const isBVeryNew = (currentTime - b.lastMessageAt) < 300000;
+      if (isAVeryNew && !isBVeryNew) return -1;
+      if (!isAVeryNew && isBVeryNew) return 1;
+
+      // Priority 2: Fraud (High priority)
+      const aFraud = a.category === 'احتيال' || a.metadata?.is_fraud;
+      const bFraud = b.category === 'احتيال' || b.metadata?.is_fraud;
+      if (aFraud && !bFraud) return -1;
+      if (!aFraud && bFraud) return 1;
+
+      // Priority 3: Negative Sentiment
+      if (a.sentiment === 'negative' && b.sentiment !== 'negative') return -1;
+      if (a.sentiment !== 'negative' && b.sentiment === 'negative') return 1;
+
+      // Priority 4: Companies
+      const aCompany = a.metadata?.is_company || a.category === 'شركات';
+      const bCompany = b.metadata?.is_company || b.category === 'شركات';
+      if (aCompany && !bCompany) return -1;
+      if (!aCompany && bCompany) return 1;
+
+      // Priority 5: Time (Newest first)
+      return b.lastMessageAt - a.lastMessageAt;
+    });
+  }, [filteredConversations, currentTime]);
 
   const stats = useMemo(() => ({
     total: conversations.length,
@@ -509,6 +593,7 @@ export function ConversationsPage() {
               messages: [...c.messages, newMessage],
               lastMessage: replyMessage,
               time: "الآن",
+              lastMessageAt: new Date().getTime(),
             }
             : c
         )
@@ -644,7 +729,7 @@ export function ConversationsPage() {
   const handleExport = () => {
     // تصدير CSV بدل JSON
     const headers = ["المعرّف", "العميل", "الرسالة الأخيرة", "الحالة", "المشاعر", "القناة", "الموظف المعيّن"];
-    const rows = filteredConversations.map(c => [
+    const rows = sortedConversations.map(c => [
       c.id, c.customerName, c.lastMessage, c.status, c.sentiment, c.channel, c.assignedTo
     ]);
     const csvContent = [headers, ...rows].map(r => r.map(v => `"${v}"`).join(",")).join("\n");
@@ -734,13 +819,21 @@ export function ConversationsPage() {
           <div className="flex flex-col gap-4 md:flex-row md:items-center">
             {/* Search */}
             <div className="relative flex-1">
-              <Search className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Search className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground pointer-events-none" />
               <Input
                 placeholder="البحث في المحادثات (الاسم، الرسالة، المسؤول)..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pr-10"
+                className="pr-10 pl-10"
               />
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery("")}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
             </div>
 
             {/* Filters */}
@@ -749,7 +842,7 @@ export function ConversationsPage() {
                 <SelectTrigger className="w-[140px]">
                   <SelectValue placeholder="الحالة" />
                 </SelectTrigger>
-                <SelectContent className="bg-popover">
+                <SelectContent className="bg-popover z-[100]">
                   <SelectItem value="all">جميع الحالات</SelectItem>
                   <SelectItem value="active">نشط</SelectItem>
                   <SelectItem value="pending">قيد الانتظار</SelectItem>
@@ -761,7 +854,7 @@ export function ConversationsPage() {
                 <SelectTrigger className="w-[140px]">
                   <SelectValue placeholder="المشاعر" />
                 </SelectTrigger>
-                <SelectContent className="bg-popover">
+                <SelectContent className="bg-popover z-[100]">
                   <SelectItem value="all">جميع المشاعر</SelectItem>
                   <SelectItem value="positive">إيجابي</SelectItem>
                   <SelectItem value="neutral">محايد</SelectItem>
@@ -769,11 +862,28 @@ export function ConversationsPage() {
                 </SelectContent>
               </Select>
 
+              <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+                <SelectTrigger className="w-[140px]">
+                  <SelectValue placeholder="الفئة" />
+                </SelectTrigger>
+                <SelectContent className="bg-popover z-[100]">
+                  <SelectItem value="all">جميع الفئات</SelectItem>
+                  <SelectItem value="ATM">ATM</SelectItem>
+                  <SelectItem value="خدمات إلكترونية">خدمات إلكترونية</SelectItem>
+                  <SelectItem value="طلبات">طلبات</SelectItem>
+                  <SelectItem value="شركات">شركات</SelectItem>
+                  <SelectItem value="شكاوى">شكاوى</SelectItem>
+                  <SelectItem value="احتيال">احتيال</SelectItem>
+                  <SelectItem value="شكر وتقدير">شكر وتقدير</SelectItem>
+                  <SelectItem value="استفسارات عامة">استفسارات عامة</SelectItem>
+                </SelectContent>
+              </Select>
+
               <Select value={channelFilter} onValueChange={setChannelFilter}>
                 <SelectTrigger className="w-[140px]">
                   <SelectValue placeholder="القناة" />
                 </SelectTrigger>
-                <SelectContent className="bg-popover">
+                <SelectContent className="bg-popover z-[100]">
                   <SelectItem value="all">جميع القنوات</SelectItem>
                   <SelectItem value="whatsapp">واتساب</SelectItem>
                   <SelectItem value="facebook">ماسنجر</SelectItem>
@@ -797,7 +907,7 @@ export function ConversationsPage() {
       <Card>
         <CardHeader className="border-b border-border">
           <CardTitle className="flex items-center justify-between">
-            <span>المحادثات ({filteredConversations.length})</span>
+            <span>المحادثات ({sortedConversations.length})</span>
             <div className="flex gap-2">
               <Button variant="ghost" size="sm" onClick={handleRefresh} className="gap-2">
                 <RefreshCw className="h-4 w-4" />
@@ -812,7 +922,7 @@ export function ConversationsPage() {
         </CardHeader>
         <ScrollArea className="h-[500px]">
           <div className="divide-y divide-border">
-            {filteredConversations.length === 0 ? (
+            {sortedConversations.length === 0 ? (
               <div className="flex h-40 flex-col items-center justify-center gap-2 text-muted-foreground">
                 <MessageSquare className="h-10 w-10" />
                 <p>لا توجد محادثات تطابق البحث</p>
@@ -821,7 +931,7 @@ export function ConversationsPage() {
                 </Button>
               </div>
             ) : (
-              filteredConversations.map((conv) => (
+              sortedConversations.map((conv) => (
                 <div
                   key={conv.id}
                   className="flex cursor-pointer items-center gap-4 p-4 transition-colors hover:bg-muted/50"
@@ -842,6 +952,37 @@ export function ConversationsPage() {
                     <div className="flex items-center gap-2">
                       <span className="font-medium">{conv.customerName}</span>
                       <ChannelIcon channel={conv.channel} size="sm" />
+                      {/* Priority Badges */}
+                      {(currentTime - conv.lastMessageAt) < 300000 && (
+                        <Badge variant="outline" className="h-5 gap-1 border-blue-200 bg-blue-50 text-blue-700 pointer-events-none">
+                          <CircleDot className="h-3 w-3 fill-current" />
+                          جديد جداً
+                        </Badge>
+                      )}
+                      {(conv.category === 'احتيال' || conv.metadata?.is_fraud) && (
+                        <Badge variant="outline" className="h-5 gap-1 border-red-200 bg-red-50 text-red-700 pointer-events-none">
+                          <ShieldAlert className="h-3 w-3" />
+                          احتيال
+                        </Badge>
+                      )}
+                      {conv.sentiment === 'negative' && (
+                        <Badge variant="outline" className="h-5 gap-1 border-orange-200 bg-orange-50 text-orange-700 pointer-events-none">
+                          <AlertTriangle className="h-3 w-3" />
+                          سلبي
+                        </Badge>
+                      )}
+                      {(conv.metadata?.is_company || conv.category === 'شركات') && (
+                        <Badge variant="outline" className="h-5 gap-1 border-indigo-200 bg-indigo-50 text-indigo-700 pointer-events-none">
+                          <Building2 className="h-3 w-3" />
+                          شركة
+                        </Badge>
+                      )}
+                      {(conv.category && !['احتيال', 'شركات'].includes(conv.category)) && (
+                        <Badge variant="outline" className="h-5 gap-1 border-primary/20 bg-primary/5 text-primary pointer-events-none">
+                          <FileBox className="h-3 w-3" />
+                          {conv.category}
+                        </Badge>
+                      )}
                     </div>
                     <p className="line-clamp-1 text-sm text-muted-foreground">
                       {conv.lastMessage}
@@ -976,25 +1117,41 @@ export function ConversationsPage() {
                       : "bg-card border border-border"
                       }`}
                   >
-                    {msg.mediaType === 'image' && msg.mediaId && (
+                    {(msg.mediaType === 'image' || msg.mediaUrl) && (
                       <div className="mb-2">
                         <img
-                          src={`${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/media/${msg.mediaId}?access_token=${sessionToken}`}
+                          src={msg.mediaUrl || `${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/media/${msg.mediaId}?access_token=${sessionToken}`}
                           alt="صورة من العميل"
                           className="rounded-md max-w-full h-auto cursor-pointer hover:opacity-90 transition-opacity"
-                          onClick={() => window.open(`${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/media/${msg.mediaId}?access_token=${sessionToken}`, '_blank')}
+                          onClick={() => window.open(msg.mediaUrl || `${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/media/${msg.mediaId}?access_token=${sessionToken}`, '_blank')}
                         />
                       </div>
                     )}
-                    {msg.mediaType === 'audio' && msg.mediaId && (
-                      <div className="mb-2 min-w-[200px]">
-                        <audio
-                          controls
-                          className="w-full h-8"
-                          src={`${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/media/${msg.mediaId}?access_token=${sessionToken}`}
-                        >
-                          متصفحك لا يدعم تشغيل الصوت.
-                        </audio>
+                    {(msg.mediaType === 'audio' || (msg.mediaUrl && (msg.mediaUrl.includes('audio') || msg.mediaUrl.match(/\.(ogg|mp3|wav|m4a|bin)/)))) && (
+                      <div className="mb-2 min-w-[280px] space-y-2">
+                        <div className="bg-secondary/30 p-2 rounded-lg border border-border/50">
+                          <audio
+                            key={`${msg.id}-${msg.mediaUrl ? 'ready' : 'pending'}`}
+                            controls
+                            className="w-full h-10"
+                            preload="metadata"
+                          >
+                            {msg.mediaUrl && (
+                              <>
+                                <source src={msg.mediaUrl} type="audio/ogg" />
+                                <source src={msg.mediaUrl} type="audio/mpeg" />
+                              </>
+                            )}
+                            <source src={`${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/media/${msg.mediaId}?access_token=${sessionToken}`} type="audio/ogg" />
+                            متصفحك لا يدعم تشغيل الصوت.
+                          </audio>
+                        </div>
+                        {msg.transcription && (
+                          <div className="bg-primary/5 p-3 rounded-md border-r-4 border-primary text-sm italic text-muted-foreground animate-in fade-in slide-in-from-right-1">
+                            <p className="font-semibold text-xs mb-1 not-italic text-primary opacity-70">تحويل الصوت لنص:</p>
+                            "{msg.transcription}"
+                          </div>
+                        )}
                       </div>
                     )}
                     {/* Show content only if it's not a simple media label or if there's no media */}

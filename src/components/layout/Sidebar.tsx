@@ -27,12 +27,12 @@ interface SidebarProps {
 const menuItems = [
   { id: "dashboard", label: "لوحة المعلومات", icon: LayoutDashboard, roles: ["admin", "manager", "employee"] },
   { id: "conversations", label: "المحادثات", icon: MessageSquare, roles: ["admin", "manager", "employee"] },
+  { id: "settings", label: "الإعدادات", icon: Settings, roles: ["admin", "manager", "employee"] },
   { id: "analytics", label: "التحليلات", icon: BarChart3, roles: ["admin", "manager"] },
   { id: "evaluation", label: "تقييم المحادثات", icon: Brain, roles: ["admin", "manager"] },
   { id: "performance", label: "أداء الموظفين", icon: TrendingUp, roles: ["admin", "manager"] },
-  { id: "alerts", label: "التنبيهات", icon: AlertTriangle, roles: ["admin", "manager", "employee"] },
+  { id: "alerts", label: "التنبيهات", icon: AlertTriangle, roles: ["admin", "manager"] },
   { id: "team", label: "فريق العمل", icon: Users, roles: ["admin"] },
-  { id: "settings", label: "الإعدادات", icon: Settings, roles: ["admin"] },
 ] as const;
 
 type AppRole = "admin" | "manager" | "employee";
@@ -46,9 +46,9 @@ export function Sidebar({ activeTab, onTabChange }: SidebarProps) {
       case "admin":
         return { label: "مشرف عام", color: "bg-destructive text-destructive-foreground" };
       case "manager":
-        return { label: "مدير", color: "bg-secondary text-secondary-foreground" };
+        return { label: "مشرف فريق", color: "bg-secondary text-secondary-foreground" };
       case "employee":
-        return { label: "موظف", color: "bg-muted text-muted-foreground" };
+        return { label: "موظف خدمة عملاء", color: "bg-muted text-muted-foreground" };
       default:
         return null;
     }
@@ -137,7 +137,7 @@ export function Sidebar({ activeTab, onTabChange }: SidebarProps) {
           <LogOut className="h-4 w-4" />
           {!collapsed && <span>تسجيل الخروج</span>}
         </Button>
-        
+
         <Button
           variant="ghost"
           size="sm"

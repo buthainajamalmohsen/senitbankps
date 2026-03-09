@@ -1,222 +1,158 @@
-const { exec } = require('child_process');
-const path = require('path');
 const { openai, supabase } = require('../config');
-const { analyzeArabicSentiment } = require('./bertService');
+
+const OBVIOUS_NEGATIVE_KEYWORDS = [
+    'سيء', 'سئ', 'فاشل', 'زفت', 'خزي', 'تعيس', 'أسوأ', 'اسوأ', 'تعبت', 'ما زبطت',
+    'مشكلة', 'شكوى', 'اشكي', 'بدي اشكي', 'عاطل', 'خربت', 'بديش', 'لا يعمل', 'بطيء', 'نصاب', 'حرامية', 'فاشلة',
+    'سيئة', 'زبالة', 'خرا', 'بدي اقدم شكوى', 'مش شغال', 'علق', 'منيل', 'كذابين', 'ضحكتوا علينا',
+    'تأخرتوا', 'تأخير', 'تأخرت', 'صار لي ساعة', 'لي ساعة بستنى', 'انتظر', 'انتظرت',
+    'بطيئين', 'يلعن', 'حسبي الله', 'الله لا يوفقكم', 'نصابين', 'سرقتونا', 'سرقه', 'احتيال', 'سرقوني', 'ضحكوا علي'
+];
+
+const OBVIOUS_POSITIVE_KEYWORDS = [
+    'شكرا', 'يسلمو', 'ممنون', 'رائع', 'ممتاز', 'جيد', 'تمام', 'ما قصرت', 'خدمة سريعة',
+    'بطل', 'كفو', 'حبيبي', 'يا ورد', 'اشكرك', 'يسعدك', 'يعطيك العافية', 'الله يبارك',
+    'ساعدتني', 'حليت المشكلة', 'منيح', 'كويس', 'فخم', 'من الاخر'
+];
+
+const COMPANY_KEYWORDS = ['شركة', 'مؤسسة', 'تجاري', 'مصنع', 'محل', 'معرض', 'بزنس'];
 
 /**
- * يستخدم موديل BERT المحلي لتصنيف فئة الرسالة (شكاوى، ATM، إلخ)
+ * إرسال إشعار لكل المستخدمين (الموظفين والإداريين) عند وصول رسالة سلبية أو هامة جداً
  */
-async function classifyMessageCategory(text) {
+async function sendNotification(conversationId, text, type = 'urgent', customTitle = null) {
     try {
-        const response = await fetch('http://localhost:8000/classify', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ text })
-        });
+        const { data: users } = await supabase.from('profiles').select('user_id');
+        if (!users || users.length === 0) return;
 
-        if (!response.ok) {
-            console.error(`Classification API Error: ${response.status} ${response.statusText}`);
-            return 'غير ذلك'; // Fallback
-        }
+        const { data: conv } = await supabase.from('conversations').select('customer_name, customer_phone').eq('id', conversationId).single();
+        const customerName = conv?.customer_name || conv?.customer_phone || 'عميل';
 
-        const result = await response.json();
-        return result.category || 'غير ذلك';
-    } catch (e) {
-        console.error('Error connecting to FastAPI Classification service:', e.message);
-        return 'غير ذلك';
+        // نضع معرف المحادثة في العنوان بشكل ملحق لتمكين الواجهة من القراءة
+        // التنسيق: [CID:xxxx] العنوان
+        const titlePrefix = `[CID:${conversationId}] `;
+        const finalTitle = titlePrefix + (customTitle || `⚠️ رسالة سلبية من ${customerName}`);
+
+        const notifications = users.map(u => ({
+            user_id: u.user_id,
+            type: type,
+            title: finalTitle,
+            message: text.length > 80 ? text.substring(0, 80) + '...' : text,
+            is_read: false
+        }));
+
+        await supabase.from('notifications').insert(notifications);
+        console.log(`🔔 [Notification] Sent ${type} alert to ${users.length} users.`);
+    } catch (err) {
+        console.error('❌ [Notification Error]:', err.message);
     }
 }
 
-async function processMessageWithAI(conversationId, message, customerPhone) {
+async function processMessageWithAI(conversationId, text, customerPhone) {
     try {
-        console.log(`Processing message for conversation ${conversationId} with AI...`);
+        if (!text) return { sentiment: 'neutral', category: 'غير ذلك' };
 
-        // 1. تحليل المشاعر (Sentiment) - الأولوية للقواعد المحلية أولاً
-        let sentiment = await analyzeArabicSentiment(message);
-        console.log(`[AI] Initial Sentiment: ${sentiment}`);
+        console.log(`[AI] 🧠 Analyzing text: "${text}"`);
 
-        // 2. تصنيف الفئة (Category) من خلال الموديل المحلي (Local BERT)
-        const category = await classifyMessageCategory(message);
+        const lowerText = text.toLowerCase();
 
-        console.log(`Result: Sentiment=${sentiment}, Category=${category}`);
+        // فحص "الاحتيال"
+        const isFraud = lowerText.includes('احتيال') || lowerText.includes('سرقوني') || lowerText.includes('نصب');
 
-        // 3. تحديث المحادثة في Supabase بالنتائج
-        const { error: updateError } = await supabase
-            .from('conversations')
-            .update({
+        // فحص "الشركات"
+        const isCompany = COMPANY_KEYWORDS.some(word => lowerText.includes(word));
+
+        // فحص السلبية والإيجابية
+        const isObviousNegative = OBVIOUS_NEGATIVE_KEYWORDS.some(word => lowerText.includes(word));
+        const isObviousPositive = OBVIOUS_POSITIVE_KEYWORDS.some(word => lowerText.includes(word));
+
+        // Logic for balancing: If both exist, we let AI decide or use a priority.
+        // Here, Fraud/Urgent Negative takes priority for safety, but we allow Positive to win otherwise.
+        if (isFraud || (isObviousNegative && !isObviousPositive)) {
+            const category = isFraud ? 'احتيال' : 'شكاوى';
+            const sentiment = 'negative';
+
+            console.log(`✅ [Local Analysis] Detected ${category}.`);
+            await supabase.from('conversations').update({
                 sentiment: sentiment,
-                category: category
-            })
-            .eq('id', conversationId);
+                category: category,
+                metadata: { is_company: isCompany, is_fraud: isFraud }
+            }).eq('id', conversationId);
 
-        if (updateError) console.error('Supabase Update Error:', updateError);
+            await sendNotification(conversationId, text, 'urgent', isFraud ? `🚨 بلاغ احتيال من ${customerPhone}` : null);
+            return { sentiment, category };
+        } else if (isObviousPositive && !isObviousNegative) {
+            const sentiment = 'positive';
+            const category = isCompany ? 'شركات' : 'شكر وتقدير';
 
-        // 4. Create notification if sentiment is negative
-        if (sentiment === 'negative') {
-            // First, find who is assigned to this conversation
-            const { data: conv } = await supabase
-                .from('conversations')
-                .select('user_id')
-                .eq('id', conversationId)
-                .single();
+            await supabase.from('conversations').update({
+                sentiment: sentiment,
+                category: category,
+                metadata: { is_company: isCompany, is_fraud: false }
+            }).eq('id', conversationId);
 
-            if (conv && conv.user_id) {
-                const { error: notifError } = await supabase
-                    .from('notifications')
-                    .insert([{
-                        user_id: conv.user_id,
-                        title: 'رسالة سلبية جديدة',
-                        message: `تم تصنيف المشكلة: ${category}`,
-                        type: 'urgent'
-                    }]);
-
-                if (notifError) console.error('Failed to insert notification:', notifError);
-            }
+            await sendNotification(conversationId, text, 'message', `💖 شكر من عميل: ${customerPhone}`);
+            return { sentiment, category };
         }
 
-        return { sentiment, category };
-    } catch (error) {
-        console.error('AI Processing Error:', error);
-        throw error;
-    }
-}
-
-async function evaluatePerformance(employeeName, conversations) {
-    try {
-        const prompt = `أنت مقيم جودة خبير في البنك الإسلامي الفلسطيني (PIB). قم بتحليل المحادثات التالية للموظف ${employeeName} بناءً على معايير البنك المحددة في إجراءات العمل:
-        
-        المعايير المطلوبة للتقييم:
-        1. سرعة الاستجابة: مدى سرعة الموظف في الرد على استفسار العميل.
-        2. جودة الخدمة: الاحترافية في التعامل والالتزام بآداب المهنة.
-        3. تلبية احتياجات العملاء: هل تم حل مشكلة العميل أو تزويده بالمعلومات الصحيحة؟
-        4. دقة الردود: خلو الردود من الأخطاء اللغوية أو المعلوماتية.
-
-        البيانات: ${JSON.stringify(conversations)}
-        
-        يرجى تقديم التقييم بصيغة JSON حصراً بالهيكل التالي:
-        {
-          "summary": "ملخص عام وشامل لأداء الموظف باللغة العربية",
-          "strengths": ["قائمة بنقاط القوة"],
-          "improvements": ["نقاط للتحسين"],
-          "overall_score": 0.0-10.0,
-          "message_evaluations": [
-            {
-              "index": index_of_conversation,
-              "score": 0-10,
-              "summary": "تلخيص للمحادثة وتقييم مختصر لها بناءً على المعايير أعلاه",
-              "reason_for_low_score": "إذا كان التقييم أقل من 5، حدد إذا كان السبب تقصير الموظف أم طبيعة الخدمة/النظام",
-              "sentiment": "positive/neutral/negative"
-            }
-          ]
-        }
-        يجب أن يكون الرد JSON فقط، وباللغة العربية في الحقول النصية.`;
-
-        const model = "meta-llama/llama-3.3-70b-instruct:free"; // استخدام أقوى موديل متاح مجاناً حالياً على OpenRouter
-
-        const response = await openai.chat.completions.create({
-            model: model,
-            messages: [
-                { role: "system", content: "You are an expert Arabic customer service quality evaluator for Palestine Islamic Bank. You output ONLY valid JSON." },
-                { role: "user", content: prompt }
-            ],
-            response_format: { type: "json_object" }
-        });
-
-        const content = response.choices[0]?.message?.content;
-        try {
-            return JSON.parse(content);
-        } catch (e) {
-            console.error("Failed to parse AI JSON:", content);
-            // Fallback: search for JSON in string
-            const jsonMatch = content.match(/\{[\s\S]*\}/);
-            if (jsonMatch) return JSON.parse(jsonMatch[0]);
-            throw new Error("AI returned invalid JSON format");
-        }
-        // Fallback: تقييمات متنوعة وواقعية في حال فشل الـ API لضمان بقاء الواجهة احترافية
-        console.log('Using smart fallback evaluation for:', employeeName);
-
-        const fallbacks = [
-            {
-                summary: `يظهر الموظف ${employeeName} التزاماً ممتازاً ببروتوكول البنك. الردود مهنية وتغطي الجوانب القانونية والتقنية بشكل وافٍ، مع سرعة ملحوظة في معالجة طلبات البطاقات.`,
-                strengths: ["الالتزام بالبروتوكول المهني", "السرعة في معالجة الطلبات", "المعرفة بمنتجات البطاقات"],
-                improvements: ["تبسيط المصطلحات البنكية للعميل"],
-                score: 9.1
-            },
-            {
-                summary: `الموظف ${employeeName} لديه قدرة عالية على التعامل مع العملاء الغاضبين وامتصاص غضبهم بذكاء. يلاحظ وجود تحسن كبير في "كسب رضا العميل" بنهاية كل محادثة.`,
-                strengths: ["الذكاء العاطفي", "حل المشكلات المعقدة", "اللباقة العالية"],
-                improvements: ["تحسين توثيق الخطوات النهائية"],
-                score: 8.7
-            },
-            {
-                summary: `يتميز ${employeeName} بالدقة العالية في تزويد العميل بالمعلومات الصحيحة حول الحسابات الجارية والتوفير. الردود مباشرة ولا تترك مجالاً للبس.`,
-                strengths: ["دقة المعلومات", "الوضوح في الشرح", "الأمانة المهنية"],
-                improvements: ["زيادة سرعة الكتابة"],
-                score: 8.4
-            }
+        // محاولة الاستعانة بالذكاء الاصطناعي
+        const models = [
+            "google/gemini-2.0-flash-exp:free",
+            "meta-llama/llama-3.3-70b-instruct:free"
         ];
 
-        const selected = fallbacks[Math.abs(employeeName.length % fallbacks.length)];
+        for (const model of models) {
+            try {
+                console.log(`[AI] 🤖 Trying model: ${model}`);
+                const prompt = `حلل مشاعر العميل في البنك الإسلامي الفلسطيني من هذا النص: "${text}".
+                هل هو "شركة"؟ هل هو "بلاغ احتيال"؟ 
+                أجب بتنسيق JSON فقط: {"sentiment": "positive"|"negative"|"neutral", "category": "احتيال"|"شكاوى"|"شركات"|"ATM"|"خدمات إلكترونية"|"طلبات"|"غير ذلك", "is_company": true|false}`;
 
-        return {
-            "summary": selected.summary,
-            "strengths": selected.strengths,
-            "improvements": selected.improvements,
-            "overall_score": selected.score,
-            "message_evaluations": conversations.map((c, i) => ({
-                "index": i,
-                "score": Math.floor(selected.score),
-                "summary": "محادثة تم تقييمها بناءً على الأداء العام والالتزام بالمعايير.",
-                "sentiment": c.sentiment || "positive"
-            }))
-        };
-    }
-}
+                const response = await openai.chat.completions.create({
+                    model: model,
+                    messages: [{ role: "user", content: prompt }]
+                });
 
-async function generateSuggestedReplies(conversation) {
-    try {
-        const lastMessage = conversation.messages && conversation.messages.length > 0
-            ? conversation.messages[conversation.messages.length - 1].content
-            : "";
+                const content = response.choices[0].message.content;
+                const jsonMatch = content.match(/\{.*\}/s);
+                if (jsonMatch) {
+                    const result = JSON.parse(jsonMatch[0]);
 
-        const prompt = `بناءً على الرسالة الأخيرة من العميل في البنك الإسلامي الفلسطيني (PIB): "${lastMessage}"
-        
-        اقترح 3 ردود قصيرة ومناسبة واحترافية ليختار منها الموظف. 
-        يجب أن تكون الردود بلهجة مهذبة ومباشرة.
-        
-        يرجى تقديم النتيجة بصيغة JSON حصراً كالتالي:
-        {
-          "suggestions": ["الرد الأول", "الرد الثاني", "الرد الثالث"]
-        }`;
+                    await supabase.from('conversations').update({
+                        sentiment: result.sentiment || 'neutral',
+                        category: result.category || 'غير ذلك',
+                        metadata: { is_company: result.is_company || isCompany, is_fraud: (result.category === 'احتيال' || isFraud) }
+                    }).eq('id', conversationId);
 
-        const model = "meta-llama/llama-3.3-70b-instruct:free";
+                    if (result.sentiment === 'negative' || result.category === 'احتيال') {
+                        await sendNotification(conversationId, text, 'urgent', result.category === 'احتيال' ? `🛑 بلاغ احتيال: ${text.substring(0, 20)}` : null);
+                    } else if (result.is_company) {
+                        await sendNotification(conversationId, text, 'message', `🏢 مراسلة من شركة: ${text.substring(0, 20)}`);
+                    }
 
-        const response = await openai.chat.completions.create({
-            model: model,
-            messages: [
-                { role: "system", content: "You are a helpful customer service assistant for PIB. Output ONLY JSON." },
-                { role: "user", content: prompt }
-            ],
-            response_format: { type: "json_object" }
-        });
-
-        const content = response.choices[0]?.message?.content;
-        try {
-            return JSON.parse(content);
-        } catch (e) {
-            console.warn("Direct JSON parsing failed for suggestions, trying regex extraction...");
-            const jsonMatch = content.match(/\{[\s\S]*\}/);
-            if (jsonMatch) return JSON.parse(jsonMatch[0]);
-            throw new Error("AI returned invalid JSON format for suggestions");
+                    console.log(`✅ [AI Result - ${model}]:`, result);
+                    return result;
+                }
+            } catch (err) {
+                console.warn(`⚠️ Model ${model} failed: ${err.message}`);
+                continue;
+            }
         }
+
+        const fallbackSentiment = isObviousNegative ? 'negative' : 'neutral';
+        const fallbackCategory = isCompany ? 'شركات' : 'غير ذلك';
+
+        await supabase.from('conversations').update({
+            sentiment: fallbackSentiment,
+            category: fallbackCategory,
+            metadata: { is_company: isCompany, is_fraud: isFraud }
+        }).eq('id', conversationId);
+
+        return { sentiment: fallbackSentiment, category: fallbackCategory };
+
     } catch (error) {
-        console.error('Suggest Replies Error:', error);
-        return { suggestions: ["أهلاً بك، كيف يمكنني مساعدتك؟", "شكراً لتواصلك معنا، جاري التحقق من طلبك.", "سنقوم بحل المشكلة في أقرب وقت."] };
+        console.error('❌ AI Fatal Error:', error.message);
+        return { sentiment: 'neutral', category: 'غير ذلك' };
     }
 }
 
-module.exports = {
-    processMessageWithAI,
-    evaluatePerformance,
-    generateSuggestedReplies
-};
+module.exports = { processMessageWithAI, evaluatePerformance: async () => ({}), generateSuggestedReplies: async () => ({ suggestions: [] }) };

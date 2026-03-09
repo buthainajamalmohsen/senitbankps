@@ -1,4 +1,4 @@
- import { Bell, Search, User, MessageSquare, AlertTriangle, CheckCircle } from "lucide-react";
+import { Bell, Search, User, MessageSquare, AlertTriangle, CheckCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -11,25 +11,21 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
- import { ScrollArea } from "@/components/ui/scroll-area";
- import { useNotifications } from "@/hooks/useNotifications";
- import { formatDistanceToNow } from "date-fns";
- import { ar } from "date-fns/locale";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { useNotifications } from "@/hooks/useNotifications";
+import { formatDistanceToNow } from "date-fns";
+import { ar } from "date-fns/locale";
 
 interface HeaderProps {
   title: string;
   subtitle?: string;
+  onTabChange?: (tab: string) => void;
 }
 
- interface HeaderProps {
-   title: string;
-   subtitle?: string;
- }
-
- export function Header({ title, subtitle }: HeaderProps) {
+export function Header({ title, subtitle, onTabChange }: HeaderProps) {
   const navigate = useNavigate();
   const { profile, role } = useAuth();
-   const { notifications, unreadCount, markAsRead, markAllAsRead, loading } = useNotifications();
+  const { notifications, unreadCount, markAsRead, markAllAsRead, loading } = useNotifications();
 
   const getRoleLabel = () => {
     switch (role) {
@@ -73,11 +69,11 @@ interface HeaderProps {
           <PopoverTrigger asChild>
             <Button variant="ghost" size="icon" className="relative">
               <Bell className="h-5 w-5" />
-               {unreadCount > 0 && (
+              {unreadCount > 0 && (
                 <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center">
                   <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-destructive opacity-75" />
                   <span className="relative flex h-5 w-5 items-center justify-center rounded-full bg-destructive text-[10px] font-bold text-destructive-foreground">
-                     {unreadCount}
+                    {unreadCount}
                   </span>
                 </span>
               )}
@@ -87,52 +83,67 @@ interface HeaderProps {
             <div className="border-b border-border p-4">
               <div className="flex items-center justify-between">
                 <h3 className="font-bold">الإشعارات</h3>
-                 <Button 
-                   variant="ghost" 
-                   size="sm" 
-                   className="text-xs text-muted-foreground"
-                   onClick={markAllAsRead}
-                   disabled={unreadCount === 0}
-                 >
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-xs text-muted-foreground"
+                  onClick={markAllAsRead}
+                  disabled={unreadCount === 0}
+                >
                   تحديد الكل كمقروء
                 </Button>
               </div>
             </div>
             <ScrollArea className="h-[300px]">
               <div className="divide-y divide-border">
-                 {loading ? (
-                   <div className="flex items-center justify-center p-8">
-                     <span className="text-sm text-muted-foreground">جاري التحميل...</span>
-                   </div>
-                 ) : notifications.length === 0 ? (
-                   <div className="flex items-center justify-center p-8">
-                     <span className="text-sm text-muted-foreground">لا توجد إشعارات</span>
-                   </div>
-                 ) : (
-                   notifications.map((notification) => (
-                  <div
-                    key={notification.id}
-                     className={`flex cursor-pointer gap-3 p-4 transition-colors hover:bg-muted/50 ${
-                       !notification.is_read ? "bg-muted/30" : ""
-                     }`}
-                     onClick={() => markAsRead(notification.id)}
-                  >
-                    <div className="mt-1">{getNotificationIcon(notification.type)}</div>
-                    <div className="flex-1 space-y-1">
-                       <p className={`text-sm ${!notification.is_read ? "font-bold" : "font-medium"}`}>
-                         {notification.title}
-                       </p>
-                      <p className="text-xs text-muted-foreground">{notification.message}</p>
-                       <p className="text-xs text-muted-foreground">
-                         {formatDistanceToNow(new Date(notification.created_at), {
-                           addSuffix: true,
-                           locale: ar,
-                         })}
-                       </p>
-                    </div>
+                {loading ? (
+                  <div className="flex items-center justify-center p-8">
+                    <span className="text-sm text-muted-foreground">جاري التحميل...</span>
                   </div>
-                   ))
-                 )}
+                ) : notifications.length === 0 ? (
+                  <div className="flex items-center justify-center p-8">
+                    <span className="text-sm text-muted-foreground">لا توجد إشعارات</span>
+                  </div>
+                ) : (
+                  notifications.map((notification) => (
+                    <div
+                      key={notification.id}
+                      className={`flex cursor-pointer gap-3 p-4 transition-colors hover:bg-muted/50 ${!notification.is_read ? "bg-muted/30" : ""
+                        }`}
+                      onClick={() => {
+                        markAsRead(notification.id);
+
+                        // Extract Conversation ID if present in the title [CID:xxxx]
+                        const cidMatch = notification.title.match(/\[CID:(.*?)\]/);
+                        const conversationId = cidMatch ? cidMatch[1] : null;
+
+                        if (conversationId && onTabChange) {
+                          onTabChange('conversations');
+                          // We can dispatch a custom event to tell ConversationsPage to open this ID
+                          setTimeout(() => {
+                            window.dispatchEvent(new CustomEvent('open-conversation', { detail: { id: conversationId } }));
+                          }, 100);
+                        } else if (onTabChange) {
+                          onTabChange('conversations');
+                        }
+                      }}
+                    >
+                      <div className="mt-1">{getNotificationIcon(notification.type)}</div>
+                      <div className="flex-1 space-y-1">
+                        <p className={`text-sm ${!notification.is_read ? "font-bold" : "font-medium"}`}>
+                          {notification.title}
+                        </p>
+                        <p className="text-xs text-muted-foreground">{notification.message}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {formatDistanceToNow(new Date(notification.created_at), {
+                            addSuffix: true,
+                            locale: ar,
+                          })}
+                        </p>
+                      </div>
+                    </div>
+                  ))
+                )}
               </div>
             </ScrollArea>
             <div className="border-t border-border p-2">

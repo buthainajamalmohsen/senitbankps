@@ -9,9 +9,12 @@ const getGlobalStats = async (req, res) => {
         const { data: convs } = await supabase.from('conversations').select('*');
         const { data: evals } = await supabase.from('evaluations').select('employee_id, overall_score');
 
+        console.log(`📊 [Analytics] Fetched ${convs?.length || 0} convs and ${evals?.length || 0} evals`);
+
         // جلب أسماء الموظفين (Agents)
-        const { data: profiles } = await supabase.from('profiles').select('id, full_name');
-        const profileMap = (profiles || []).reduce((acc, p) => ({ ...acc, [p.id]: p.full_name }), {});
+        const { data: profiles } = await supabase.from('profiles').select('user_id, full_name');
+        console.log(`👤 [Analytics] Found ${profiles?.length || 0} profiles`);
+        const profileMap = (profiles || []).reduce((acc, p) => ({ ...acc, [p.user_id]: p.full_name }), {});
 
         // 1. توزيع المشاعر
         const sentiment = (convs || []).reduce((acc, c) => {

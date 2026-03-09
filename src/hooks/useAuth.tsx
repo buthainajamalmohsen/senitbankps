@@ -48,17 +48,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       // Fetch role
-      const { data: roleData } = await supabase
+      const { data: roleData, error: roleError } = await supabase
         .from("user_roles")
         .select("role")
         .eq("user_id", userId)
-        .single();
+        .maybeSingle(); // Use maybeSingle to avoid error if not found
 
       if (roleData) {
         setRole(roleData.role as AppRole);
+      } else {
+        setRole("employee"); // Default role if none assigned
       }
     } catch (error) {
       console.error("Error fetching user data:", error);
+      setRole("employee"); // Fail-safe default
     }
   };
 
@@ -105,7 +108,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signUp = async (email: string, password: string, fullName: string) => {
     const redirectUrl = `${window.location.origin}/`;
-    
+
     const { error } = await supabase.auth.signUp({
       email,
       password,
@@ -129,7 +132,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const hasPermission = (requiredRole: AppRole | AppRole[]) => {
     if (!role) return false;
-    
+
     const roleHierarchy: Record<AppRole, number> = {
       admin: 3,
       manager: 2,
