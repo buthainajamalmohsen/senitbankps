@@ -29,25 +29,61 @@ const periods = [
     { id: 'monthly', label: 'شهري' },
     { id: 'quarterly', label: 'ربع سنوي (3 أشهر)' },
     { id: 'yearly', label: 'سنوي' },
+    { id: 'custom', label: 'تخصيص (من - إلى)' },
 ];
+
+// Format YYYY-MM-DD to short Arabic readable label
+const formatLabel = (label: string): string => {
+    // If it's an ISO date (e.g 2026-02-28)
+    if (/^\d{4}-\d{2}-\d{2}$/.test(label)) {
+        const d = new Date(label);
+        return d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' });
+    }
+    return label;
+};
 
 export function ManagerPeriodicReports() {
     const [selectedPeriod, setSelectedPeriod] = useState('monthly');
+    const [startDate, setStartDate] = useState(() => {
+        const d = new Date();
+        d.setDate(d.getDate() - 7);
+        return d.toISOString().split('T')[0];
+    });
+    const [endDate, setEndDate] = useState(() => new Date().toISOString().split('T')[0]);
     const [data, setData] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
         fetchReport();
-    }, [selectedPeriod]);
+    }, [selectedPeriod, startDate, endDate]);
 
     const fetchReport = async () => {
         setLoading(true);
         try {
-            const response = await fetch(`${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/analytics/reports?period=${selectedPeriod}`, {
+            const { data: { session } } = await supabase.auth.getSession();
+            if (!session) {
+                console.error("No active session to fetch reports!");
+                setLoading(false);
+                return;
+            }
+
+            let url = `${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/analytics/reports?period=${selectedPeriod}`;
+            if (selectedPeriod === 'custom') {
+                url += `&startDate=${startDate}&endDate=${endDate}`;
+            }
+
+            const response = await fetch(url, {
                 headers: {
-                    'Authorization': `Bearer ${(await supabase.auth.getSession()).data.session?.access_token}`
+                    'Authorization': `Bearer ${session.access_token}`,
+                    'ngrok-skip-browser-warning': 'true',
+                    'Content-Type': 'application/json'
                 }
             });
+
+            if (!response.ok) {
+                console.error("API Error:", response.status);
+            }
+
             const result = await response.json();
             if (result.success) {
                 setData(result.data);
@@ -111,15 +147,34 @@ export function ManagerPeriodicReports() {
                     </p>
                 </div>
 
-                <select
-                    className="rounded-md border border-border bg-background p-2 text-sm"
-                    value={selectedPeriod}
-                    onChange={(e) => setSelectedPeriod(e.target.value)}
-                >
-                    {periods.map(p => (
-                        <option key={p.id} value={p.id}>{p.label}</option>
-                    ))}
-                </select>
+                <div className="flex flex-wrap items-center gap-2 justify-end">
+                    {selectedPeriod === 'custom' && (
+                        <div className="flex items-center gap-2">
+                            <input
+                                type="date"
+                                className="rounded-md border border-border bg-background p-2 text-sm"
+                                value={startDate}
+                                onChange={(e) => setStartDate(e.target.value)}
+                            />
+                            <span className="text-sm">إلى</span>
+                            <input
+                                type="date"
+                                className="rounded-md border border-border bg-background p-2 text-sm"
+                                value={endDate}
+                                onChange={(e) => setEndDate(e.target.value)}
+                            />
+                        </div>
+                    )}
+                    <select
+                        className="rounded-md border border-border bg-background p-2 text-sm"
+                        value={selectedPeriod}
+                        onChange={(e) => setSelectedPeriod(e.target.value)}
+                    >
+                        {periods.map(p => (
+                            <option key={p.id} value={p.id}>{p.label}</option>
+                        ))}
+                    </select>
+                </div>
             </div>
 
             <div className="grid gap-4 p-5 md:grid-cols-3">
@@ -157,9 +212,9 @@ export function ManagerPeriodicReports() {
                     </div>
                 ) : (
                     <div className="space-y-8">
-                        <div className="h-[300px] w-full" dir="ltr">
+                        <div className="h-[300px] w-full">
                             <h5 className="text-sm font-bold mb-4 text-right">اتجاه حجم الخدمة والمشاعر</h5>
-                            <ResponsiveContainer className="notranslate" dir="ltr" width="100%" height="100%">
+                            <ResponsiveContainer className="notranslate" width="100%" height="100%">
                                 <AreaChart data={data}>
                                     <defs>
                                         <linearGradient id="colorTotal" x1="0" y1="0" x2="0" y2="1">
@@ -168,7 +223,7 @@ export function ManagerPeriodicReports() {
                                         </linearGradient>
                                     </defs>
                                     <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-                                    <XAxis dataKey="label" tick={{ fontSize: 12 }} />
+                                    <XAxis dataKey="label" tick={{ fontSize: 11 }} tickFormatter={formatLabel} />
                                     <YAxis tick={{ fontSize: 12 }} />
                                     <Tooltip
                                         contentStyle={{
@@ -177,6 +232,7 @@ export function ManagerPeriodicReports() {
                                             borderRadius: "8px",
                                             direction: "rtl",
                                         }}
+                                        labelFormatter={formatLabel}
                                     />
                                     <Legend />
                                     <Area type="monotone" dataKey="total" name="إجمالي المحادثات" stroke="hsl(var(--primary))" fillOpacity={1} fill="url(#colorTotal)" />
@@ -186,12 +242,12 @@ export function ManagerPeriodicReports() {
                             </ResponsiveContainer>
                         </div>
 
-                        <div className="h-[350px] w-full" dir="ltr">
+                        <div className="h-[350px] w-full">
                             <h5 className="text-sm font-bold mb-4 text-right">تحليل المشاكل مقارنة بالفترة</h5>
-                            <ResponsiveContainer className="notranslate" dir="ltr" width="100%" height="100%">
+                            <ResponsiveContainer className="notranslate" width="100%" height="100%">
                                 <BarChart data={data}>
                                     <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-                                    <XAxis dataKey="label" />
+                                    <XAxis dataKey="label" tick={{ fontSize: 11 }} tickFormatter={formatLabel} />
                                     <YAxis />
                                     <Tooltip
                                         contentStyle={{
@@ -200,6 +256,7 @@ export function ManagerPeriodicReports() {
                                             borderRadius: "8px",
                                             direction: "rtl",
                                         }}
+                                        labelFormatter={formatLabel}
                                     />
                                     <Legend />
                                     <Bar dataKey="total" name="الإجمالي" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
@@ -208,39 +265,36 @@ export function ManagerPeriodicReports() {
                             </ResponsiveContainer>
                         </div>
 
-                        <div className="h-[350px] w-full" dir="ltr">
+                        <div className="w-full">
                             <h5 className="text-sm font-bold mb-4 text-right">توزيع المحادثات حسب الفئة خلال الفترة</h5>
-                            <ResponsiveContainer className="notranslate" dir="ltr" width="100%" height="100%">
-                                <BarChart
-                                    layout="vertical"
-                                    data={(() => {
-                                        const catTotals: Record<string, number> = {};
-                                        data.forEach(item => {
-                                            if (item.categories) {
-                                                Object.entries(item.categories).forEach(([cat, count]) => {
-                                                    catTotals[cat] = (catTotals[cat] || 0) + (count as number);
-                                                });
-                                            }
-                                        });
-                                        return Object.entries(catTotals)
-                                            .map(([name, value]) => ({ name, value }))
-                                            .sort((a, b) => b.value - a.value);
-                                    })()}
-                                >
-                                    <CartesianGrid strokeDasharray="3 3" horizontal={false} className="stroke-border" />
-                                    <XAxis type="number" />
-                                    <YAxis dataKey="name" type="category" width={100} tick={{ fontSize: 12 }} />
-                                    <Tooltip
-                                        contentStyle={{
-                                            backgroundColor: "hsl(var(--card))",
-                                            border: "1px solid hsl(var(--border))",
-                                            borderRadius: "8px",
-                                            direction: "rtl",
-                                        }}
-                                    />
-                                    <Bar dataKey="value" name="عدد المحادثات" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} />
-                                </BarChart>
-                            </ResponsiveContainer>
+                            <div className="space-y-3">
+                                {(() => {
+                                    const catTotals: Record<string, number> = {};
+                                    data.forEach(item => {
+                                        if (item.categories) {
+                                            Object.entries(item.categories).forEach(([cat, count]) => {
+                                                catTotals[cat] = (catTotals[cat] || 0) + (count as number);
+                                            });
+                                        }
+                                    });
+                                    const sorted = Object.entries(catTotals)
+                                        .map(([name, value]) => ({ name, value }))
+                                        .sort((a, b) => b.value - a.value);
+                                    const maxVal = sorted[0]?.value || 1;
+                                    return sorted.map((item, idx) => (
+                                        <div key={idx} className="flex items-center gap-3">
+                                            <span className="w-36 text-sm text-right shrink-0 truncate" title={item.name}>{item.name}</span>
+                                            <div className="flex-1 h-6 bg-muted rounded-full overflow-hidden">
+                                                <div
+                                                    className="h-full rounded-full bg-primary transition-all duration-500"
+                                                    style={{ width: `${(item.value / maxVal) * 100}%` }}
+                                                />
+                                            </div>
+                                            <span className="w-10 text-sm font-bold text-right shrink-0">{item.value}</span>
+                                        </div>
+                                    ));
+                                })()}
+                            </div>
                         </div>
                     </div>
                 )}
@@ -254,6 +308,6 @@ export function ManagerPeriodicReports() {
                     تنزيل البيانات (CSV) <Download className="h-4 w-4" />
                 </button>
             </div>
-        </div>
+        </div >
     );
 }

@@ -40,7 +40,7 @@ export function ChannelPerformance() {
       </div>
 
       <div className="h-[200px] w-full">
-        <ResponsiveContainer className="notranslate" dir="ltr" width="100%" height="100%">
+        <ResponsiveContainer className="notranslate" width="100%" height="100%">
           <BarChart data={data} layout="vertical" margin={{ top: 0, right: 0, left: 20, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" className="stroke-border" horizontal={false} />
             <XAxis type="number" tick={{ fontSize: 12 }} tickLine={false} axisLine={false} />

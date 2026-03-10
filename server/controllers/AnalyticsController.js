@@ -64,15 +64,27 @@ const getGlobalStats = async (req, res) => {
  * توليد تقارير زمنية (يومية، أسبوعية، شهرية، إلخ)
  */
 const getPeriodicReports = async (req, res) => {
-    const { period = 'monthly' } = req.query; // daily, weekly, monthly, quarterly, yearly
+    const { period = 'monthly', startDate, endDate } = req.query; // daily, weekly, monthly, quarterly, yearly, custom
     try {
-        const { data: convs } = await supabase.from('conversations').select('created_at, sentiment, category');
+        let query = supabase.from('conversations').select('created_at, sentiment, category');
+
+        if (startDate) {
+            query = query.gte('created_at', new Date(startDate).toISOString());
+        }
+        if (endDate) {
+            const end = new Date(endDate);
+            end.setHours(23, 59, 59, 999);
+            query = query.lte('created_at', end.toISOString());
+        }
+
+        const { data: convs, error } = await query;
+        if (error) throw error;
 
         const report = (convs || []).reduce((acc, c) => {
             const date = new Date(c.created_at);
             let key = '';
 
-            if (period === 'daily') key = date.toISOString().split('T')[0];
+            if (period === 'daily' || period === 'custom') key = date.toISOString().split('T')[0];
             else if (period === 'weekly') {
                 const oneJan = new Date(date.getFullYear(), 0, 1);
                 const numberOfDays = Math.floor((date.getTime() - oneJan.getTime()) / (24 * 60 * 60 * 1000));

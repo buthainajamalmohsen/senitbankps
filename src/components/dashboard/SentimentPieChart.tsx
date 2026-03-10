@@ -15,7 +15,7 @@ export function SentimentPieChart() {
       </div>
 
       <div className="h-[200px] w-full">
-        <ResponsiveContainer className="notranslate" dir="ltr" width="100%" height="100%">
+        <ResponsiveContainer className="notranslate" width="100%" height="100%">
           <PieChart>
             <Pie
               data={data}

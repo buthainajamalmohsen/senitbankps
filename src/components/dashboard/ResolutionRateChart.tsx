@@ -21,7 +21,7 @@ export function ResolutionRateChart() {
       <CardContent>
         <div className="flex items-center gap-6">
           <div className="h-[180px] w-[180px]">
-            <ResponsiveContainer className="notranslate" dir="ltr" width="100%" height="100%">
+            <ResponsiveContainer className="notranslate" width="100%" height="100%">
               <PieChart>
                 <Pie
                   data={resolutionData}
@@ -31,6 +31,17 @@ export function ResolutionRateChart() {
                   outerRadius={80}
                   paddingAngle={3}
                   dataKey="value"
+                  onClick={(data) => {
+                    let st = 'all';
+                    if (data.name.includes("تم الحل")) st = 'resolved';
+                    else if (data.name.includes("قيد المعالجة")) st = 'pending';
+                    else if (data.name.includes("لم يتم الحل")) st = 'active';
+
+                    sessionStorage.setItem('pendingFilterType', 'status');
+                    sessionStorage.setItem('pendingFilterValue', st);
+                    window.dispatchEvent(new CustomEvent('navigate', { detail: { tab: 'conversations' } }));
+                  }}
+                  className="cursor-pointer hover:opacity-80 transition-opacity"
                 >
                   {resolutionData.map((entry, index) => (
                     <Cell key={`cell-${index}`} fill={entry.color} />
@@ -52,7 +63,20 @@ export function ResolutionRateChart() {
             {resolutionData.map((item, index) => {
               const Icon = item.icon;
               return (
-                <div key={index} className="flex items-center justify-between">
+                <div
+                  key={index}
+                  className="flex items-center justify-between cursor-pointer hover:bg-muted/50 p-1.5 rounded-lg transition-colors"
+                  onClick={() => {
+                    let st = 'all';
+                    if (item.name.includes("تم الحل")) st = 'resolved';
+                    else if (item.name.includes("قيد المعالجة")) st = 'pending';
+                    else if (item.name.includes("لم يتم الحل")) st = 'active';
+
+                    sessionStorage.setItem('pendingFilterType', 'status');
+                    sessionStorage.setItem('pendingFilterValue', st);
+                    window.dispatchEvent(new CustomEvent('navigate', { detail: { tab: 'conversations' } }));
+                  }}
+                >
                   <div className="flex items-center gap-2">
                     <Icon className="h-4 w-4" style={{ color: item.color }} />
                     <span className="text-sm">{item.name}</span>

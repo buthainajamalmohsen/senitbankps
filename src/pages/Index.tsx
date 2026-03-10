@@ -75,6 +75,16 @@ const Index = () => {
     };
   }, []);
 
+  useEffect(() => {
+    const handleNavigation = (e: any) => {
+      if (e.detail?.tab) {
+        setActiveTab(e.detail.tab);
+      }
+    };
+    window.addEventListener('navigate', handleNavigation);
+    return () => window.removeEventListener('navigate', handleNavigation);
+  }, []);
+
   const fetchStats = async () => {
     try {
       const today = new Date();

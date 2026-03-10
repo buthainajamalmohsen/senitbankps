@@ -225,7 +225,7 @@ export function SettingsPage() {
                 </Label>
                 <Input
                   type="email"
-                  dir="ltr"
+                 
                   value={settings.notifications.reportEmail}
                   onChange={(e) => updateNotif("reportEmail", e.target.value)}
                   placeholder="admin@pib.ps"

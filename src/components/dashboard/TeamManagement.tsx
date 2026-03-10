@@ -546,7 +546,7 @@ export function TeamManagement() {
                     <div className="mt-4 space-y-2">
                       <div className="flex items-center gap-2 text-sm text-muted-foreground">
                         <Mail className="h-4 w-4" />
-                        <span dir="ltr" className="truncate">{member.email}</span>
+                        <span className="truncate">{member.email}</span>
                       </div>
                       <div className="flex items-center gap-2 text-sm text-muted-foreground">
                         <Calendar className="h-4 w-4" />
@@ -624,7 +624,7 @@ export function TeamManagement() {
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1">
                     <Label className="text-muted-foreground">البريد الإلكتروني</Label>
-                    <p className="font-medium" dir="ltr">{selectedMember.email}</p>
+                    <p className="font-medium">{selectedMember.email}</p>
                   </div>
                   <div className="space-y-1">
                     <Label className="text-muted-foreground">القسم</Label>
@@ -776,7 +776,7 @@ export function TeamManagement() {
               <Label>البريد الإلكتروني *</Label>
               <Input
                 type="email"
-                dir="ltr"
+               
                 value={newMemberForm.email}
                 onChange={(e) => setNewMemberForm({ ...newMemberForm, email: e.target.value })}
                 placeholder="employee@pib.ps"
@@ -786,7 +786,7 @@ export function TeamManagement() {
               <Label>كلمة المرور المبدئية *</Label>
               <Input
                 type="password"
-                dir="ltr"
+               
                 value={newMemberForm.password}
                 onChange={(e) => setNewMemberForm({ ...newMemberForm, password: e.target.value })}
                 placeholder="••••••••"

@@ -16,6 +16,33 @@ const OBVIOUS_POSITIVE_KEYWORDS = [
 
 const COMPANY_KEYWORDS = ['شركة', 'مؤسسة', 'تجاري', 'مصنع', 'محل', 'معرض', 'بزنس'];
 
+// ── التصنيفات الجديدة ──
+const APP_KEYWORDS = ['تطبيق', 'app', 'التطبيق', 'البرنامج', 'تطبيق البنك', 'موبايل', 'الجوال', 'لا يفتح', 'يتعطل', 'لا يشتغل', 'ما بتشغل'];
+const TRANSFER_KEYWORDS = ['تحويل', 'تحويلات', 'حول', 'ما وصل', 'ما وصلت', 'تأخر التحويل', 'تأخير التحويل', 'تحويل متأخر'];
+const BALANCE_KEYWORDS = ['رصيد', 'الرصيد', 'كشف حساب', 'رصيدي', 'حسابي', 'كم رصيدي', 'استعلام رصيد', 'رصيد حسابي'];
+const PASSWORD_KEYWORDS = ['كلمة المرور', 'باسورد', 'password', 'نسيت كلمة', 'ما أتذكر كلمة', 'ريست', 'reset', 'تغيير الرقم السري', 'رقم سري'];
+const CARD_KEYWORDS = ['بطاقة', 'كرت', 'فيزا', 'ماستركارد', 'البطاقة', 'كارت', 'الكرت', 'بطاقتي', 'سحب البطاقة', 'حجب البطاقة', 'كرت مسروق'];
+const FEES_KEYWORDS = ['رسوم', 'عمولة', 'خصم', 'خصموا', 'خصم غير', 'رسوم غير متوقعة', 'استقطاع', 'قطعوا', 'اقتطعوا', 'رسوم مجهولة'];
+const DATA_UPDATE_KEYWORDS = ['تحديث البيانات', 'تحديث المعلومات', 'تغيير الرقم', 'تغيير الجوال', 'تحديث رقم', 'تحديث العنوان', 'تعديل البيانات'];
+const ATM_KEYWORDS = ['صراف', 'ATM', 'آلة صراف', 'الصراف', 'ماكينة', 'سحب نقدي', 'جهاز الصراف', 'ما اشتغل الصراف', 'بلع الكرت'];
+
+/**
+ * يحدد التصنيف بناءً على الكلمات المفتاحية قبل استدعاء الـ AI
+ */
+function detectCategoryLocally(lowerText) {
+    if (lowerText.includes('احتيال') || lowerText.includes('سرقوني') || lowerText.includes('نصب')) return 'احتيال';
+    if (APP_KEYWORDS.some(w => lowerText.includes(w))) return 'مشاكل التطبيق';
+    if (TRANSFER_KEYWORDS.some(w => lowerText.includes(w))) return 'تأخر التحويلات';
+    if (BALANCE_KEYWORDS.some(w => lowerText.includes(w))) return 'استفسارات الرصيد';
+    if (PASSWORD_KEYWORDS.some(w => lowerText.includes(w))) return 'إعادة تعيين كلمة المرور';
+    if (CARD_KEYWORDS.some(w => lowerText.includes(w))) return 'مشاكل البطاقة';
+    if (FEES_KEYWORDS.some(w => lowerText.includes(w))) return 'رسوم غير متوقعة';
+    if (DATA_UPDATE_KEYWORDS.some(w => lowerText.includes(w))) return 'تحديث البيانات';
+    if (ATM_KEYWORDS.some(w => lowerText.includes(w))) return 'ATM';
+    if (COMPANY_KEYWORDS.some(w => lowerText.includes(w))) return 'شركات';
+    return null; // لم يُكتشف تصنيف محلياً
+}
+
 /**
  * إرسال إشعار لكل المستخدمين (الموظفين والإداريين) عند وصول رسالة سلبية أو هامة جداً
  */
@@ -65,28 +92,32 @@ async function processMessageWithAI(conversationId, text, customerPhone) {
         const isObviousNegative = OBVIOUS_NEGATIVE_KEYWORDS.some(word => lowerText.includes(word));
         const isObviousPositive = OBVIOUS_POSITIVE_KEYWORDS.some(word => lowerText.includes(word));
 
-        // Logic for balancing: If both exist, we let AI decide or use a priority.
-        // Here, Fraud/Urgent Negative takes priority for safety, but we allow Positive to win otherwise.
-        if (isFraud || (isObviousNegative && !isObviousPositive)) {
-            const category = isFraud ? 'احتيال' : 'شكاوى';
-            const sentiment = 'negative';
+        // ── اكتشاف التصنيف محلياً أولاً (سريع بدون AI) ──
+        const localCategory = detectCategoryLocally(lowerText);
 
-            console.log(`✅ [Local Analysis] Detected ${category}.`);
+        if (localCategory && localCategory !== 'شركات') {
+            const sentiment = isFraud ? 'negative' : (isObviousNegative && !isObviousPositive) ? 'negative' : (isObviousPositive && !isObviousNegative) ? 'positive' : 'neutral';
+            console.log(`✅ [Local Category] Detected: ${localCategory} | Sentiment: ${sentiment}`);
+
             await supabase.from('conversations').update({
-                sentiment: sentiment,
-                category: category,
+                sentiment,
+                category: localCategory,
                 metadata: { is_company: isCompany, is_fraud: isFraud }
             }).eq('id', conversationId);
 
-            await sendNotification(conversationId, text, 'urgent', isFraud ? `🚨 بلاغ احتيال من ${customerPhone}` : null);
-            return { sentiment, category };
-        } else if (isObviousPositive && !isObviousNegative) {
+            if (isFraud) await sendNotification(conversationId, text, 'urgent', `🚨 بلاغ احتيال من ${customerPhone}`);
+            else if (sentiment === 'negative') await sendNotification(conversationId, text, 'urgent');
+            return { sentiment, category: localCategory };
+        }
+
+        // إيجابي واضح (شكر)
+        if (isObviousPositive && !isObviousNegative) {
             const sentiment = 'positive';
             const category = isCompany ? 'شركات' : 'شكر وتقدير';
 
             await supabase.from('conversations').update({
-                sentiment: sentiment,
-                category: category,
+                sentiment,
+                category,
                 metadata: { is_company: isCompany, is_fraud: false }
             }).eq('id', conversationId);
 
@@ -103,9 +134,15 @@ async function processMessageWithAI(conversationId, text, customerPhone) {
         for (const model of models) {
             try {
                 console.log(`[AI] 🤖 Trying model: ${model}`);
-                const prompt = `حلل مشاعر العميل في البنك الإسلامي الفلسطيني من هذا النص: "${text}".
-                هل هو "شركة"؟ هل هو "بلاغ احتيال"؟ 
-                أجب بتنسيق JSON فقط: {"sentiment": "positive"|"negative"|"neutral", "category": "احتيال"|"شكاوى"|"شركات"|"ATM"|"خدمات إلكترونية"|"طلبات"|"غير ذلك", "is_company": true|false}`;
+                const prompt = `أنت مساعد لتحليل رسائل عملاء البنك الإسلامي الفلسطيني.
+حلل هذا النص: "${text}"
+حدد:
+1. المشاعر: "positive" أو "negative" أو "neutral"
+2. التصنيف الأنسب من القائمة التالية فقط:
+   "مشاكل التطبيق" | "تأخر التحويلات" | "استفسارات الرصيد" | "إعادة تعيين كلمة المرور" | "مشاكل البطاقة" | "رسوم غير متوقعة" | "تحديث البيانات" | "ATM" | "خدمات إلكترونية" | "طلبات" | "شكاوى" | "احتيال" | "شركات" | "استفسارات عامة"
+3. هل المرسل شركة؟ true أو false
+
+أجب بـ JSON فقط بدون أي نص آخر: {"sentiment": "...", "category": "...", "is_company": true|false}`;
 
                 const response = await openai.chat.completions.create({
                     model: model,
@@ -119,7 +156,7 @@ async function processMessageWithAI(conversationId, text, customerPhone) {
 
                     await supabase.from('conversations').update({
                         sentiment: result.sentiment || 'neutral',
-                        category: result.category || 'غير ذلك',
+                        category: result.category || 'استفسارات عامة',
                         metadata: { is_company: result.is_company || isCompany, is_fraud: (result.category === 'احتيال' || isFraud) }
                     }).eq('id', conversationId);
 
@@ -139,7 +176,7 @@ async function processMessageWithAI(conversationId, text, customerPhone) {
         }
 
         const fallbackSentiment = isObviousNegative ? 'negative' : 'neutral';
-        const fallbackCategory = isCompany ? 'شركات' : 'غير ذلك';
+        const fallbackCategory = localCategory || (isCompany ? 'شركات' : 'استفسارات عامة');
 
         await supabase.from('conversations').update({
             sentiment: fallbackSentiment,

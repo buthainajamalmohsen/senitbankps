@@ -31,7 +31,7 @@ export function CommonProblemsChart() {
       </CardHeader>
       <CardContent>
         <div className="h-[300px] w-full">
-          <ResponsiveContainer className="notranslate" dir="ltr" width="100%" height="100%">
+          <ResponsiveContainer className="notranslate" width="100%" height="100%">
             <BarChart
               data={problemsData}
               layout="vertical"
@@ -63,7 +63,16 @@ export function CommonProblemsChart() {
                 }}
                 formatter={(value: number) => [`${value} حالة`, "العدد"]}
               />
-              <Bar dataKey="count" radius={[0, 4, 4, 0]}>
+              <Bar
+                dataKey="count"
+                radius={[0, 4, 4, 0]}
+                onClick={(data) => {
+                  sessionStorage.setItem('pendingFilterType', 'category');
+                  sessionStorage.setItem('pendingFilterValue', data.name);
+                  window.dispatchEvent(new CustomEvent('navigate', { detail: { tab: 'conversations' } }));
+                }}
+                className="cursor-pointer"
+              >
                 {problemsData.map((entry, index) => (
                   <Cell key={`cell-${index}`} fill={entry.color} />
                 ))}

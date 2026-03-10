@@ -138,6 +138,18 @@ export function ConversationsPage() {
     });
   }, []);
 
+  // Apply pending filter from chart navigation
+  useEffect(() => {
+    const filterType = sessionStorage.getItem('pendingFilterType');
+    const filterValue = sessionStorage.getItem('pendingFilterValue');
+    if (filterType && filterValue) {
+      sessionStorage.removeItem('pendingFilterType');
+      sessionStorage.removeItem('pendingFilterValue');
+      if (filterType === 'category') setCategoryFilter(filterValue);
+      else if (filterType === 'status') setStatusFilter(filterValue);
+    }
+  }, []);
+
   useEffect(() => {
     fetchConversations();
     fetchTeamMembers();
@@ -729,6 +741,37 @@ export function ConversationsPage() {
     }
   };
 
+  const ALL_CATEGORIES = [
+    "مشاكل التطبيق",
+    "تأخر التحويلات",
+    "استفسارات الرصيد",
+    "إعادة تعيين كلمة المرور",
+    "مشاكل البطاقة",
+    "رسوم غير متوقعة",
+    "تحديث البيانات",
+    "ATM",
+    "خدمات إلكترونية",
+    "طلبات",
+    "شكاوى",
+    "احتيال",
+    "استفسارات عامة",
+  ];
+
+  const handleChangeCategory = async (conv: Conversation, category: string) => {
+    try {
+      await supabase
+        .from('conversations' as any)
+        .update({ category })
+        .eq('id', conv.id);
+      setConversations(prev =>
+        prev.map(c => c.id === conv.id ? { ...c, category } : c)
+      );
+      toast.success(`تم تصنيف المحادثة: ${category}`);
+    } catch (err: any) {
+      toast.error(err.message || "فشل تغيير التصنيف");
+    }
+  };
+
   const handleExport = () => {
     // تصدير CSV بدل JSON
     const headers = ["المعرّف", "العميل", "الرسالة الأخيرة", "الحالة", "المشاعر", "القناة", "الموظف المعيّن"];
@@ -841,6 +884,15 @@ export function ConversationsPage() {
               {
                 value: categoryFilter, onChange: setCategoryFilter, placeholder: "الفئة", options: [
                   { val: "all", label: "جميع الفئات" },
+                  // --- قائمة المشاكل الشائعة ---
+                  { val: "مشاكل التطبيق", label: "مشاكل التطبيق" },
+                  { val: "تأخر التحويلات", label: "تأخر التحويلات" },
+                  { val: "استفسارات الرصيد", label: "استفسارات الرصيد" },
+                  { val: "إعادة تعيين كلمة المرور", label: "إعادة تعيين كلمة المرور" },
+                  { val: "مشاكل البطاقة", label: "مشاكل البطاقة" },
+                  { val: "رسوم غير متوقعة", label: "رسوم غير متوقعة" },
+                  { val: "تحديث البيانات", label: "تحديث البيانات" },
+                  // --- التصنيفات الأصلية ---
                   { val: "ATM", label: "ATM" },
                   { val: "خدمات إلكترونية", label: "خدمات إلكترونية" },
                   { val: "طلبات", label: "طلبات" },
@@ -991,7 +1043,7 @@ export function ConversationsPage() {
                           <MoreHorizontal className="h-4 w-4" />
                         </Button>
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-48 rounded-xl backdrop-blur-xl">
+                      <DropdownMenuContent align="end" className="w-52 rounded-xl backdrop-blur-xl">
                         <DropdownMenuItem className="gap-2 cursor-pointer font-bold" onClick={(e) => { e.stopPropagation(); handleViewConversation(conv); }}>
                           <Eye className="h-4 w-4" />
                           عرض التفاصيل
@@ -1004,6 +1056,25 @@ export function ConversationsPage() {
                           <Star className="h-4 w-4 text-amber-500 fill-amber-500" />
                           تحديد كأولوية
                         </DropdownMenuItem>
+
+                        {/* Category submenu */}
+                        <DropdownMenuSeparator />
+                        <div className="px-2 py-1">
+                          <p className="text-xs text-muted-foreground font-bold mb-2">🏷️ تغيير التصنيف</p>
+                          <div className="grid grid-cols-1 gap-0.5 max-h-40 overflow-y-auto">
+                            {ALL_CATEGORIES.map(cat => (
+                              <button
+                                key={cat}
+                                className={`text-right text-xs px-2 py-1.5 rounded-md hover:bg-primary/10 hover:text-primary transition-colors font-medium w-full ${conv.category === cat ? 'bg-primary/10 text-primary font-bold' : 'text-foreground/80'
+                                  }`}
+                                onClick={(e) => { e.stopPropagation(); handleChangeCategory(conv, cat); }}
+                              >
+                                {conv.category === cat ? '✓ ' : ''}{cat}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
                         <DropdownMenuSeparator />
                         <DropdownMenuItem className="gap-2 cursor-pointer font-bold text-positive" onClick={(e) => { e.stopPropagation(); handleMarkResolved(conv); }}>
                           <CheckCircle className="h-4 w-4" />
