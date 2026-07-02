@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { User, Mail, Building, Shield, Calendar, Edit, Save, X, Loader2 } from "lucide-react";
+import { User, Mail, Building, Shield, Calendar, Edit, Save, X, Loader2, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -167,8 +167,9 @@ const Profile = () => {
       {/* Header */}
       <header className="sticky top-0 z-10 flex h-16 items-center justify-between border-b border-border bg-background/95 px-6 backdrop-blur">
         <div className="flex items-center gap-3">
-          <Link to="/admin" className="text-sm text-muted-foreground hover:text-foreground">
-            ← العودة للوحة التحكم
+          <Link to="/admin" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground">
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            العودة للوحة التحكم
           </Link>
         </div>
         <ThemeToggle />

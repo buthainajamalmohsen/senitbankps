@@ -130,7 +130,7 @@ export function SettingsPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
-      toast({ title: "✅ تم إغلاق الدورة", description: `تم أرشفة ${data.archived} محادثة وحفظ الإحصائيات` });
+      toast({ title: "تم إغلاق الدورة", description: `تم أرشفة ${data.archived} محادثة وحفظ الإحصائيات` });
       setPeriodLabel("");
       fetchSnapshots();
     } catch (e: any) {
@@ -186,7 +186,7 @@ export function SettingsPage() {
 
       if (error) throw error;
 
-      toast({ title: "✅ تم الحفظ", description: "تم حفظ الإعدادات بنجاح" });
+      toast({ title: "تم الحفظ", description: "تم حفظ الإعدادات بنجاح" });
       setSavedRecently(true);
       setTimeout(() => setSavedRecently(false), 3000);
     } catch (err: any) {

@@ -241,7 +241,7 @@ export function TeamManagement() {
       });
       if (!res.ok) throw new Error(await res.text());
       toast({
-        title: status === 'active' ? "✅ تمت الموافقة" : "❌ تم الرفض",
+        title: status === 'active' ? "تمت الموافقة" : "تم الرفض",
         description: status === 'active'
           ? `تم تفعيل الحساب بدور ${roleLabels[pendingRoles[userId] || 'employee']}`
           : "تم رفض طلب التسجيل"
@@ -326,7 +326,7 @@ export function TeamManagement() {
         if (roleError) throw roleError;
       }
 
-      toast({ title: "✅ تم التحديث", description: `تم تحديث بيانات ${editForm.full_name}` });
+      toast({ title: "تم التحديث", description: `تم تحديث بيانات ${editForm.full_name}` });
       setShowEditDialog(false);
       fetchTeam();
     } catch (err: any) {
@@ -376,7 +376,7 @@ export function TeamManagement() {
           await supabase.from("user_roles" as any).insert({ user_id: newUserId, role: newMemberForm.role });
         }
 
-        toast({ title: "✅ تمت الإضافة", description: `تم إضافة ${newMemberForm.full_name} للفريق وإرسال رابط تأكيد إيميله` });
+        toast({ title: "تمت الإضافة", description: `تم إضافة ${newMemberForm.full_name} للفريق وإرسال رابط تأكيد إيميله` });
         setShowAddDialog(false);
         setNewMemberForm({ full_name: "", email: "", password: "", department: "خدمة العملاء", role: "agent" });
         fetchTeam();
@@ -394,7 +394,7 @@ export function TeamManagement() {
       await supabase.from("user_roles" as any).delete().eq("user_id", member.id);
       const { error } = await supabase.from("user_roles" as any).insert({ user_id: member.id, role: newRole });
       if (error) throw error;
-      toast({ title: "✅ تم تغيير الدور", description: `${member.full_name} → ${roleLabels[newRole]}` });
+      toast({ title: "تم تغيير الدور", description: `${member.full_name} → ${roleLabels[newRole]}` });
       fetchTeam();
     } catch (err: any) {
       toast({ title: "خطأ", description: err.message, variant: "destructive" });
@@ -411,7 +411,7 @@ export function TeamManagement() {
     try {
       // حذف الدور يعني لا صلاحيات
       await supabase.from("user_roles" as any).delete().eq("user_id", selectedMember.id);
-      toast({ title: "✅ تم إيقاف الوصول", description: `تم سحب صلاحيات ${selectedMember.full_name}` });
+      toast({ title: "تم إيقاف الوصول", description: `تم سحب صلاحيات ${selectedMember.full_name}` });
       setShowDeactivateDialog(false);
       fetchTeam();
     } catch (err: any) {

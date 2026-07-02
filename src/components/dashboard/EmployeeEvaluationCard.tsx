@@ -8,7 +8,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { ChevronDown, Star, MessageSquare, TrendingUp, TrendingDown, Sparkles, Loader2 } from "lucide-react";
+import { ChevronDown, Star, MessageSquare, TrendingUp, TrendingDown, Sparkles, Loader2, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface ChatMessage {
@@ -196,7 +196,7 @@ export function EmployeeEvaluationCard({ employee, onEvaluateWithAI }: EmployeeE
                           <ul className="space-y-2">
                             {employee.strengths?.map((s, i) => (
                               <li key={i} className="flex items-start gap-2 text-sm">
-                                <span className="text-positive mt-1">✓</span>
+                                <Check className="h-4 w-4 text-positive mt-0.5 shrink-0" aria-hidden="true" />
                                 <span>{s}</span>
                               </li>
                             ))}

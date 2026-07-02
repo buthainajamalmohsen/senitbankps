@@ -910,7 +910,7 @@ export function ConversationsPage() {
           c.id === conv.id ? { ...c, status: "resolved" as const } : c
         )
       );
-      toast.success("تم تحديد المحادثة كمحلولة ✅");
+      toast.success("تم تحديد المحادثة كمحلولة");
     } catch (err: any) {
       toast.error(err.message || "فشل التحديث");
     }
@@ -1284,11 +1284,12 @@ export function ConversationsPage() {
                             {ALL_CATEGORIES.map(cat => (
                               <button
                                 key={cat}
-                                className={`text-right text-xs px-2 py-1.5 rounded-md hover:bg-primary/10 hover:text-primary transition-colors font-medium w-full ${conv.category === cat ? 'bg-primary/10 text-primary font-bold' : 'text-foreground/80'
+                                className={`flex items-center gap-1.5 text-right text-xs px-2 py-1.5 rounded-md hover:bg-primary/10 hover:text-primary transition-colors font-medium w-full ${conv.category === cat ? 'bg-primary/10 text-primary font-bold' : 'text-foreground/80'
                                   }`}
                                 onClick={(e) => { e.stopPropagation(); handleChangeCategory(conv, cat); }}
                               >
-                                {conv.category === cat ? '✓ ' : ''}{cat}
+                                <Check className={`h-3.5 w-3.5 shrink-0 ${conv.category === cat ? 'opacity-100' : 'opacity-0'}`} aria-hidden="true" />
+                                {cat}
                               </button>
                             ))}
                           </div>

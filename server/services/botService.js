@@ -232,9 +232,11 @@ async function handleBotTurn({ conversationId, customerPhone, text, sentiment, c
         if (wantsHuman(text)) {
             return escalateToHuman(conversationId, customerPhone, pick('humanRequest', lang));
         }
-        if (sentiment === 'negative' || ALWAYS_ESCALATE_CATEGORIES.includes(category)) {
+        // التصنيفات الحساسة دائماً تحتاج موظف بشري (بغض النظر عن المشاعر)
+        if (ALWAYS_ESCALATE_CATEGORIES.includes(category)) {
             return escalateToHuman(conversationId, customerPhone, pick('negative', lang));
         }
+        // المشاعر السلبية: نحاول نجاوب أولاً — إذا ما في معرفة كافية نصعّد لاحقاً
 
         // (1.5a) سؤال عن الفروع → جلب مباشر من موقع البنك
         const { isBranchQuery, formatBranchMessage } = require('./branchService');
@@ -331,6 +333,7 @@ ${truncate(contextText, 1500)}
     : 'العميل كتب بالعربية — رد باللهجة الفلسطينية البيضاء البسيطة.'}
 
 طريقة الرد:
+- إذا سؤال العميل لا علاقة له بالخدمات البنكية (صحة، طبخ، رياضة، أي موضوع آخر): أجبه بجملة واحدة فقط تشرح أنك متخصص بخدمات البنك الإسلامي الفلسطيني، واعرض مساعدته في أي استفسار بنكي. لا تذكر أي معلومات بنكية ولا تطلب رقم الحساب.
 - إذا قدرت تجاوب من "المعلومات المعتمدة": اكتب ردّك للعميل مباشرةً كنص عادي فقط (بدون JSON وبدون أي رموز تنسيق).
 - إذا المعلومات لا تكفي للإجابة بثقة، أو الحالة تحتاج موظف بشري (إيقاف بطاقة، كشف رصيد، تحديث بيانات، شكوى): اكتب كلمة واحدة فقط بالضبط: TRANSFER`;
 
@@ -350,10 +353,28 @@ ${truncate(contextText, 1500)}
         const jsonReply = reply.match(/"reply"\s*:\s*"([\s\S]*?)"\s*[},]/);
         if (jsonReply) reply = jsonReply[1].replace(/\\n/g, '\n').trim();
 
-        // حماية إضافية: إذا تسرّب مصطلح إنجليزي خام يشبه كود أو HTML في بداية الرد → تصعيد أو حذف البادئة
+        // حذف حروف من لغات أجنبية تتسرّب أحياناً من النماذج المجانية
+        // (ديفاناغاري، الفيتنامية، الصينية، الكورية، اليابانية، التايلاندية...)
+        reply = reply
+            .replace(/[ऀ-ॿ]+/g, '')   // ديفاناغاري (هندية)
+            .replace(/[Ḁ-ỿ̀-ͯ]/g, c => {
+                // الإبقاء على أحرف لاتينية بسيطة فقط، حذف الـ diacritics الفيتنامية وما شابهها
+                const base = c.normalize('NFD')[0];
+                return /[a-zA-Z]/.test(base) ? base : '';
+            })
+            .replace(/[一-鿿぀-ヿ가-힯฀-๿]+/g, '') // صيني/ياباني/كوري/تايلاندي
+            .replace(/\s{2,}/g, ' ')
+            .trim();
+
+        // حماية إضافية: إذا تسرّب مصطلح إنجليزي خام يشبه كود أو HTML في بداية الرد → حذف البادئة
         const suspiciousPrefix = reply.match(/^[a-zA-Z][a-zA-Z0-9\-]{2,}\s*[\n\r]/);
         if (suspiciousPrefix) {
             reply = reply.slice(suspiciousPrefix[0].length).trim();
+        }
+
+        // إذا الرد فارغ أو قصير جداً بعد التنظيف → تصعيد بدل إرسال هراء
+        if (!reply || reply.length < 15) {
+            return escalateToHuman(conversationId, customerPhone, pick('transferGeneric', lang));
         }
 
         await sendBotMessage(customerPhone, reply, conversationId);

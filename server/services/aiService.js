@@ -65,9 +65,8 @@ const AI_PROVIDERS = [
         name: 'OpenRouter',
         client: openai,
         models: [
-            "nvidia/nemotron-3-super-120b-a12b:free",
             "meta-llama/llama-3.3-70b-instruct:free",
-            "google/gemma-4-31b-it:free",
+            "qwen/qwen3-235b-a22b:free",
         ],
     },
 ];

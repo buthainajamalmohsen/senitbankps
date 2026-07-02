@@ -79,7 +79,7 @@ export default function PendingApproval() {
               <div className="rounded-xl bg-muted/50 p-4 text-right space-y-1">
                 <p className="text-xs text-muted-foreground">الحساب المُسجَّل</p>
                 <p className="text-sm font-semibold">{profile?.full_name}</p>
-                <p className="text-xs text-muted-foreground dir-ltr">{profile?.email}</p>
+                <p dir="ltr" className="text-xs text-muted-foreground text-right">{profile?.email}</p>
               </div>
 
               <div className="flex items-center gap-2 justify-center text-xs text-muted-foreground">

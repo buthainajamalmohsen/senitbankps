@@ -16,7 +16,7 @@ export default function Landing() {
     const navigate = useNavigate();
 
     return (
-        <div className="min-h-screen bg-slate-50 font-sans selection:bg-emerald-100 selection:text-emerald-900" dir="rtl">
+        <div className="min-h-screen scroll-smooth bg-slate-50 font-sans selection:bg-emerald-100 selection:text-emerald-900" dir="rtl">
             {/* Header */}
             <header className="fixed top-0 left-0 right-0 z-50 bg-white/80 backdrop-blur-md border-b border-slate-200">
                 <div className="container mx-auto px-6 h-20 flex items-center justify-between">
@@ -30,8 +30,8 @@ export default function Landing() {
 
                     <nav className="hidden md:flex items-center gap-10 text-sm font-medium text-slate-600">
                         <a href="#features" className="hover:text-emerald-600 transition-colors">المميزات</a>
-                        <a href="#how-it-works" className="hover:text-emerald-600 transition-colors">كيف يعمل</a>
                         <a href="#about" className="hover:text-emerald-600 transition-colors">عن المنصة</a>
+                        <a href="#contact" className="hover:text-emerald-600 transition-colors">تواصل معنا</a>
                     </nav>
 
                     <div className="flex items-center gap-4">
@@ -55,7 +55,7 @@ export default function Landing() {
             {/* Hero Section */}
             <section className="pt-40 pb-20 overflow-hidden">
                 <div className="container mx-auto px-6 grid md:grid-cols-2 gap-12 items-center">
-                    <div className="space-y-8 animate-fade-up">
+                    <div className="space-y-8 animate-fade-in">
                         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-100 text-emerald-700 text-xs font-bold">
                             <ShieldCheck className="w-4 h-4" />
                             <span>منصة معتمدة للبنك الإسلامي الفلسطيني</span>
@@ -133,7 +133,7 @@ export default function Landing() {
             </section>
 
             {/* Features Grid */}
-            <section id="features" className="py-24 bg-white relative">
+            <section id="features" className="scroll-mt-24 py-24 bg-white relative">
                 <div className="container mx-auto px-6">
                     <div className="text-center max-w-2xl mx-auto mb-16 space-y-4">
                         <h3 className="text-3xl font-black text-slate-900">مميزات تجعل SentiBank فريداً</h3>
@@ -163,7 +163,7 @@ export default function Landing() {
             </section>
 
             {/* About Section */}
-            <section id="about" className="py-24 bg-slate-50">
+            <section id="about" className="scroll-mt-24 py-24 bg-slate-50">
                 <div className="container mx-auto px-6">
                     <div className="bg-emerald-900 rounded-[3rem] p-12 lg:p-20 relative overflow-hidden text-white shadow-2xl">
                         <div className="absolute top-0 right-0 w-1/2 h-full bg-emerald-800/30 skew-x-12 transform translate-x-20" />
@@ -188,7 +188,7 @@ export default function Landing() {
                                 </ul>
                             </div>
                             <div className="flex justify-center">
-                                <div className="w-64 h-64 border-8 border-emerald-400/20 rounded-full flex items-center justify-center animate-spin-slow">
+                                <div className="w-64 h-64 border-8 border-emerald-400/20 rounded-full flex items-center justify-center animate-rotate-slow">
                                     <div className="w-48 h-48 border-8 border-emerald-400/50 rounded-full flex items-center justify-center">
                                         <div className="w-32 h-32 bg-emerald-400 rounded-full flex items-center justify-center shadow-[0_0_50px_rgba(52,211,153,0.5)]">
                                             <Globe className="w-16 h-16 text-emerald-900 animate-pulse" />
@@ -202,7 +202,7 @@ export default function Landing() {
             </section>
 
             {/* Contact & Footer Section */}
-            <section id="contact" className="py-24 bg-white border-t border-slate-100">
+            <section id="contact" className="scroll-mt-24 py-24 bg-white border-t border-slate-100">
                 <div className="container mx-auto px-6">
                     <div className="grid md:grid-cols-3 gap-12 text-center md:text-right">
                         <div className="space-y-4">

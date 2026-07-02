@@ -273,6 +273,7 @@ export default function Auth() {
                   <Input
                     id="login-email"
                     type="email"
+                    autoComplete="email"
                     placeholder="example@pib.ps"
                     value={loginEmail}
                     onChange={e => setLoginEmail(e.target.value)}
@@ -290,6 +291,7 @@ export default function Auth() {
                   <Input
                     id="login-password"
                     type="password"
+                    autoComplete="current-password"
                     placeholder="••••••••"
                     value={loginPassword}
                     onChange={e => setLoginPassword(e.target.value)}
@@ -322,7 +324,7 @@ export default function Auth() {
                     <Loader2 className="h-4 w-4 animate-spin" />
                     جاري الدخول...
                   </span>
-                ) : "دخول →"}
+                ) : "دخول"}
               </Button>
             </form>
           )}
@@ -337,6 +339,7 @@ export default function Auth() {
                   <Input
                     id="signup-name"
                     type="text"
+                    autoComplete="name"
                     placeholder="محمد أحمد"
                     value={signupFullName}
                     onChange={e => setSignupFullName(e.target.value)}
@@ -353,6 +356,7 @@ export default function Auth() {
                   <Input
                     id="signup-email"
                     type="email"
+                    autoComplete="email"
                     placeholder="example@pib.ps"
                     value={signupEmail}
                     onChange={e => setSignupEmail(e.target.value)}
@@ -370,6 +374,7 @@ export default function Auth() {
                   <Input
                     id="signup-password"
                     type="password"
+                    autoComplete="new-password"
                     placeholder="••••••••"
                     value={signupPassword}
                     onChange={e => setSignupPassword(e.target.value)}
@@ -409,7 +414,7 @@ export default function Auth() {
                     <Loader2 className="h-4 w-4 animate-spin" />
                     جاري الإنشاء...
                   </span>
-                ) : "إنشاء الحساب →"}
+                ) : "إنشاء الحساب"}
               </Button>
             </form>
           )}
