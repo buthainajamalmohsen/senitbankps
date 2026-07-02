@@ -1,5 +1,6 @@
 const axios = require('axios');
-const { whatsapp } = require('../config');
+const FormData = require('form-data');
+const { whatsapp, groq } = require('../config');
 
 /**
  * Download media from Meta WhatsApp Cloud API
@@ -54,52 +55,96 @@ async function downloadMedia(mediaId) {
     }
 }
 
+// مزوّدات الرؤية (OCR) بالترتيب: Groq (أساسي) ثم OpenRouter (احتياطي)
+const VISION_PROVIDERS = [
+    { name: 'Groq', url: 'https://api.groq.com/openai/v1/chat/completions', key: () => groq.apiKey, model: 'meta-llama/llama-4-scout-17b-16e-instruct' },
+    { name: 'OpenRouter', url: 'https://openrouter.ai/api/v1/chat/completions', key: () => process.env.OPENROUTER_API_KEY, model: 'nvidia/nemotron-nano-12b-v2-vl:free' },
+];
+
 /**
- * Process media using Gemini for Transcription or OCR
+ * تحويل الصوت لنص عبر Groq Whisper (مجاني، ممتاز للهجة الفلسطينية)
  */
-async function processMediaWithGemini(buffer, mimeType, type = 'audio') {
+async function transcribeAudioWithGroq(buffer, mimeType) {
+    if (!groq.apiKey) {
+        console.warn('⚠️ [Groq] Missing GROQ_API_KEY — audio transcription skipped.');
+        return '';
+    }
     try {
-        if (!process.env.OPENROUTER_API_KEY) {
-            console.warn('⚠️ Missing OPENROUTER_API_KEY for Gemini processing');
-            return '';
-        }
+        const ext = (mimeType.split('/')[1] || 'ogg').split(';')[0].trim();
+        const form = new FormData();
+        form.append('file', buffer, { filename: `audio.${ext}`, contentType: mimeType.split(';')[0].trim() });
+        form.append('model', 'whisper-large-v3');
+        form.append('language', 'ar');
 
-        console.log(`[Gemini] 🧠 Processing ${type} content...`);
-        const base64Data = buffer.toString('base64');
-
-        const prompt = type === 'audio'
-            ? "استمع لرسالة الصوت باللهجة الفلسطينية واكتب النص الحرفي بدقة. إذا لم يوجد كلام قل [صمت]."
-            : "استخرج كل النص المكتوب في هذه الصورة بدقة.";
-
-        const response = await axios.post('https://openrouter.ai/api/v1/chat/completions', {
-            model: "google/gemini-2.0-flash-exp:free",
-            messages: [
-                {
-                    role: "user",
-                    content: [
-                        { type: "text", text: prompt },
-                        {
-                            type: "image_url",
-                            image_url: { url: `data:${mimeType};base64,${base64Data}` }
-                        }
-                    ]
-                }
-            ]
-        }, {
-            headers: {
-                'Authorization': `Bearer ${process.env.OPENROUTER_API_KEY}`,
-                'Content-Type': 'application/json'
-            },
-            timeout: 45000 // Gemini can be slow for large audio
+        console.log('[Groq] 🎤 Transcribing audio with Whisper...');
+        const r = await axios.post('https://api.groq.com/openai/v1/audio/transcriptions', form, {
+            headers: { ...form.getHeaders(), Authorization: `Bearer ${groq.apiKey}` },
+            timeout: 60000
         });
-
-        const result = response.data.choices[0]?.message?.content || "";
-        console.log(`✅ [Gemini Success] Result length: ${result.length}`);
-        return result;
+        const text = (r.data?.text || '').trim();
+        console.log(`✅ [Groq Success] Transcribed length: ${text.length}`);
+        return text;
     } catch (e) {
-        console.error(`❌ Gemini Error:`, e.response?.data || e.message);
+        console.error('❌ [Groq Error]:', e.response?.status, e.response?.data?.error?.message || e.message);
         return '';
     }
 }
 
-module.exports = { downloadMedia, processMediaWithGemini };
+/**
+ * Process media for Transcription (audio) or OCR (image).
+ *  - الصوت → Groq Whisper (مجاني)
+ *  - الصورة → Groq Vision (أساسي) ثم OpenRouter (احتياطي)
+ */
+async function processMediaWithGemini(buffer, mimeType, type = 'audio') {
+    try {
+        // ── الصوت: عبر Groq Whisper المجاني ──
+        if (type === 'audio') {
+            return await transcribeAudioWithGroq(buffer, mimeType);
+        }
+
+        // ── الصورة: OCR عبر مزوّدات رؤية متعددة (Groq ثم OpenRouter) ──
+        const cleanMimeType = mimeType.split(';')[0].trim();
+        const base64Data = buffer.toString('base64');
+        const prompt = "استخرج كل النص المكتوب في هذه الصورة بدقة. اكتب النص فقط دون أي شرح. إذا لم يوجد نص مكتوب قل [لا يوجد نص].";
+        const mediaContent = {
+            type: "image_url",
+            image_url: { url: `data:${cleanMimeType};base64,${base64Data}` }
+        };
+
+        console.log(`[OCR] 🧠 Processing image content... MIME: ${cleanMimeType}`);
+
+        let lastErr = null;
+        for (const provider of VISION_PROVIDERS) {
+            const apiKey = provider.key();
+            if (!apiKey) continue;
+            try {
+                const response = await axios.post(provider.url, {
+                    model: provider.model,
+                    messages: [
+                        { role: "user", content: [{ type: "text", text: prompt }, mediaContent] }
+                    ]
+                }, {
+                    headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+                    timeout: 45000
+                });
+
+                const result = response.data.choices?.[0]?.message?.content || "";
+                if (result) {
+                    console.log(`✅ [OCR Success] ${provider.name} / ${provider.model}, length: ${result.length}`);
+                    return result;
+                }
+            } catch (e) {
+                lastErr = e;
+                console.warn(`⚠️ [OCR ${provider.name}] failed: ${e.response?.data?.error?.message || e.message}`);
+            }
+        }
+
+        console.error(`❌ All OCR providers failed:`, lastErr?.response?.data?.error?.message || lastErr?.message);
+        return '';
+    } catch (e) {
+        console.error(`❌ Media Processing Error:`, e.response?.data || e.message);
+        return '';
+    }
+}
+
+module.exports = { downloadMedia, processMediaWithGemini, transcribeAudioWithGroq };

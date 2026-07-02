@@ -87,11 +87,13 @@ const handleEvaluation = async (req, res) => {
         const supervisorId = req.user?.id;
 
         if (employeeId && evaluation) {
+            const conversationId = conversations[0]?.id || null;
             const { error: saveError } = await supabase
                 .from('evaluations')
                 .insert([{
                     employee_id: employeeId,
                     supervisor_id: supervisorId,
+                    conversation_id: conversationId,
                     overall_score: evaluation.overall_score || 0,
                     summary: evaluation.summary,
                     strengths: evaluation.strengths || [],

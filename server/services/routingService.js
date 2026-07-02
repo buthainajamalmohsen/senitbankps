@@ -23,16 +23,17 @@ async function assignAgent() {
             return defaultAgentId;
         }
 
-        // 2. إيجاد الموظفين المتاحين
-        const { data: profiles, error: pError } = await supabase
-            .from('profiles')
-            .select('user_id');
+        // 2. إيجاد الموظفين فقط (دور employee) — لا يُخصص للمديرين أو الآدمن
+        const { data: employeeRoles, error: pError } = await supabase
+            .from('user_roles')
+            .select('user_id')
+            .eq('role', 'employee');
 
-        if (pError || !profiles || profiles.length === 0) {
+        if (pError || !employeeRoles || employeeRoles.length === 0) {
             return defaultAgentId;
         }
 
-        const agentIds = profiles.map(p => p.user_id);
+        const agentIds = employeeRoles.map(r => r.user_id);
 
         // 3. احتساب المحادثات المفتوحة لكل موظف لمعرفة الأقل ضغطاً (Round-Robin / Load Balancing)
         const { data: openConvs, error: cError } = await supabase

@@ -11,6 +11,8 @@ interface Profile {
   email: string;
   avatar_url: string | null;
   department: string | null;
+  status: 'pending' | 'active' | 'rejected';
+  rejection_reason?: string | null;
 }
 
 interface AuthContextType {
@@ -44,7 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         .single();
 
       if (profileData) {
-        setProfile(profileData as Profile);
+        setProfile(profileData as unknown as Profile);
       }
 
       // Fetch role
@@ -86,14 +88,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     );
 
     // THEN check for existing session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      if (session?.user) {
-        fetchUserData(session.user.id);
-      }
-      setLoading(false);
-    });
+    supabase.auth.getSession()
+      .then(({ data: { session } }) => {
+        setSession(session);
+        setUser(session?.user ?? null);
+        if (session?.user) {
+          fetchUserData(session.user.id);
+        }
+      })
+      .catch((err) => {
+        console.error("Supabase connection failed:", err);
+      })
+      .finally(() => {
+        setLoading(false);
+      });
 
     return () => subscription.unsubscribe();
   }, []);

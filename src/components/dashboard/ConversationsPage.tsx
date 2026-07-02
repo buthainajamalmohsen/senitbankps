@@ -1,5 +1,6 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
 import {
   Search,
   Filter,
@@ -21,15 +22,19 @@ import {
   ShieldAlert,
   AlertTriangle,
   Building2,
-  CircleDot,
+
   FileBox,
   MoreHorizontal,
   Star,
+  Maximize2,
+  Minimize2,
+  ChevronDown,
+  Bot,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { SentimentBadge } from "@/components/dashboard/SentimentBadge";
 import { ChannelIcon, type ChannelType } from "@/components/dashboard/ChannelIcon";
 import {
@@ -47,6 +52,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Switch } from "@/components/ui/switch";
 import {
   Dialog,
   DialogContent,
@@ -83,6 +89,8 @@ interface Conversation {
   messages: Message[];
   category?: string;
   metadata?: any;
+  botEnabled?: boolean;
+  botEscalated?: boolean;
   lastMessageAt: number;
 }
 
@@ -102,7 +110,9 @@ const statusColors: Record<string, string> = {
 };
 
 export function ConversationsPage() {
+  const { user, role } = useAuth();
   const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [profilesMap, setProfilesMap] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -110,9 +120,15 @@ export function ConversationsPage() {
   const [channelFilter, setChannelFilter] = useState<string>("all");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
 
+  const handleRealtimeMessageRef = useRef<any>(null);
+  const handleRealtimeConversationUpdateRef = useRef<any>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
+
   // Dialog states
   const [selectedConversation, setSelectedConversation] = useState<Conversation | null>(null);
   const [isViewDialogOpen, setIsViewDialogOpen] = useState(false);
+  const [isChatFullscreen, setIsChatFullscreen] = useState(false);
   const [isAssignDialogOpen, setIsAssignDialogOpen] = useState(false);
   const [replyMessage, setReplyMessage] = useState("");
   const [selectedAgent, setSelectedAgent] = useState("");
@@ -125,6 +141,8 @@ export function ConversationsPage() {
   const [isSuggesting, setIsSuggesting] = useState(false);
   const [sessionToken, setSessionToken] = useState<string>("");
   const [currentTime, setCurrentTime] = useState(Date.now());
+  const [isAutoReplyEnabled, setIsAutoReplyEnabled] = useState(false);
+  const [isUpdatingSetting, setIsUpdatingSetting] = useState(false);
 
   // Update current time every minute to refresh "Very New" status
   useEffect(() => {
@@ -151,18 +169,28 @@ export function ConversationsPage() {
   }, []);
 
   useEffect(() => {
-    fetchConversations();
+    // Wait until auth is resolved before fetching (role determines the filter)
+    if (role === null) return;
+
+    fetchConversations(true);
     fetchTeamMembers();
     fetchCurrentUser();
 
-    // Subscribe to realtime
+    // Subscribe to realtime — updates only when something actually changes
     const channel = supabase
       .channel('conversations-realtime')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'conversation_messages' }, (payload) => {
-        handleRealtimeMessage(payload.new);
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'conversations' }, () => {
+        fetchConversations(false);
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'conversation_messages' }, (payload) => {
+        if (payload.eventType !== 'DELETE' && handleRealtimeMessageRef.current) {
+          handleRealtimeMessageRef.current(payload.new);
+        }
       })
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'conversations' }, (payload) => {
-        handleRealtimeConversationUpdate(payload.new);
+        if (handleRealtimeConversationUpdateRef.current) {
+          handleRealtimeConversationUpdateRef.current(payload.new);
+        }
       })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications' }, (payload) => {
         const notif = payload.new;
@@ -174,97 +202,76 @@ export function ConversationsPage() {
       })
       .subscribe();
 
-    // Fallback: poll every 5 seconds to catch any messages missed by real-time
-    const pollInterval = setInterval(async () => {
-      try {
-        const { data, error } = await supabase
-          .from('conversations' as any)
-          .select('*, conversation_messages(*)')
-          .order('created_at', { ascending: false });
-
-        const { data: profilesData } = await supabase
-          .from('profiles' as any)
-          .select('user_id, full_name');
-
-        const profilesMap: Record<string, string> = {};
-        if (profilesData) {
-          (profilesData as any[]).forEach(p => { profilesMap[p.user_id] = p.full_name; });
-        }
-
-        if (!error && data) {
-          const mapped: Conversation[] = data.map((conv: any) => {
-            const messages = (conv.conversation_messages || [])
-              .sort((a: any, b: any) => new Date(a.sent_at).getTime() - new Date(b.sent_at).getTime())
-              .map((m: any) => ({
-                id: m.id,
-                sender: m.sender_type === 'customer' ? 'customer' : 'agent',
-                content: m.content,
-                mediaType: m.media_type,
-                mediaId: m.media_id,
-                mediaUrl: m.media_url,
-                transcription: m.transcription,
-                time: m.sent_at && !isNaN(new Date(m.sent_at).getTime())
-                  ? new Date(m.sent_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
-                  : "غير معروف"
-              }));
-            const lastMsg = messages.length > 0 ? messages[messages.length - 1].content : "";
-            let displayTime = "غير معروف";
-            if (conv.created_at) {
-              const date = new Date(conv.created_at);
-              if (!isNaN(date.getTime())) displayTime = date.toLocaleDateString('ar-EG');
-            }
-            return {
-              id: conv.id,
-              customerName: conv.customer_name || conv.customer_phone || "عميل غير معروف",
-              customerEmail: "",
-              lastMessage: lastMsg,
-              time: displayTime,
-              channel: (conv.channel || "whatsapp") as ChannelType,
-              sentiment: conv.sentiment ? conv.sentiment.toLowerCase() : null,
-              status: conv.status === 'open' ? 'active' : conv.status === 'resolved' ? 'resolved' : 'pending',
-              unreadCount: 0,
-              assignedTo: profilesMap[conv.user_id] || "غير معين",
-              messages,
-              category: conv.category,
-              metadata: conv.metadata,
-              lastMessageAt: conv.conversation_messages && conv.conversation_messages.length > 0
-                ? Math.max(...conv.conversation_messages.map((m: any) => new Date(m.sent_at || 0).getTime()))
-                : new Date(conv.created_at || 0).getTime()
-            };
-          });
-
-          // Only update if there are actual changes (new messages)
-          setConversations(prev => {
-            const hasChanges = mapped.some(newConv => {
-              const oldConv = prev.find(c => c.id === newConv.id);
-              return !oldConv || oldConv.messages.length !== newConv.messages.length;
-            });
-            if (!hasChanges) return prev;
-
-            // Update conversations but preserve selected conversation messages
-            setSelectedConversation(prevSelected => {
-              if (!prevSelected) return prevSelected;
-              const updated = mapped.find(c => c.id === prevSelected.id);
-              if (!updated) return prevSelected;
-              if (updated.messages.length > prevSelected.messages.length) {
-                return updated;
-              }
-              return prevSelected;
-            });
-
-            return mapped;
-          });
-        }
-      } catch (e) {
-        // Silent poll - don't show errors
-      }
+    // Fallback Background Polling since Realtime events are not enabled for all tables on the remote database
+    const pollInterval = setInterval(() => {
+      fetchConversations(false);
     }, 5000);
 
     return () => {
       supabase.removeChannel(channel);
       clearInterval(pollInterval);
     };
-  }, []);
+  }, [role]);
+
+  // ⚡ Targeted refresh: only polls when the dialog is open — very lightweight
+  useEffect(() => {
+    if (!isViewDialogOpen || !selectedConversation) return;
+
+    const convId = selectedConversation.id;
+
+    const poll = setInterval(async () => {
+      const [{ data }, { data: convData }] = await Promise.all([
+        supabase
+          .from('conversation_messages' as any)
+          .select('id, content, sender_type, sent_at, media_type, media_id, media_url, transcription')
+          .eq('conversation_id', convId)
+          .order('sent_at', { ascending: true }),
+        supabase
+          .from('conversations' as any)
+          .select('sentiment')
+          .eq('id', convId)
+          .single(),
+      ]);
+
+      if (!data) return;
+
+      const freshSentiment = convData ? (convData as any).sentiment?.toLowerCase() : null;
+
+      setSelectedConversation(prev => {
+        if (!prev || prev.id !== convId) return prev;
+
+        const messagesChanged = (data as any[]).length !== prev.messages.length;
+        const sentimentChanged = freshSentiment && freshSentiment !== prev.sentiment;
+
+        if (!messagesChanged && !sentimentChanged) return prev;
+
+        const messages: Message[] = (data as any[]).map((m: any) => ({
+          id: m.id,
+          sender: m.sender_type === 'customer' ? 'customer' : 'agent',
+          content: m.content,
+          mediaType: m.media_type,
+          mediaId: m.media_id,
+          mediaUrl: m.media_url,
+          transcription: m.transcription,
+          time: m.sent_at && !isNaN(new Date(m.sent_at).getTime())
+            ? new Date(m.sent_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
+            : "غير معروف"
+        }));
+
+        const updatedSentiment = freshSentiment || prev.sentiment;
+
+        setConversations(prevConvs => prevConvs.map(c =>
+          c.id === convId
+            ? { ...c, messages, sentiment: updatedSentiment, lastMessage: messages[messages.length - 1]?.content || c.lastMessage, lastMessageAt: Date.now() }
+            : c
+        ));
+
+        return { ...prev, messages, sentiment: updatedSentiment };
+      });
+    }, 3000);
+
+    return () => clearInterval(poll);
+  }, [isViewDialogOpen, selectedConversation?.id]);
 
   useEffect(() => {
     const handleOpenConversation = (event: any) => {
@@ -295,21 +302,40 @@ export function ConversationsPage() {
       mediaId: newMsg.media_id,
       mediaUrl: newMsg.media_url,
       transcription: newMsg.transcription,
-      time: new Date(newMsg.sent_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
+      time: newMsg.sent_at && !isNaN(new Date(newMsg.sent_at).getTime())
+        ? new Date(newMsg.sent_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
+        : new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
     };
 
     setConversations(prev => prev.map(conv => {
       if (conv.id === newMsg.conversation_id) {
-        // Prevent duplicate messages if already inserted locally
-        if (conv.messages.some(m => m.id === newMsg.id)) return conv;
+        // Check if message already exists by UUID
+        const isExistingRealMessage = conv.messages.some(m => m.id === newMsg.id);
 
-        const updatedMessages = [...conv.messages, formattedMsg];
+        let updatedMessages;
+        if (isExistingRealMessage) {
+          updatedMessages = conv.messages.map(m => m.id === newMsg.id ? { ...m, ...formattedMsg } : m);
+        } else {
+          // Check for temp message duplicate (starts with 'm')
+          const tempIndex = conv.messages.findIndex(m =>
+            m.id.startsWith('m') &&
+            m.content === newMsg.content &&
+            m.sender === (newMsg.sender_type === 'customer' ? 'customer' : 'agent')
+          );
+
+          updatedMessages = [...conv.messages];
+          if (tempIndex > -1) {
+            updatedMessages[tempIndex] = formattedMsg;
+          } else {
+            updatedMessages.push(formattedMsg);
+          }
+        }
+
         return {
           ...conv,
           messages: updatedMessages,
-          lastMessage: formattedMsg.content,
-          time: "الآن",
-          lastMessageAt: new Date().getTime()
+          lastMessage: formattedMsg.content || conv.lastMessage,
+          lastMessageAt: new Date(newMsg.sent_at || Date.now()).getTime()
         };
       }
       return conv;
@@ -318,14 +344,35 @@ export function ConversationsPage() {
     // Update selected conversation if it's the one receiving the message
     setSelectedConversation(prev => {
       if (prev && prev.id === newMsg.conversation_id) {
-        if (prev.messages.some(m => m.id === newMsg.id)) return prev;
+        const isExistingRealMessage = prev.messages.some(m => m.id === newMsg.id);
+
+        let updatedMessages;
+        let isNewInsert = false;
+        if (isExistingRealMessage) {
+          updatedMessages = prev.messages.map(m => m.id === newMsg.id ? { ...m, ...formattedMsg } : m);
+        } else {
+          const tempIndex = prev.messages.findIndex(m =>
+            m.id.startsWith('m') &&
+            m.content === newMsg.content &&
+            m.sender === (newMsg.sender_type === 'customer' ? 'customer' : 'agent')
+          );
+
+          updatedMessages = [...prev.messages];
+          if (tempIndex > -1) {
+            updatedMessages[tempIndex] = formattedMsg;
+          } else {
+            updatedMessages.push(formattedMsg);
+            isNewInsert = true;
+          }
+        }
 
         const updated = {
           ...prev,
-          messages: [...prev.messages, formattedMsg]
+          messages: updatedMessages
         };
-        // Auto-fetch suggestions if message is from customer
-        if (formattedMsg.sender === 'customer') {
+
+        // Auto-fetch suggestions if message is from customer and it's a new insert
+        if (formattedMsg.sender === 'customer' && isNewInsert) {
           fetchSuggestedReplies(updated);
         }
         return updated;
@@ -341,7 +388,7 @@ export function ConversationsPage() {
           ...conv,
           status: updatedConv.status === 'open' ? 'active' : updatedConv.status === 'resolved' ? 'resolved' : 'pending',
           sentiment: updatedConv.sentiment ? updatedConv.sentiment.toLowerCase() : null,
-          assignedTo: teamMembers.find(m => m === updatedConv.assigned_to) || conv.assignedTo,
+          assignedTo: profilesMap[updatedConv.user_id] || conv.assignedTo,
           category: updatedConv.category,
           metadata: updatedConv.metadata,
           lastMessageAt: new Date(updatedConv.updated_at || updatedConv.created_at || Date.now()).getTime()
@@ -349,13 +396,40 @@ export function ConversationsPage() {
       }
       return conv;
     }));
+
+    setSelectedConversation(prev => {
+      if (prev && prev.id === updatedConv.id) {
+        return {
+          ...prev,
+          status: updatedConv.status === 'open' ? 'active' : updatedConv.status === 'resolved' ? 'resolved' : 'pending',
+          sentiment: updatedConv.sentiment ? updatedConv.sentiment.toLowerCase() : null,
+          assignedTo: profilesMap[updatedConv.user_id] || prev.assignedTo,
+          category: updatedConv.category,
+          metadata: updatedConv.metadata,
+        };
+      }
+      return prev;
+    });
   };
+
+  // Keep refs up-to-date with the latest functions on every render
+  useEffect(() => {
+    handleRealtimeMessageRef.current = handleRealtimeMessage;
+    handleRealtimeConversationUpdateRef.current = handleRealtimeConversationUpdate;
+  });
+
+  // Auto-scroll to bottom when dialog opens or messages update
+  useEffect(() => {
+    if (isViewDialogOpen && messagesEndRef.current) {
+      messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [isViewDialogOpen, selectedConversation?.messages?.length]);
 
   const fetchSuggestedReplies = async (conv: Conversation) => {
     setIsSuggesting(true);
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      const API_URL = import.meta.env.VITE_API_URL || "https://eagles-towers-lamb-stranger.trycloudflare.com";
+      const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
       const response = await fetch(`${API_URL}/api/suggest-replies`, {
         method: 'POST',
@@ -380,9 +454,18 @@ export function ConversationsPage() {
   const fetchTeamMembers = async () => {
     const { data } = await supabase
       .from('profiles' as any)
-      .select('full_name')
+      .select('user_id, full_name')
       .order('full_name');
-    if (data) setTeamMembers((data as any[]).map(p => p.full_name).filter(Boolean));
+    if (data) {
+      setTeamMembers((data as any[]).map(p => p.full_name).filter(Boolean));
+      const tempMap: Record<string, string> = {};
+      (data as any[]).forEach(p => {
+        if (p.user_id && p.full_name) {
+          tempMap[p.user_id] = p.full_name;
+        }
+      });
+      setProfilesMap(prev => ({ ...prev, ...tempMap }));
+    }
   };
 
   const fetchCurrentUser = async () => {
@@ -399,13 +482,99 @@ export function ConversationsPage() {
     }
   };
 
-  const fetchConversations = async () => {
+  useEffect(() => {
+    if (!sessionToken) return;
+
+    const fetchAutoReplySetting = async () => {
+      try {
+        const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+        const response = await fetch(`${API_URL}/api/settings/auto-reply`, {
+          headers: {
+            'Authorization': `Bearer ${sessionToken}`
+          }
+        });
+        if (response.ok) {
+          const data = await response.json();
+          setIsAutoReplyEnabled(data.enabled);
+        }
+      } catch (error) {
+        console.error("Error fetching auto-reply setting:", error);
+      }
+    };
+
+    fetchAutoReplySetting();
+  }, [sessionToken]);
+
+  const handleToggleAutoReply = async (checked: boolean) => {
+    setIsUpdatingSetting(true);
+    setIsAutoReplyEnabled(checked);
+
     try {
-      setLoading(true);
-      const { data, error } = await supabase
+      const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+      const response = await fetch(`${API_URL}/api/settings/auto-reply`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${sessionToken}`
+        },
+        body: JSON.stringify({ enabled: checked })
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to update setting");
+      }
+
+      toast.success(checked ? "تم تفعيل المجيب الآلي الذكي بنجاح" : "تم إيقاف المجيب الآلي الذكي");
+    } catch (error: any) {
+      console.error("Error updating auto-reply setting:", error);
+      toast.error("فشل تحديث إعداد المجيب الآلي");
+      setIsAutoReplyEnabled(!checked);
+    } finally {
+      setIsUpdatingSetting(false);
+    }
+  };
+
+  const handleToggleBot = async (checked: boolean) => {
+    if (!selectedConversation) return;
+    // تحديث فوري للواجهة
+    setSelectedConversation({ ...selectedConversation, botEnabled: checked, botEscalated: checked ? false : selectedConversation.botEscalated });
+    setConversations(prev => prev.map(c => c.id === selectedConversation.id ? { ...c, botEnabled: checked } : c));
+
+    try {
+      const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+      const response = await fetch(`${API_URL}/api/conversations/${selectedConversation.id}/bot`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${sessionToken}`
+        },
+        body: JSON.stringify({ enabled: checked })
+      });
+      if (!response.ok) throw new Error("Failed");
+      toast.success(checked ? "تم تشغيل المساعد الآلي لهذه المحادثة" : "تم إيقاف المساعد الآلي — أنت الآن تتحكم بالمحادثة");
+    } catch (error) {
+      toast.error("فشل تحديث حالة المساعد الآلي");
+      setSelectedConversation(prev => prev ? { ...prev, botEnabled: !checked } : prev);
+      setConversations(prev => prev.map(c => c.id === selectedConversation.id ? { ...c, botEnabled: !checked } : c));
+    }
+  };
+
+  const fetchConversations = async (showLoading = true) => {
+    try {
+      if (showLoading) setLoading(true);
+
+      let query = supabase
         .from('conversations' as any)
-        .select('*, conversation_messages(*)')
-        .order('created_at', { ascending: false });
+        .select('id, customer_name, customer_phone, channel, sentiment, status, category, metadata, user_id, created_at, bot_enabled, bot_escalated, conversation_messages(id, content, sender_type, sent_at, media_type, media_id, media_url, transcription)')
+        .order('created_at', { ascending: false })
+        .limit(100);
+
+      // Employees only see their own conversations
+      if (role === 'employee' && user?.id) {
+        query = query.eq('user_id', user.id);
+      }
+
+      const { data, error } = await query;
 
       const { data: profilesData } = await supabase
         .from('profiles' as any)
@@ -417,29 +586,31 @@ export function ConversationsPage() {
           profilesMap[p.user_id] = p.full_name;
         });
       }
+      setProfilesMap(profilesMap);
 
       if (error) throw error;
 
       if (data) {
         const mapped: Conversation[] = data.map((conv: any) => {
-          const messages = (conv.conversation_messages || [])
+          const sortedMsgs = (conv.conversation_messages || [])
             .sort((a: any, b: any) => {
               const dateA = a.sent_at ? new Date(a.sent_at).getTime() : 0;
               const dateB = b.sent_at ? new Date(b.sent_at).getTime() : 0;
               return dateA - dateB;
-            })
-            .map((m: any) => ({
-              id: m.id,
-              sender: m.sender_type === 'customer' ? 'customer' : 'agent',
-              content: m.content,
-              mediaType: m.media_type,
-              mediaId: m.media_id,
-              mediaUrl: m.media_url,
-              transcription: m.transcription,
-              time: m.sent_at && !isNaN(new Date(m.sent_at).getTime())
-                ? new Date(m.sent_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
-                : "غير معروف"
-            }));
+            });
+
+          const messages = sortedMsgs.map((m: any) => ({
+            id: m.id,
+            sender: m.sender_type === 'customer' ? 'customer' : 'agent',
+            content: m.content,
+            mediaType: m.media_type,
+            mediaId: m.media_id,
+            mediaUrl: m.media_url,
+            transcription: m.transcription,
+            time: m.sent_at && !isNaN(new Date(m.sent_at).getTime())
+              ? new Date(m.sent_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
+              : "غير معروف"
+          }));
 
           const lastMsg = messages.length > 0 ? messages[messages.length - 1].content : "";
 
@@ -466,8 +637,10 @@ export function ConversationsPage() {
             messages,
             category: conv.category,
             metadata: conv.metadata,
-            lastMessageAt: conv.conversation_messages && conv.conversation_messages.length > 0
-              ? Math.max(...conv.conversation_messages.map((m: any) => new Date(m.sent_at || 0).getTime()))
+            botEnabled: conv.bot_enabled || false,
+            botEscalated: conv.bot_escalated || false,
+            lastMessageAt: sortedMsgs.length > 0
+              ? new Date(sortedMsgs[sortedMsgs.length - 1].sent_at || 0).getTime()
               : new Date(conv.created_at || 0).getTime()
           };
         });
@@ -475,9 +648,9 @@ export function ConversationsPage() {
       }
     } catch (error: any) {
       console.error("Error fetching conversations:", error);
-      toast.error(`خطأ في تحميل المحادثات: ${error.message || "سبب غير معروف"}`);
+      if (showLoading) toast.error(`خطأ في تحميل المحادثات: ${error.message || "سبب غير معروف"}`);
     } finally {
-      setLoading(false);
+      if (showLoading) setLoading(false);
     }
   };
 
@@ -803,45 +976,63 @@ export function ConversationsPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header section with refined typography */}
-      <div className="flex flex-col gap-2 mb-6">
-        <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-xl bg-primary/10 text-primary animate-pulse-ring">
-            <MessageSquare className="h-6 w-6" />
+      {/* ── HERO BANNER ── */}
+      <div className="hero-banner relative overflow-hidden rounded-3xl">
+        {/* Dot-grid overlay */}
+        <div className="absolute inset-0 pointer-events-none opacity-[0.05]"
+          style={{ backgroundImage: "radial-gradient(hsl(148 100% 80%) 1px, transparent 1px)", backgroundSize: "24px 24px" }} />
+        {/* Glow orbs */}
+        <div className="pointer-events-none absolute -top-24 -right-24 h-80 w-80 rounded-full"
+          style={{ background: "radial-gradient(circle, hsl(148,100%,35%) 0%, transparent 60%)", opacity: 0.28 }} />
+        <div className="pointer-events-none absolute -bottom-16 left-1/3 h-52 w-52 rounded-full"
+          style={{ background: "radial-gradient(circle, hsl(38,90%,60%) 0%, transparent 65%)", opacity: 0.18 }} />
+        <div className="pointer-events-none absolute top-1/2 left-[15%] -translate-y-1/2 h-36 w-36 rounded-full"
+          style={{ background: "radial-gradient(circle, hsl(160,80%,40%) 0%, transparent 70%)", opacity: 0.13 }} />
+
+        <div className="relative z-10 p-8">
+          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 mb-6">
+            <div>
+              <div className="flex items-center gap-3 mb-2">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/15 backdrop-blur-sm border border-white/25 shadow-lg">
+                  <MessageSquare className="h-6 w-6 text-white" />
+                </div>
+                <h1 className="text-3xl font-black text-white tracking-tight">إدارة المحادثات</h1>
+              </div>
+              <p className="text-white/55 font-medium text-sm">متابعة وتحليل تفاعل العملاء عبر القنوات المختلفة لحظياً</p>
+            </div>
+
+            {/* Quick stats pills */}
+            <div className="flex gap-3 flex-wrap">
+              {[
+                { label: "الإجمالي", value: stats.total, cls: "bg-white/15 border-white/20" },
+                { label: "نشط",      value: stats.active,   cls: "bg-emerald-500/25 border-emerald-400/40" },
+                { label: "انتظار",   value: stats.pending,  cls: "bg-amber-500/25 border-amber-400/40" },
+                { label: "محلول",    value: stats.resolved, cls: "bg-sky-500/25 border-sky-400/40" },
+              ].map(s => (
+                <div key={s.label} className={`${s.cls} backdrop-blur-sm border rounded-2xl px-5 py-3 text-center min-w-[76px]`}>
+                  <div className="text-2xl font-black text-white leading-none">{s.value}</div>
+                  <div className="text-[11px] font-bold text-white/60 mt-0.5">{s.label}</div>
+                </div>
+              ))}
+            </div>
           </div>
-          <div>
-            <h1 className="text-3xl font-extrabold tracking-tight text-foreground">إدارة المحادثات</h1>
-            <p className="text-muted-foreground font-medium">متابعة وتحليل تفاعل العملاء عبر القنوات المختلفة لحظياً</p>
-          </div>
+
+          {/* AI auto-reply toggle — managers and admins only */}
+          {(role === 'manager' || role === 'admin') && (
+            <div className="flex items-center gap-4 bg-white/10 backdrop-blur-sm border border-white/15 rounded-2xl px-5 py-3 w-fit">
+              <Sparkles className="h-5 w-5 text-amber-300 flex-shrink-0 animate-pulse" />
+              <div>
+                <div className="text-sm font-bold text-white">المجيب الآلي الذكي (AI)</div>
+                <div className="text-xs text-white/55">الرد التلقائي على الرسائل السلبية بعد 15 ثانية</div>
+              </div>
+              <Switch checked={isAutoReplyEnabled} onCheckedChange={handleToggleAutoReply} disabled={isUpdatingSetting} />
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Modernized Stats Cards with Radiance */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-8">
-        {[
-          { label: "إجمالي المحادثات", value: stats.total, icon: MessageSquare, color: "primary", gradient: "gradient-primary" },
-          { label: "محادثات نشطة", value: stats.active, icon: CircleDot, color: "sky", gradient: "bg-sky-500" },
-          { label: "قيد الانتظار", value: stats.pending, icon: Clock, color: "amber", gradient: "gradient-warning" },
-          { label: "تم الحل بنجاح", value: stats.resolved, icon: CheckCircle, color: "positive", gradient: "gradient-positive" }
-        ].map((stat, i) => (
-          <Card key={i} className={`overflow-hidden transition-all duration-300 hover:shadow-elevated hover:-translate-y-1 group border-none shadow-card`}>
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-bold text-muted-foreground mb-1">{stat.label}</p>
-                  <p className="text-3xl font-black">{stat.value}</p>
-                </div>
-                <div className={`flex h-12 w-12 items-center justify-center rounded-2xl ${stat.gradient} text-white shadow-lg shadow-${stat.color}-500/20 group-hover:scale-110 transition-transform`}>
-                  <stat.icon className="h-6 w-6" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-
-      {/* Glassmorphic Search & Filters Row */}
-      <div className="glass rounded-2xl p-4 mb-8 sticky top-4 z-10 shadow-elevated border-primary/10">
+      {/* Search & Filters Row */}
+      <div className="card-elevated rounded-2xl p-4 mb-8 sticky top-4 z-10 shadow-elevated dark:glass dark:bg-card/70 border-primary/15">
         <div className="flex flex-col gap-4 md:flex-row md:items-center">
           {/* Refined Search with Icon Animation */}
           <div className="relative flex-1 group">
@@ -971,16 +1162,25 @@ export function ConversationsPage() {
                 <div
                   key={conv.id}
                   onClick={() => handleViewConversation(conv)}
-                  className={`group relative flex cursor-pointer items-center gap-4 p-5 rounded-2xl border border-border/40 bg-card/40 hover:bg-background hover:border-primary/30 transition-all duration-300 hover:shadow-elevated animate-slide-up hover-lift`}
+                  className={`group relative flex cursor-pointer items-center gap-4 p-5 rounded-2xl border transition-all duration-300 animate-slide-up hover:-translate-y-[2px] bg-card dark:bg-card shadow-card border-border/60 dark:border-white/[0.06] hover:border-primary/40 hover:shadow-card-hover backdrop-blur-sm`}
                   style={{ animationDelay: `${Math.min(idx * 50, 500)}ms` }}
                 >
                   {/* Visual Indicator Layer */}
-                  <div className={`absolute right-0 top-0 bottom-0 w-1 rounded-r-2xl ${conv.sentiment === 'negative' ? 'bg-negative' : conv.status === 'active' ? 'bg-primary' : 'bg-transparent'}`} />
+                  <div className={`absolute right-0 inset-y-3 w-[3px] rounded-full transition-all duration-300 ${
+                    conv.sentiment === 'negative' ? 'bg-negative shadow-[0_0_14px_hsl(var(--negative)/0.8)]' :
+                    conv.status === 'active' ? 'bg-primary shadow-[0_0_12px_hsl(var(--primary)/0.7)]' :
+                    'bg-transparent'
+                  }`} />
 
                   {/* Avatar Section with Status Ring */}
                   <div className="relative">
-                    <div className={`flex h-14 w-14 items-center justify-center rounded-2xl bg-muted transition-transform group-hover:scale-105 ${conv.unreadCount > 0 ? 'pulse-ring' : ''}`}>
-                      <User className="h-7 w-7 text-muted-foreground" />
+                    <div className={`flex h-14 w-14 items-center justify-center rounded-2xl font-black text-xl text-white transition-all duration-300 group-hover:scale-105 group-hover:rotate-1 ${conv.unreadCount > 0 ? 'pulse-ring' : ''} ${
+                      conv.sentiment === 'negative' ? 'bg-gradient-to-br from-red-500 to-red-700 shadow-lg shadow-red-900/40' :
+                      conv.status === 'active' ? 'bg-gradient-to-br from-emerald-500 to-emerald-700 shadow-lg shadow-emerald-900/40' :
+                      conv.status === 'resolved' ? 'bg-gradient-to-br from-sky-500 to-sky-700 shadow-lg shadow-sky-900/40' :
+                      'bg-gradient-to-br from-slate-500 to-slate-700 shadow-lg'
+                    }`}>
+                      {conv.customerName.charAt(0)}
                     </div>
                     {conv.unreadCount > 0 && (
                       <span className="absolute -left-1 -top-1 flex h-6 w-6 items-center justify-center rounded-lg bg-destructive text-[10px] font-black text-white shadow-lg border-2 border-background">
@@ -1035,7 +1235,21 @@ export function ConversationsPage() {
 
                   {/* Sentiment & Quick Actions */}
                   <div className="flex flex-col items-end gap-3 px-4 border-r border-border/30">
-                    <SentimentBadge sentiment={conv.sentiment} />
+                    <div className="flex items-center gap-1">
+                      <SentimentBadge sentiment={conv.sentiment} />
+                      {conv.metadata?.current_sentiment && conv.metadata.current_sentiment !== conv.sentiment && (
+                        <span
+                          title={`آخر رسالة: ${conv.metadata.current_sentiment === 'positive' ? 'إيجابية' : conv.metadata.current_sentiment === 'negative' ? 'سلبية' : 'محايدة'}`}
+                          className={`text-xs rounded-full px-1.5 py-0.5 border font-medium ${
+                            conv.metadata.current_sentiment === 'positive' ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30' :
+                            conv.metadata.current_sentiment === 'negative' ? 'bg-red-500/15 text-red-400 border-red-500/30' :
+                            'bg-muted text-muted-foreground border-border'
+                          }`}
+                        >
+                          {conv.metadata.current_sentiment === 'positive' ? '↑' : conv.metadata.current_sentiment === 'negative' ? '↓' : '→'}
+                        </span>
+                      )}
+                    </div>
 
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
@@ -1096,9 +1310,17 @@ export function ConversationsPage() {
 
       {/* View Conversation Dialog */}
       <Dialog open={isViewDialogOpen} onOpenChange={setIsViewDialogOpen}>
-        <DialogContent className="max-h-[90vh] max-w-2xl overflow-hidden">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-3">
+        <DialogContent className={isChatFullscreen ? "max-w-full w-screen h-screen m-0 p-6 rounded-none flex flex-col" : "max-h-[90vh] max-w-2xl overflow-hidden flex flex-col"}>
+          <DialogHeader className="shrink-0 relative pr-8">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="absolute right-6 top-0 h-6 w-6 text-muted-foreground hover:bg-muted"
+              onClick={() => setIsChatFullscreen(!isChatFullscreen)}
+            >
+              {isChatFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+            </Button>
+            <DialogTitle className="flex items-center gap-3 mt-2">
               <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
                 <User className="h-5 w-5 text-primary" />
               </div>
@@ -1111,6 +1333,17 @@ export function ConversationsPage() {
               <div className="mr-auto flex items-center gap-2">
                 {selectedConversation && (
                   <>
+                    <div className="flex items-center gap-1.5 rounded-lg border border-border bg-muted/40 px-2 py-1">
+                      <Bot className={`h-4 w-4 ${selectedConversation.botEnabled ? "text-primary" : "text-muted-foreground"}`} />
+                      <span className="text-xs font-normal text-muted-foreground">المساعد الآلي</span>
+                      <Switch
+                        checked={!!selectedConversation.botEnabled}
+                        onCheckedChange={handleToggleBot}
+                      />
+                    </div>
+                    {selectedConversation.botEscalated && (
+                      <Badge variant="destructive" className="text-xs">تحويل للموظف</Badge>
+                    )}
                     <ChannelIcon channel={selectedConversation.channel} size="sm" />
                     <SentimentBadge sentiment={selectedConversation.sentiment} />
                   </>
@@ -1123,8 +1356,9 @@ export function ConversationsPage() {
           </DialogHeader>
 
           {/* Messages */}
-          <ScrollArea className="h-[300px] rounded-lg border border-border bg-muted/30 p-4">
-            <div className="space-y-4">
+          <div className={`relative ${isChatFullscreen ? "flex-1 min-h-0 flex flex-col" : ""}`}>
+          <ScrollArea className={`rounded-lg border border-border bg-muted/30 flex-1 ${isChatFullscreen ? "h-full" : "min-h-[200px] h-[400px] max-h-[45vh]"}`}>
+            <div className="space-y-4 p-4" ref={messagesContainerRef}>
               {selectedConversation?.messages.map((msg) => (
                 <div
                   key={msg.id}
@@ -1186,8 +1420,19 @@ export function ConversationsPage() {
                   </div>
                 </div>
               ))}
+              <div ref={messagesEndRef} />
             </div>
           </ScrollArea>
+          <Button
+            variant="default"
+            size="icon"
+            title="النزول لآخر الرسائل"
+            className="absolute bottom-3 left-3 z-20 h-10 w-10 rounded-full shadow-lg shadow-primary/30 hover:scale-110 transition-transform"
+            onClick={() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })}
+          >
+            <ChevronDown className="h-5 w-5" />
+          </Button>
+          </div>
 
           {evaluationResult && (
             <div className="bg-primary/5 border border-primary/20 rounded-lg p-4 space-y-2 max-h-[150px] overflow-y-auto">

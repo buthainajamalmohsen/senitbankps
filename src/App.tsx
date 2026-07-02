@@ -11,13 +11,14 @@ import Profile from "./pages/Profile";
 import Auth from "./pages/Auth";
 import Landing from "./pages/Landing";
 import ConversationsDashboard from "./pages/ConversationsDashboard";
+import PendingApproval from "./pages/PendingApproval";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
-    <ThemeProvider defaultTheme="light" storageKey="sentibank-theme">
+    <ThemeProvider defaultTheme="dark" storageKey="sentibank-theme-v2">
       <AuthProvider>
         <TooltipProvider>
           <Toaster />
@@ -26,6 +27,14 @@ const App = () => (
             <Routes>
               <Route path="/" element={<Landing />} />
               <Route path="/auth" element={<Auth />} />
+              <Route
+                path="/pending-approval"
+                element={
+                  <ProtectedRoute>
+                    <PendingApproval />
+                  </ProtectedRoute>
+                }
+              />
               <Route
                 path="/admin"
                 element={

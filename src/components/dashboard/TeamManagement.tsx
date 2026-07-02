@@ -1,9 +1,10 @@
 import { useState, useMemo, useEffect } from "react";
 import {
-  Users, Phone, Mail, Star, MessageSquare, Clock, MoreVertical,
+  Users, Mail, Star, MessageSquare, Clock, MoreVertical,
   Search, Plus, Edit, Eye, UserX, UserCheck, X, Save,
-  TrendingUp, Calendar, Award, Loader2, RefreshCw, Shield
+  TrendingUp, Calendar, Loader2, RefreshCw, Shield, CheckCircle, XCircle, Bell
 } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -73,6 +74,15 @@ interface NewMemberForm {
   role: "admin" | "manager" | "employee";
 }
 
+interface PendingUser {
+  id: string;
+  user_id: string;
+  full_name: string;
+  email: string;
+  department: string;
+  created_at: string;
+}
+
 // ===== Helpers =====
 const roleLabels: Record<string, string> = {
   admin: "مشرف عام",
@@ -86,12 +96,21 @@ const roleColors: Record<string, string> = {
   employee: "bg-primary/10 text-primary border-primary/20",
 };
 
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+
 export function TeamManagement() {
   const { toast } = useToast();
+  const { session, role: currentUserRole } = useAuth();
   const [members, setMembers] = useState<TeamMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState<string>("all");
+
+  // Pending users
+  const [pendingUsers, setPendingUsers] = useState<PendingUser[]>([]);
+  const [pendingLoading, setPendingLoading] = useState(false);
+  const [pendingRoles, setPendingRoles] = useState<Record<string, string>>({});
+  const [actionLoading, setActionLoading] = useState<string | null>(null);
 
   // Dialogs
   const [selectedMember, setSelectedMember] = useState<TeamMember | null>(null);
@@ -193,9 +212,56 @@ export function TeamManagement() {
     }
   };
 
+  const fetchPendingUsers = async () => {
+    if (currentUserRole !== 'admin') return;
+    setPendingLoading(true);
+    try {
+      const res = await fetch(`${API_URL}/api/admin/pending-users`, {
+        headers: { Authorization: `Bearer ${session?.access_token}` }
+      });
+      const json = await res.json();
+      setPendingUsers(json.users || []);
+      const defaults: Record<string, string> = {};
+      (json.users || []).forEach((u: PendingUser) => { defaults[u.user_id] = 'employee'; });
+      setPendingRoles(prev => ({ ...defaults, ...prev }));
+    } catch (err: any) {
+      toast({ title: "خطأ", description: "فشل تحميل الطلبات المعلّقة", variant: "destructive" });
+    } finally {
+      setPendingLoading(false);
+    }
+  };
+
+  const handleUpdateUserStatus = async (userId: string, status: 'active' | 'rejected') => {
+    setActionLoading(userId);
+    try {
+      const res = await fetch(`${API_URL}/api/admin/users/${userId}/status`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token}` },
+        body: JSON.stringify({ status, role: status === 'active' ? (pendingRoles[userId] || 'employee') : undefined })
+      });
+      if (!res.ok) throw new Error(await res.text());
+      toast({
+        title: status === 'active' ? "✅ تمت الموافقة" : "❌ تم الرفض",
+        description: status === 'active'
+          ? `تم تفعيل الحساب بدور ${roleLabels[pendingRoles[userId] || 'employee']}`
+          : "تم رفض طلب التسجيل"
+      });
+      fetchPendingUsers();
+      if (status === 'active') fetchTeam();
+    } catch (err: any) {
+      toast({ title: "خطأ", description: err.message, variant: "destructive" });
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
   useEffect(() => {
     fetchTeam();
   }, []);
+
+  useEffect(() => {
+    if (currentUserRole === 'admin') fetchPendingUsers();
+  }, [currentUserRole]);
 
   // ===== Filtered Members =====
   const filteredMembers = useMemo(() => {
@@ -418,7 +484,28 @@ export function TeamManagement() {
         </Card>
       </div>
 
-      {/* Team Members Table */}
+      {/* Main Tabs */}
+      <Tabs defaultValue="team">
+        <TabsList className="mb-4">
+          <TabsTrigger value="team" className="gap-2">
+            <Users className="h-4 w-4" />
+            أعضاء الفريق
+          </TabsTrigger>
+          {currentUserRole === 'admin' && (
+            <TabsTrigger value="pending" className="gap-2 relative">
+              <Bell className="h-4 w-4" />
+              طلبات التسجيل
+              {pendingUsers.length > 0 && (
+                <span className="absolute -top-1 -left-1 flex h-4 w-4 items-center justify-center rounded-full bg-destructive text-[10px] font-bold text-white">
+                  {pendingUsers.length}
+                </span>
+              )}
+            </TabsTrigger>
+          )}
+        </TabsList>
+
+        {/* ── Tab: أعضاء الفريق ── */}
+        <TabsContent value="team">
       <Card>
         <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <CardTitle className="flex items-center gap-2">
@@ -594,6 +681,89 @@ export function TeamManagement() {
           )}
         </CardContent>
       </Card>
+        </TabsContent>
+
+        {/* ── Tab: طلبات التسجيل (admin only) ── */}
+        {currentUserRole === 'admin' && (
+          <TabsContent value="pending">
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between">
+                <CardTitle className="flex items-center gap-2">
+                  <Bell className="h-5 w-5" />
+                  طلبات التسجيل المعلّقة
+                </CardTitle>
+                <Button variant="outline" size="sm" onClick={fetchPendingUsers} className="gap-2">
+                  <RefreshCw className="h-4 w-4" />
+                  تحديث
+                </Button>
+              </CardHeader>
+              <CardContent>
+                {pendingLoading ? (
+                  <div className="flex items-center justify-center py-12">
+                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                  </div>
+                ) : pendingUsers.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-12 text-center">
+                    <CheckCircle className="h-12 w-12 text-positive/50 mb-4" />
+                    <p className="text-lg font-medium text-muted-foreground">لا توجد طلبات معلّقة</p>
+                    <p className="text-sm text-muted-foreground">جميع الطلبات تمت مراجعتها</p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {pendingUsers.map((u) => (
+                      <div key={u.user_id} className="flex flex-col gap-3 rounded-xl border border-border bg-muted/30 p-4 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="space-y-1">
+                          <p className="font-semibold">{u.full_name}</p>
+                          <p className="text-sm text-muted-foreground dir-ltr">{u.email}</p>
+                          <p className="text-xs text-muted-foreground">
+                            طلب التسجيل: {formatDate(u.created_at)}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Select
+                            value={pendingRoles[u.user_id] || 'employee'}
+                            onValueChange={(v) => setPendingRoles(prev => ({ ...prev, [u.user_id]: v }))}
+                          >
+                            <SelectTrigger className="w-[160px]">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="employee">موظف خدمة عملاء</SelectItem>
+                              <SelectItem value="manager">مشرف فريق</SelectItem>
+                              <SelectItem value="admin">مشرف عام</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          <Button
+                            size="sm"
+                            className="gap-1.5 bg-positive hover:bg-positive/90"
+                            disabled={actionLoading === u.user_id}
+                            onClick={() => handleUpdateUserStatus(u.user_id, 'active')}
+                          >
+                            {actionLoading === u.user_id
+                              ? <Loader2 className="h-4 w-4 animate-spin" />
+                              : <CheckCircle className="h-4 w-4" />}
+                            موافقة
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            className="gap-1.5"
+                            disabled={actionLoading === u.user_id}
+                            onClick={() => handleUpdateUserStatus(u.user_id, 'rejected')}
+                          >
+                            <XCircle className="h-4 w-4" />
+                            رفض
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+        )}
+      </Tabs>
 
       {/* ===== View Profile Dialog ===== */}
       <Dialog open={showProfileDialog} onOpenChange={setShowProfileDialog}>

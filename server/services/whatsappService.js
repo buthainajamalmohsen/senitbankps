@@ -1,7 +1,7 @@
 const axios = require('axios');
 const { whatsapp, supabase } = require('../config');
 
-async function sendWhatsAppMessage(to, message, conversationId = null, senderName = 'Bank Representative') {
+async function sendWhatsAppMessage(to, message, conversationId = null, senderName = 'Bank Representative', replyingUserId = null) {
     try {
         const url = `https://graph.facebook.com/v18.0/${whatsapp.phoneNumberId}/messages`;
 
@@ -46,6 +46,14 @@ async function sendWhatsAppMessage(to, message, conversationId = null, senderNam
                         sender_name: senderName,
                         sent_at: new Date()
                     });
+
+                // Auto-reassign to the replying agent
+                if (replyingUserId) {
+                    await supabase
+                        .from('conversations')
+                        .update({ user_id: replyingUserId })
+                        .eq('id', conversationId);
+                }
             }
         }
 

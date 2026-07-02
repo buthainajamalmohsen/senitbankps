@@ -3,6 +3,18 @@ const { processMessageWithAI } = require('../services/aiService');
 const { assignAgent } = require('../services/routingService');
 const { downloadMedia, processMediaWithGemini } = require('../services/mediaService');
 
+// In-memory deduplication: tracks WhatsApp message IDs seen in the last 10 minutes
+const seenMessageIds = new Map();
+setInterval(() => {
+    const cutoff = Date.now() - 10 * 60 * 1000;
+    for (const [id, ts] of seenMessageIds) {
+        if (ts < cutoff) seenMessageIds.delete(id);
+    }
+}, 5 * 60 * 1000);
+
+// قفل لمنع توليد ردّين آليين متزامنين لنفس المحادثة (يسدّ ثغرة السباق قبل الحفظ في DB)
+const autoReplyInProgress = new Set();
+
 const verifyWebhook = (req, res) => {
     const mode = req.query['hub.mode'];
     const token = req.query['hub.verify_token'];
@@ -23,6 +35,15 @@ const handleIncomingMessage = async (req, res) => {
 
         if (!message) return res.sendStatus(200);
 
+        // Deduplication: Meta retries the same message ID on delivery failure
+        if (message.id) {
+            if (seenMessageIds.has(message.id)) {
+                console.log(`⚠️ [Dedup] Duplicate WhatsApp message ${message.id} — ignored.`);
+                return res.sendStatus(200);
+            }
+            seenMessageIds.set(message.id, Date.now());
+        }
+
         const senderPhone = message.from;
         let displayContent = '';
         let mediaInfo = null;
@@ -41,18 +62,60 @@ const handleIncomingMessage = async (req, res) => {
             return res.sendStatus(200); // Ignore other msg types
         }
 
-        // 1. Initial Msg Logic
-        let { data: conversation } = await supabase.from('conversations').select('*').eq('customer_phone', senderPhone).eq('status', 'open').maybeSingle();
+        // 1. جلسة المحادثة = 10 دقائق: نكمّل نفس الجلسة فقط إذا آخر نشاط ضمن النافذة،
+        //    وإلا نفتح جلسة جديدة نظيفة (القرار يعتمد على الجديد مش القديم).
+        const SESSION_WINDOW_MS = 10 * 60 * 1000;
+
+        const { data: lastConv } = await supabase
+            .from('conversations')
+            .select('*')
+            .eq('customer_phone', senderPhone)
+            .neq('status', 'archived')
+            .order('created_at', { ascending: false })
+            .limit(1)
+            .maybeSingle();
+
+        let conversation = null;
+        if (lastConv) {
+            const { data: lastMsg } = await supabase
+                .from('conversation_messages')
+                .select('sent_at')
+                .eq('conversation_id', lastConv.id)
+                .order('sent_at', { ascending: false })
+                .limit(1)
+                .maybeSingle();
+
+            const lastActivity = lastMsg?.sent_at
+                ? new Date(lastMsg.sent_at).getTime()
+                : new Date(lastConv.created_at).getTime();
+
+            if (Date.now() - lastActivity <= SESSION_WINDOW_MS) {
+                conversation = lastConv; // ضمن نافذة 10 دقائق → نفس الجلسة
+                if (conversation.status === 'resolved') {
+                    await supabase.from('conversations').update({ status: 'open' }).eq('id', conversation.id);
+                    conversation.status = 'open';
+                }
+            }
+            // غير هيك: نترك conversation = null لتُفتح جلسة جديدة بالأسفل
+        }
 
         if (!conversation) {
             const assignedAgentId = await assignAgent();
+
+            // تشغيل البوت تلقائياً على المحادثات الجديدة إذا كان الإعداد العام مفعّلاً
+            let autoStartBot = false;
+            const { data: botSettings } = await supabase
+                .from('system_settings').select('value').eq('key', 'bot_settings').maybeSingle();
+            if (botSettings?.value?.enabled) autoStartBot = true;
+
             const { data: newConv, error: insertError } = await supabase.from('conversations').insert({
                 user_id: assignedAgentId,
                 customer_name: value?.contacts?.[0]?.profile?.name || 'WhatsApp User',
                 customer_phone: senderPhone,
                 channel: 'whatsapp',
                 status: 'open',
-                sentiment: null
+                sentiment: null,
+                bot_enabled: autoStartBot
             }).select().single();
             if (insertError) throw insertError;
             conversation = newConv;
@@ -121,15 +184,90 @@ const handleIncomingMessage = async (req, res) => {
                 }
 
                 // Final Step: AI Sentiment/Category Analysis
-                if (textToAnalyze && textToAnalyze !== '[رسالة صوتية]' && textToAnalyze !== '[صورة]') {
-                    console.log(`[AI] 🧠 Final Analysis for: ${textToAnalyze.substring(0, 30)}...`);
-                    await processMessageWithAI(conversation.id, textToAnalyze, senderPhone);
+                let aiResult = null;
+                const isPlaceholder = textToAnalyze === '[رسالة صوتية]' || textToAnalyze === '[صورة]';
+                const isNoContent = !textToAnalyze || textToAnalyze === '[صمت]' || textToAnalyze === '[لا يوجد نص]';
+
+                if (textToAnalyze && !isPlaceholder && !isNoContent) {
+                    console.log(`[AI] 🧠 Final Analysis for: ${textToAnalyze.substring(0, 50)}...`);
+                    aiResult = await processMessageWithAI(conversation.id, textToAnalyze, senderPhone);
                 } else if (message.type === 'text') {
-                    await processMessageWithAI(conversation.id, displayContent, senderPhone);
+                    aiResult = await processMessageWithAI(conversation.id, displayContent, senderPhone);
                 } else {
-                    // Fail-safe: if no text could be extracted, set a default to finish "Processing" status
-                    console.warn('[AI] ⚠️ No text found. Setting neutral default.');
-                    await supabase.from('conversations').update({ sentiment: 'neutral', category: 'غير ذلك' }).eq('id', conversation.id);
+                    // Gemini فشل في استخراج النص من الميديا — نحلل بناءً على نوع الرسالة كـ fallback
+                    console.warn('[AI] ⚠️ No text extracted from media. Using media-type fallback.');
+                    await supabase.from('conversations')
+                        .update({ sentiment: 'neutral', category: mediaInfo?.type === 'image' ? 'خدمات إلكترونية' : 'استفسارات عامة' })
+                        .eq('id', conversation.id);
+                }
+
+                // --- الشات بوت المعرفي: يرد لحاله إذا كان مفعّلاً لهالمحادثة ---
+                // نقرأ الحالة الحديثة لأن الموظف قد يكون شغّل/طفّى البوت بعد إنشاء المحادثة.
+                const { data: convFlags } = await supabase
+                    .from('conversations')
+                    .select('bot_enabled')
+                    .eq('id', conversation.id)
+                    .maybeSingle();
+
+                if (convFlags?.bot_enabled) {
+                    const { handleBotTurn, escalateToHuman } = require('../services/botService');
+
+                    // ميديا فشل تفريغها (صوت/صورة بلا نص) → البوت ما بقدر يقراها، يطمئن العميل ويصعّد
+                    if (mediaInfo && (isPlaceholder || isNoContent)) {
+                        await escalateToHuman(conversation.id, senderPhone,
+                            'وصلتني رسالتك، بس للتأكد من التفاصيل رح يطّلع عليها موظف مختص ويردّ عليك 🙏');
+                        return;
+                    }
+
+                    await handleBotTurn({
+                        conversationId: conversation.id,
+                        customerPhone: senderPhone,
+                        text: textToAnalyze,
+                        // قرار البوت يعتمد على مشاعر الرسالة الحالية، مش تاريخ المحادثة كله
+                        sentiment: aiResult?.messageSentiment ?? aiResult?.sentiment,
+                        category: aiResult?.category,
+                        messageSentAt: savedMsg?.sent_at // للـ debounce: نتجاهل الرسالة لو وصلت أحدث منها
+                    });
+                    return; // البوت تكفّل بالرد — لا نشغّل الرد الآلي القديم
+                }
+
+                // --- ميزة الرد التلقائي للرسائل السلبية (للمحادثات بدون بوت) ---
+                if ((aiResult?.messageSentiment ?? aiResult?.sentiment) === 'negative') {
+                    const { data: settingsData } = await supabase.from('system_settings').select('value').eq('key', 'auto_reply_settings').maybeSingle();
+                    
+                    if (settingsData && settingsData.value && settingsData.value.enabled) {
+                        console.log(`⏳ [Auto Reply] Negative sentiment detected. Waiting 15 seconds before replying...`);
+                        
+                        setTimeout(async () => {
+                            try {
+                                // ألغِ الرد التلقائي إذا وُجد أي رد (يدوي أو آلي) بعد هذه الرسالة.
+                                // الردود تُحفظ كـ 'employee'، لذا نفحص أي رسالة ليست من العميل —
+                                // هذا يمنع تكرار الردود الآلية ويحترم رد الموظف اليدوي.
+                                const { data: newerReplies } = await supabase
+                                    .from('conversation_messages')
+                                    .select('id')
+                                    .eq('conversation_id', conversation.id)
+                                    .neq('sender_type', 'customer')
+                                    .gt('sent_at', savedMsg.sent_at)
+                                    .limit(1);
+
+                                if ((!newerReplies || newerReplies.length === 0) && !autoReplyInProgress.has(conversation.id)) {
+                                    autoReplyInProgress.add(conversation.id);
+                                    try {
+                                        console.log(`🤖 [Auto Reply] No reply within 15s. Generating auto-reply...`);
+                                        const { generateAutoReply } = require('../services/aiService');
+                                        await generateAutoReply(conversation.id, senderPhone);
+                                    } finally {
+                                        autoReplyInProgress.delete(conversation.id);
+                                    }
+                                } else {
+                                    console.log(`🛑 [Auto Reply] Canceled. A reply already exists or is in progress.`);
+                                }
+                            } catch(e) {
+                                console.error('Error in auto-reply timeout:', e);
+                            }
+                        }, 15000);
+                    }
                 }
             } catch (err) {
                 console.error('[Fatal Background Error]:', err.message);
@@ -146,7 +284,16 @@ const handleIncomingMessage = async (req, res) => {
 const sendMessage = async (req, res) => {
     try {
         const { sendWhatsAppMessage } = require('../services/whatsappService');
-        await sendWhatsAppMessage(req.body.to, req.body.message, req.body.conversationId, req.body.senderName);
+        const replyingUserId = req.user?.id;
+        await sendWhatsAppMessage(req.body.to, req.body.message, req.body.conversationId, req.body.senderName, replyingUserId);
+
+        // تدخّل بشري: أي رد يدوي من موظف يوقف البوت تلقائياً لهالمحادثة
+        if (req.body.conversationId) {
+            await supabase.from('conversations')
+                .update({ bot_enabled: false })
+                .eq('id', req.body.conversationId);
+        }
+
         res.json({ success: true });
     } catch (error) { res.status(500).json({ error: error.message }); }
 };

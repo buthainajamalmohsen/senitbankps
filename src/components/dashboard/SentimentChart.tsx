@@ -20,13 +20,14 @@ const data = [
 
 export function SentimentChart() {
   return (
-    <div className="rounded-lg border border-border bg-card p-5 shadow-card">
-      <div className="mb-4">
+    <div className="rounded-2xl border border-border bg-card shadow-card overflow-hidden">
+      <div className="px-5 py-4 border-b border-border bg-gradient-to-l from-primary/8 to-transparent">
         <h3 className="text-lg font-bold">اتجاهات المشاعر الأسبوعية</h3>
         <p className="text-sm text-muted-foreground">
           تحليل توزيع المشاعر خلال الأيام السبعة الماضية
         </p>
       </div>
+      <div className="p-5">
 
       <div className="h-[280px] w-full">
         <ResponsiveContainer className="notranslate" width="100%" height="100%">
@@ -109,6 +110,7 @@ export function SentimentChart() {
           <span className="h-3 w-3 rounded-full bg-negative" />
           <span className="text-sm">سلبي</span>
         </div>
+      </div>
       </div>
     </div>
   );

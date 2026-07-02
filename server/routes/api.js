@@ -1,13 +1,39 @@
 const express = require('express');
 const router = express.Router();
-const { handleTwilioWebhook, handleEvaluation, handleSuggestReplies } = require('../controllers/whatsappController');
+const { handleEvaluation, handleSuggestReplies } = require('../controllers/whatsappController');
 const { verifyWebhook, handleIncomingMessage, sendMessage, getMedia } = require('../controllers/metaWhatsappController');
-const { validateTwilioWebhook } = require('../middleware/twilioValidator');
-const { requireAuth } = require('../middleware/authMiddleware');
+const { requireAuth, requireRole } = require('../middleware/authMiddleware');
 const { getGlobalStats, getPeriodicReports } = require('../controllers/AnalyticsController');
+const { supabase } = require('../config');
 
-// Twilio Webhook (Legacy)
-router.post('/webhook/twilio', validateTwilioWebhook, handleTwilioWebhook);
+// Auto Reply Settings (managers and admins only)
+router.get('/api/settings/auto-reply', requireAuth, requireRole('manager'), async (_req, res) => {
+    try {
+        const { data, error } = await supabase.from('system_settings').select('value').eq('key', 'auto_reply_settings').maybeSingle();
+        if (error) throw error;
+        res.json({ enabled: data?.value?.enabled || false });
+    } catch (error) { res.status(500).json({ error: error.message }); }
+});
+
+router.post('/api/settings/auto-reply', requireAuth, requireRole('manager'), async (req, res) => {
+    try {
+        const { enabled } = req.body;
+
+        const { data: existing } = await supabase.from('system_settings').select('id').eq('key', 'auto_reply_settings').maybeSingle();
+
+        let error;
+        if (existing) {
+            const result = await supabase.from('system_settings').update({ value: { enabled } }).eq('key', 'auto_reply_settings');
+            error = result.error;
+        } else {
+            const result = await supabase.from('system_settings').insert({ key: 'auto_reply_settings', value: { enabled }, description: 'Auto Reply feature settings' });
+            error = result.error;
+        }
+
+        if (error) throw error;
+        res.json({ success: true, enabled });
+    } catch (error) { res.status(500).json({ error: error.message }); }
+});
 
 // Meta WhatsApp Webhook
 router.get('/webhook/whatsapp', verifyWebhook);
@@ -16,8 +42,8 @@ router.post('/webhook/whatsapp', handleIncomingMessage);
 // Dashboard: Send WhatsApp message
 router.post('/api/whatsapp/send', requireAuth, sendMessage);
 
-// AI Evaluation endpoint
-router.post('/api/evaluate-conversation', requireAuth, handleEvaluation);
+// AI Evaluation endpoint (managers and admins only)
+router.post('/api/evaluate-conversation', requireAuth, requireRole('manager'), handleEvaluation);
 
 // AI Suggest Replies endpoint
 router.post('/api/suggest-replies', requireAuth, handleSuggestReplies);
@@ -25,11 +51,298 @@ router.post('/api/suggest-replies', requireAuth, handleSuggestReplies);
 // Media proxy (authenticated)
 router.get('/api/media/:mediaId', requireAuth, getMedia);
 
-// Global Analytics (authenticated, managers/admins)
-router.get('/api/analytics', requireAuth, getGlobalStats);
-router.get('/api/analytics/reports', requireAuth, getPeriodicReports);
+// Global Analytics (managers and admins only)
+router.get('/api/analytics', requireAuth, requireRole('manager'), getGlobalStats);
+router.get('/api/analytics/reports', requireAuth, requireRole('manager'), getPeriodicReports);
+
+// ── Close Period: save snapshot then archive all conversations ──
+router.post('/api/close-period', requireAuth, requireRole('manager'), async (req, res) => {
+    try {
+        const { periodLabel } = req.body;
+        if (!periodLabel) return res.status(400).json({ error: 'periodLabel is required' });
+
+        // 1. جلب كل المحادثات النشطة (غير مؤرشفة)
+        const { data: convs, error: convErr } = await supabase
+            .from('conversations')
+            .select('id, sentiment, category, status, overall_score, created_at')
+            .neq('status', 'archived');
+
+        if (convErr) throw convErr;
+
+        const ids = (convs || []).map(c => c.id);
+        const total = ids.length;
+
+        if (total === 0) return res.status(400).json({ error: 'لا توجد محادثات نشطة لإغلاق الدورة' });
+
+        // 2. جلب عدد الرسائل
+        const { count: msgCount } = await supabase
+            .from('conversation_messages')
+            .select('*', { count: 'exact', head: true })
+            .in('conversation_id', ids);
+
+        // 3. حساب الإحصائيات
+        const positive = convs.filter(c => c.sentiment === 'positive').length;
+        const neutral  = convs.filter(c => c.sentiment === 'neutral').length;
+        const negative = convs.filter(c => c.sentiment === 'negative').length;
+        const critical = convs.filter(c => c.sentiment === 'negative' || c.category === 'احتيال').length;
+        const resolved = convs.filter(c => c.status === 'resolved').length;
+
+        const scores = convs.filter(c => c.overall_score).map(c => c.overall_score);
+        const avgSatisfaction = scores.length > 0
+            ? (scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(2)
+            : 0;
+
+        // أكثر فئة تكراراً
+        const catCount = {};
+        convs.forEach(c => { if (c.category) catCount[c.category] = (catCount[c.category] || 0) + 1; });
+        const topCategory = Object.keys(catCount).sort((a, b) => catCount[b] - catCount[a])[0] || null;
+
+        const periodStart = convs.reduce((min, c) => c.created_at < min ? c.created_at : min, convs[0].created_at);
+        const periodEnd   = new Date().toISOString();
+
+        // 4. حفظ الـ snapshot
+        const { error: snapErr } = await supabase.from('analytics_snapshots').insert({
+            period_label: periodLabel,
+            period_start: periodStart,
+            period_end:   periodEnd,
+            total_conversations: total,
+            total_messages:      msgCount || 0,
+            positive_count:      positive,
+            neutral_count:       neutral,
+            negative_count:      negative,
+            critical_count:      critical,
+            resolved_count:      resolved,
+            avg_satisfaction:    avgSatisfaction,
+            top_category:        topCategory
+        });
+        if (snapErr) throw snapErr;
+
+        // 5. أرشفة المحادثات (مش حذف)
+        const { error: archErr } = await supabase
+            .from('conversations')
+            .update({ status: 'archived' })
+            .in('id', ids);
+        if (archErr) throw archErr;
+
+        res.json({
+            success: true,
+            archived: total,
+            snapshot: { total, positive, neutral, negative, critical, resolved, avgSatisfaction, topCategory }
+        });
+    } catch (error) {
+        console.error('[Close Period Error]:', error.message);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// ── Get all snapshots ──
+router.get('/api/snapshots', requireAuth, requireRole('manager'), async (_req, res) => {
+    try {
+        const { data, error } = await supabase
+            .from('analytics_snapshots')
+            .select('*')
+            .order('created_at', { ascending: false });
+        if (error) throw error;
+        res.json({ snapshots: data || [] });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// ════════════════════════════════════════════════════════════════
+//  الشات بوت المعرفي
+// ════════════════════════════════════════════════════════════════
+
+// تشغيل/إيقاف البوت لمحادثة معيّنة (أي موظف مسجّل)
+router.post('/api/conversations/:id/bot', requireAuth, async (req, res) => {
+    try {
+        const { enabled } = req.body;
+        const update = { bot_enabled: !!enabled };
+        // عند إعادة التشغيل اليدوي نُلغي علامة التصعيد
+        if (enabled) update.bot_escalated = false;
+
+        const { error } = await supabase.from('conversations').update(update).eq('id', req.params.id);
+        if (error) throw error;
+        res.json({ success: true, bot_enabled: !!enabled });
+    } catch (error) { res.status(500).json({ error: error.message }); }
+});
+
+// قراءة قاعدة المعرفة
+router.get('/api/knowledge', requireAuth, async (_req, res) => {
+    try {
+        const { data, error } = await supabase
+            .from('knowledge_base')
+            .select('*')
+            .order('created_at', { ascending: false });
+        if (error) throw error;
+        res.json({ entries: data || [] });
+    } catch (error) { res.status(500).json({ error: error.message }); }
+});
+
+// إضافة مدخل لقاعدة المعرفة (مدراء وآدمن فقط)
+router.post('/api/knowledge', requireAuth, requireRole('manager'), async (req, res) => {
+    try {
+        const { title, answer, category, keywords, is_active } = req.body;
+        if (!title || !answer) return res.status(400).json({ error: 'title and answer are required' });
+
+        // embedding للبحث الدلالي (يكمل بدونه إذا تعطّل سيرفر Python)
+        const { embedOne, toVectorLiteral } = require('../services/embeddingService');
+        const vec = await embedOne(`${title}\n${answer}`);
+
+        const { data, error } = await supabase.from('knowledge_base')
+            .insert({
+                title, answer, category, keywords: keywords || [], is_active: is_active !== false,
+                embedding: vec ? toVectorLiteral(vec) : null
+            })
+            .select().single();
+        if (error) throw error;
+        res.json({ success: true, entry: data });
+    } catch (error) { res.status(500).json({ error: error.message }); }
+});
+
+// تعديل مدخل (مدراء وآدمن فقط)
+router.put('/api/knowledge/:id', requireAuth, requireRole('manager'), async (req, res) => {
+    try {
+        const { title, answer, category, keywords, is_active } = req.body;
+
+        const { embedOne, toVectorLiteral } = require('../services/embeddingService');
+        const vec = await embedOne(`${title}\n${answer}`);
+        const update = { title, answer, category, keywords, is_active, updated_at: new Date() };
+        if (vec) update.embedding = toVectorLiteral(vec);
+
+        const { error } = await supabase.from('knowledge_base').update(update).eq('id', req.params.id);
+        if (error) throw error;
+        res.json({ success: true });
+    } catch (error) { res.status(500).json({ error: error.message }); }
+});
+
+// حذف مدخل (مدراء وآدمن فقط)
+router.delete('/api/knowledge/:id', requireAuth, requireRole('manager'), async (req, res) => {
+    try {
+        const { error } = await supabase.from('knowledge_base').delete().eq('id', req.params.id);
+        if (error) throw error;
+        res.json({ success: true });
+    } catch (error) { res.status(500).json({ error: error.message }); }
+});
+
+// الإعداد العام للبوت (تشغيل تلقائي على المحادثات الجديدة)
+router.get('/api/settings/bot', requireAuth, async (_req, res) => {
+    try {
+        const { data } = await supabase.from('system_settings').select('value').eq('key', 'bot_settings').maybeSingle();
+        res.json({ enabled: data?.value?.enabled ?? false });
+    } catch (error) { res.status(500).json({ error: error.message }); }
+});
+
+router.post('/api/settings/bot', requireAuth, requireRole('manager'), async (req, res) => {
+    try {
+        const { enabled } = req.body;
+        const { data: existing } = await supabase.from('system_settings').select('value').eq('key', 'bot_settings').maybeSingle();
+        const value = { ...(existing?.value || {}), enabled: !!enabled };
+
+        if (existing) {
+            await supabase.from('system_settings').update({ value }).eq('key', 'bot_settings');
+        } else {
+            await supabase.from('system_settings').insert({ key: 'bot_settings', value, description: 'إعدادات الشات بوت المعرفي' });
+        }
+        res.json({ success: true, enabled: !!enabled });
+    } catch (error) { res.status(500).json({ error: error.message }); }
+});
+
+// مزامنة محتوى موقع البنك إلى قاعدة المعرفة (مدراء وآدمن فقط)
+router.post('/api/knowledge/sync-website', requireAuth, requireRole('manager'), async (_req, res) => {
+    try {
+        const { ingestBankWebsite } = require('../services/webIngestService');
+        const result = await ingestBankWebsite();
+        res.json({ success: true, ...result });
+    } catch (error) { res.status(500).json({ error: error.message }); }
+});
+
+// ════════════════════════════════════════════════════════════════
+//  إدارة المستخدمين — نظام الموافقة على التسجيل
+// ════════════════════════════════════════════════════════════════
+
+// إشعار المسؤول بتسجيل جديد (بدون auth — rate limited بشدة في index.js)
+router.post('/api/admin/notify-registration', async (req, res) => {
+    try {
+        const { name, email } = req.body;
+        if (!name || !email) return res.status(400).json({ error: 'name and email required' });
+
+        // التحقق من النطاق (طبقة أمان إضافية على الـ frontend)
+        if (!email.toLowerCase().endsWith('@pib.ps')) {
+            return res.status(400).json({ error: 'Invalid email domain' });
+        }
+
+        const adminPhone = process.env.ADMIN_WHATSAPP_NUMBER;
+        if (adminPhone) {
+            const axios = require('axios');
+            const token   = process.env.WHATSAPP_ACCESS_TOKEN;
+            const phoneId = process.env.WHATSAPP_PHONE_NUMBER_ID;
+            if (token && phoneId) {
+                const msg = `📋 *طلب تسجيل جديد — SentiBank*\n\n👤 الاسم: ${name}\n📧 الإيميل: ${email}\n\nافتح لوحة التحكم ← فريق العمل ← طلبات التسجيل للموافقة وتحديد الدور.`;
+                await axios.post(
+                    `https://graph.facebook.com/v19.0/${phoneId}/messages`,
+                    { messaging_product: 'whatsapp', to: adminPhone, type: 'text', text: { body: msg } },
+                    { headers: { Authorization: `Bearer ${token}` }, timeout: 8000 }
+                ).catch(e => console.warn('[Admin WA Notify]:', e.message));
+            }
+        }
+
+        res.json({ success: true });
+    } catch (err) {
+        console.error('[Notify Registration]:', err.message);
+        res.json({ success: true }); // لا نفشّل التسجيل إذا الإشعار تعطّل
+    }
+});
+
+// قائمة المستخدمين المنتظرين الموافقة (admin only)
+router.get('/api/admin/pending-users', requireAuth, requireRole('admin'), async (_req, res) => {
+    try {
+        const { data, error } = await supabase
+            .from('profiles')
+            .select('id, user_id, full_name, email, department, created_at')
+            .eq('status', 'pending')
+            .order('created_at', { ascending: true });
+        if (error) throw error;
+        res.json({ users: data || [] });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// موافقة أو رفض مستخدم + تحديد الدور (admin only)
+router.put('/api/admin/users/:userId/status', requireAuth, requireRole('admin'), async (req, res) => {
+    try {
+        const { userId } = req.params;
+        const { status, role, rejectionReason } = req.body;
+
+        if (!['active', 'rejected'].includes(status)) {
+            return res.status(400).json({ error: 'status must be active or rejected' });
+        }
+
+        const update = { status };
+        if (status === 'rejected' && rejectionReason) update.rejection_reason = rejectionReason;
+
+        const { error: profileError } = await supabase
+            .from('profiles')
+            .update(update)
+            .eq('user_id', userId);
+        if (profileError) throw profileError;
+
+        if (status === 'active' && role) {
+            await supabase.from('user_roles').delete().eq('user_id', userId);
+            const { error: roleError } = await supabase
+                .from('user_roles')
+                .insert({ user_id: userId, role });
+            if (roleError) throw roleError;
+        }
+
+        res.json({ success: true });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
 
 // Basic health check
-router.get('/health', (req, res) => res.json({ status: 'healthy' }));
+router.get('/health', (_req, res) => res.json({ status: 'healthy' }));
 
 module.exports = router;

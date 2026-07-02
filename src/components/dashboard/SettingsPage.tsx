@@ -12,6 +12,9 @@ import {
   Save,
   Loader2,
   CheckCircle,
+  ArchiveX,
+  AlertTriangle,
+  History,
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
@@ -86,6 +89,56 @@ export function SettingsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [savedRecently, setSavedRecently] = useState(false);
+  const [periodLabel, setPeriodLabel] = useState("");
+  const [closingPeriod, setClosingPeriod] = useState(false);
+  const [snapshots, setSnapshots] = useState<any[]>([]);
+  const [loadingSnapshots, setLoadingSnapshots] = useState(false);
+
+  const fetchSnapshots = async () => {
+    setLoadingSnapshots(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+      const res = await fetch(`${API_URL}/api/snapshots`, {
+        headers: { Authorization: `Bearer ${session?.access_token}` }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setSnapshots(data.snapshots || []);
+      }
+    } catch (e) { console.error(e); }
+    finally { setLoadingSnapshots(false); }
+  };
+
+  useEffect(() => { fetchSnapshots(); }, []);
+
+  const handleClosePeriod = async () => {
+    if (!periodLabel.trim()) {
+      toast({ title: "خطأ", description: "أدخل اسم الدورة أولاً", variant: "destructive" });
+      return;
+    }
+    if (!confirm(`هل أنت متأكد من إغلاق الدورة "${periodLabel}"؟\nسيتم حفظ الإحصائيات وأرشفة جميع المحادثات.`)) return;
+
+    setClosingPeriod(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+      const res = await fetch(`${API_URL}/api/close-period`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token}` },
+        body: JSON.stringify({ periodLabel: periodLabel.trim() })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      toast({ title: "✅ تم إغلاق الدورة", description: `تم أرشفة ${data.archived} محادثة وحفظ الإحصائيات` });
+      setPeriodLabel("");
+      fetchSnapshots();
+    } catch (e: any) {
+      toast({ title: "خطأ", description: e.message, variant: "destructive" });
+    } finally {
+      setClosingPeriod(false);
+    }
+  };
 
   // ─── Load settings from Supabase ───
   useEffect(() => {
@@ -180,6 +233,10 @@ export function SettingsPage() {
           <TabsTrigger value="security" className="gap-2">
             <Shield className="h-4 w-4" />
             الأمان
+          </TabsTrigger>
+          <TabsTrigger value="periods" className="gap-2">
+            <ArchiveX className="h-4 w-4" />
+            إغلاق الدورة
           </TabsTrigger>
         </TabsList>
 
@@ -454,6 +511,104 @@ export function SettingsPage() {
           </Card>
         </TabsContent>
       </Tabs>
+
+        {/* ─── Periods ─── */}
+        <TabsContent value="periods" className="space-y-6">
+          {/* إغلاق الدورة */}
+          <Card className="border-destructive/30">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-destructive">
+                <ArchiveX className="h-5 w-5" />
+                إغلاق دورة تقييم
+              </CardTitle>
+              <CardDescription>
+                يحفظ إحصائيات الدورة الحالية في سجل دائم ثم يؤرشف جميع المحادثات للبدء من جديد
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="rounded-lg bg-amber-500/10 border border-amber-500/30 p-4 flex gap-3">
+                <AlertTriangle className="h-5 w-5 text-amber-500 flex-shrink-0 mt-0.5" />
+                <div className="text-sm text-amber-700 dark:text-amber-400">
+                  <p className="font-bold mb-1">تنبيه:</p>
+                  <p>ستُؤرشف جميع المحادثات النشطة (لن تُحذف). الإحصائيات ستُحفظ في السجل التاريخي.</p>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label>اسم الدورة (مثال: مايو 2026)</Label>
+                <div className="flex gap-3">
+                  <Input
+                    placeholder="مثال: الربع الثاني 2026"
+                    value={periodLabel}
+                    onChange={e => setPeriodLabel(e.target.value)}
+                    className="flex-1"
+                  />
+                  <Button
+                    variant="destructive"
+                    onClick={handleClosePeriod}
+                    disabled={closingPeriod || !periodLabel.trim()}
+                    className="gap-2 min-w-[140px]"
+                  >
+                    {closingPeriod ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArchiveX className="h-4 w-4" />}
+                    {closingPeriod ? "جاري الإغلاق..." : "إغلاق الدورة"}
+                  </Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* السجل التاريخي */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <History className="h-5 w-5" />
+                السجل التاريخي للدورات
+              </CardTitle>
+              <CardDescription>إحصائيات الدورات السابقة المحفوظة</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {loadingSnapshots ? (
+                <div className="flex justify-center py-8">
+                  <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                </div>
+              ) : snapshots.length === 0 ? (
+                <p className="text-center text-muted-foreground py-8">لا توجد دورات مغلقة بعد</p>
+              ) : (
+                <div className="space-y-3">
+                  {snapshots.map(s => (
+                    <div key={s.id} className="rounded-xl border border-border bg-muted/30 p-4">
+                      <div className="flex items-center justify-between mb-3">
+                        <h4 className="font-bold text-base">{s.period_label}</h4>
+                        <span className="text-xs text-muted-foreground">
+                          {new Date(s.created_at).toLocaleDateString('ar-EG')}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-3 md:grid-cols-6 gap-3 text-center">
+                        {[
+                          { label: "محادثات", value: s.total_conversations, cls: "text-foreground" },
+                          { label: "رسائل", value: s.total_messages, cls: "text-foreground" },
+                          { label: "إيجابي", value: s.positive_count, cls: "text-emerald-500" },
+                          { label: "محايد", value: s.neutral_count, cls: "text-amber-500" },
+                          { label: "سلبي", value: s.negative_count, cls: "text-red-500" },
+                          { label: "رضا", value: `${s.avg_satisfaction}%`, cls: "text-primary" },
+                        ].map(item => (
+                          <div key={item.label} className="rounded-lg bg-background border border-border/50 p-2">
+                            <div className={`text-lg font-black ${item.cls}`}>{item.value}</div>
+                            <div className="text-[10px] text-muted-foreground font-medium">{item.label}</div>
+                          </div>
+                        ))}
+                      </div>
+                      {s.top_category && (
+                        <p className="text-xs text-muted-foreground mt-2">
+                          أكثر فئة: <span className="font-bold text-foreground">{s.top_category}</span>
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
 
       {/* ─── Save Button ─── */}
       <div className="flex items-center justify-end gap-3">

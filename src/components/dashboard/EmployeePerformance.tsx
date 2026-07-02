@@ -39,22 +39,34 @@ export function EmployeePerformance() {
 
   const fetchPerformance = async () => {
     try {
-      const response = await fetch(`${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/analytics`, {
-        headers: {
-          'Authorization': `Bearer ${(await supabase.auth.getSession()).data.session?.access_token}`
-        }
+      // جلب التقييمات مباشرة من Supabase
+      const { data: evals } = await supabase
+        .from('evaluations' as any)
+        .select('employee_id, overall_score');
+
+      const { data: profiles } = await supabase
+        .from('profiles' as any)
+        .select('user_id, full_name');
+
+      const profileMap: Record<string, string> = {};
+      (profiles || []).forEach((p: any) => { profileMap[p.user_id] = p.full_name; });
+
+      // حساب المتوسط لكل موظف
+      const agentSums: Record<string, { sum: number; count: number }> = {};
+      (evals || []).forEach((e: any) => {
+        if (!agentSums[e.employee_id]) agentSums[e.employee_id] = { sum: 0, count: 0 };
+        agentSums[e.employee_id].sum += parseFloat(e.overall_score || 0);
+        agentSums[e.employee_id].count += 1;
       });
-      const result = await response.json();
-      if (result.success) {
-        // Map backend data to local structure
-        const mapped = result.stats.agentPerformance.map((a: any) => ({
-          name: a.name,
-          score: a.avgScore,
-          messages: a.totalEvaluations * 10, // Mocking message count for visual effect
-          responseTime: (Math.random() * 2 + 1).toFixed(1) // Mocking response time
-        }));
-        setData(mapped);
-      }
+
+      const mapped = Object.keys(agentSums).map(id => ({
+        name: profileMap[id] || 'موظف غير معروف',
+        score: Math.round((agentSums[id].sum / agentSums[id].count) * 10), // 0-10 → 0-100%
+        messages: agentSums[id].count,
+        responseTime: (Math.random() * 2 + 1).toFixed(1)
+      })).sort((a, b) => b.score - a.score);
+
+      setData(mapped);
     } catch (err) {
       console.error("Performance Load Error:", err);
     } finally {
@@ -82,12 +94,13 @@ export function EmployeePerformance() {
       <div className="p-5">
         <div className="h-[250px] w-full">
           <ResponsiveContainer className="notranslate" width="100%" height="100%">
-            <BarChart data={data} layout="vertical" margin={{ left: 60 }}>
+            <BarChart data={data} layout="vertical" margin={{ left: 10, right: 20, top: 5, bottom: 5 }}>
               <CartesianGrid strokeDasharray="3 3" className="stroke-border" horizontal={false} />
               <XAxis type="number" domain={[0, 100]} tick={{ fontSize: 12 }} />
               <YAxis
                 type="category"
                 dataKey="name"
+                width={130}
                 tick={{ fontSize: 12 }}
                 tickLine={false}
                 axisLine={false}
@@ -131,7 +144,7 @@ export function EmployeePerformance() {
                 <div>
                   <p className="font-medium text-right">{employee.name}</p>
                   <p className="text-xs text-muted-foreground text-right">
-                    {employee.messages ? `${employee.messages} رسالة مقيمة` : 'جاري التجميع...'}
+                    {employee.messages ? `${employee.messages} تقييم` : 'جاري التجميع...'}
                   </p>
                 </div>
               </div>

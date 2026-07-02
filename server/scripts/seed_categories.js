@@ -281,6 +281,7 @@ async function seed() {
             const msgs = item.messages.map((m, i) => ({
                 conversation_id: conv.id,
                 sender_type: m.sender === 'customer' ? 'customer' : 'agent',
+                sender_name: m.sender === 'customer' ? item.customer_name : 'موظف خدمة العملاء',
                 content: m.content,
                 sent_at: new Date(Date.now() - (item.messages.length - i) * 5 * 60 * 1000).toISOString()
             }));

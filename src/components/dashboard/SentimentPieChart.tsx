@@ -1,24 +1,59 @@
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
 
-const data = [
+const defaultData = [
   { name: "إيجابي", value: 68, color: "hsl(145, 65%, 42%)" },
   { name: "محايد", value: 22, color: "hsl(45, 85%, 55%)" },
   { name: "سلبي", value: 10, color: "hsl(0, 75%, 55%)" },
 ];
 
-export function SentimentPieChart() {
+// Color map for when real data arrives without a color property
+const SENTIMENT_COLORS: Record<string, string> = {
+  "إيجابي": "hsl(145, 65%, 42%)",
+  "positive": "hsl(145, 65%, 42%)",
+  "محايد": "hsl(45, 85%, 55%)",
+  "neutral": "hsl(45, 85%, 55%)",
+  "سلبي": "hsl(0, 75%, 55%)",
+  "negative": "hsl(0, 75%, 55%)",
+};
+
+const FALLBACK_COLORS = [
+  "hsl(145, 65%, 42%)",
+  "hsl(45, 85%, 55%)",
+  "hsl(0, 75%, 55%)",
+  "hsl(210, 70%, 55%)",
+  "hsl(280, 60%, 55%)",
+];
+
+function getColor(entry: any, index: number): string {
+  if (entry.color) return entry.color;
+  const name = (entry.name || "").toLowerCase();
+  if (SENTIMENT_COLORS[entry.name]) return SENTIMENT_COLORS[entry.name];
+  if (SENTIMENT_COLORS[name]) return SENTIMENT_COLORS[name];
+  return FALLBACK_COLORS[index % FALLBACK_COLORS.length];
+}
+
+interface SentimentPieChartProps {
+  data?: any[];
+}
+
+export function SentimentPieChart({ data = defaultData }: SentimentPieChartProps) {
+  const total = data.reduce((sum, entry) => sum + (entry.value || 0), 0);
+  const displayData = total > 0 ? data : defaultData;
+  const currentTotal = displayData.reduce((sum, entry) => sum + (entry.value || 0), 0);
+
   return (
-    <div className="rounded-lg border border-border bg-card p-5 shadow-card">
-      <div className="mb-4">
+    <div className="rounded-2xl border border-border bg-card shadow-card overflow-hidden">
+      <div className="px-5 py-4 border-b border-border bg-gradient-to-l from-secondary/10 to-transparent text-right">
         <h3 className="text-lg font-bold">توزيع المشاعر</h3>
         <p className="text-sm text-muted-foreground">النسب المئوية لكل فئة</p>
       </div>
 
+      <div className="p-5">
       <div className="h-[200px] w-full">
         <ResponsiveContainer className="notranslate" width="100%" height="100%">
           <PieChart>
             <Pie
-              data={data}
+              data={displayData}
               cx="50%"
               cy="50%"
               innerRadius={50}
@@ -26,8 +61,8 @@ export function SentimentPieChart() {
               paddingAngle={4}
               dataKey="value"
             >
-              {data.map((entry, index) => (
-                <Cell key={`cell-${index}`} fill={entry.color} />
+              {displayData.map((entry, index) => (
+                <Cell key={`cell-${index}`} fill={getColor(entry, index)} />
               ))}
             </Pie>
             <Tooltip
@@ -37,25 +72,31 @@ export function SentimentPieChart() {
                 borderRadius: "8px",
                 direction: "rtl",
               }}
-              formatter={(value: number) => [`${value}%`, ""]}
+              formatter={(value: number) => {
+                const perc = currentTotal > 0 ? Math.round((value / currentTotal) * 100) : 0;
+                return [`${value} محادثة (${perc}%)`, ""];
+              }}
             />
           </PieChart>
         </ResponsiveContainer>
       </div>
 
       <div className="mt-4 space-y-2">
-        {data.map((item) => (
+        {displayData.map((item, index) => (
           <div key={item.name} className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <span
                 className="h-3 w-3 rounded-full"
-                style={{ backgroundColor: item.color }}
+                style={{ backgroundColor: getColor(item, index) }}
               />
               <span className="text-sm font-medium">{item.name}</span>
             </div>
-            <span className="text-sm font-bold">{item.value}%</span>
+            <span className="text-sm font-bold">
+              {currentTotal > 0 ? Math.round(((item.value || 0) / currentTotal) * 100) : 0}%
+            </span>
           </div>
         ))}
+      </div>
       </div>
     </div>
   );

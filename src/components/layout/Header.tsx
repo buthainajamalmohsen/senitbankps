@@ -72,10 +72,16 @@ export function Header({ title, subtitle, onTabChange }: HeaderProps) {
   };
 
   return (
-    <header className="sticky top-0 z-10 flex h-16 items-center justify-between border-b border-border bg-background/95 px-6 backdrop-blur">
-      <div>
-        <h1 className="text-xl font-bold">{title}</h1>
-        {subtitle && <p className="text-sm text-muted-foreground">{subtitle}</p>}
+    <header className="sticky top-0 z-10 flex h-16 items-center justify-between border-b border-border px-6 backdrop-blur-xl"
+      style={{ background: "hsl(var(--background) / 0.85)" }}
+    >
+      <div className="flex items-center gap-3">
+        {/* Animated accent line */}
+        <div className="h-8 w-0.5 rounded-full bg-gradient-to-b from-primary via-primary/60 to-transparent hidden sm:block" />
+        <div>
+          <h1 className="text-lg font-black gradient-text leading-tight">{title}</h1>
+          {subtitle && <p className="text-xs text-muted-foreground mt-0.5">{subtitle}</p>}
+        </div>
       </div>
 
       <div className="flex items-center gap-4">
@@ -194,19 +200,19 @@ export function Header({ title, subtitle, onTabChange }: HeaderProps) {
         {/* User Profile */}
         <button
           onClick={() => navigate("/profile")}
-          className="flex items-center gap-3 rounded-lg border border-border bg-card px-3 py-2 transition-colors hover:bg-accent"
+          className="flex items-center gap-2.5 rounded-xl border border-border bg-card/60 px-3 py-2 transition-all duration-200 hover:bg-accent hover:border-primary/30 hover:shadow-[0_0_12px_hsl(var(--primary)/0.1)] group"
         >
-          <Avatar className="h-9 w-9">
+          <Avatar className="h-8 w-8 ring-2 ring-primary/20 group-hover:ring-primary/40 transition-all duration-200">
             {profile?.avatar_url ? (
               <AvatarImage src={profile.avatar_url} alt={profile?.full_name || "صورة المستخدم"} />
             ) : null}
-            <AvatarFallback className="bg-primary text-primary-foreground">
-              {profile?.full_name ? profile.full_name.charAt(0).toUpperCase() : <User className="h-5 w-5" />}
+            <AvatarFallback className="bg-gradient-to-br from-primary to-primary/70 text-primary-foreground text-sm font-bold">
+              {profile?.full_name ? profile.full_name.charAt(0).toUpperCase() : <User className="h-4 w-4" />}
             </AvatarFallback>
           </Avatar>
           <div className="hidden text-right md:block">
-            <p className="text-sm font-medium">{profile?.full_name || "مستخدم"}</p>
-            <p className="text-xs text-muted-foreground">{getRoleLabel()}</p>
+            <p className="text-sm font-semibold leading-tight">{profile?.full_name || "مستخدم"}</p>
+            <p className="text-[10px] text-muted-foreground">{getRoleLabel()}</p>
           </div>
         </button>
       </div>
