@@ -177,9 +177,10 @@ const Profile = () => {
 
       <main className="container mx-auto max-w-4xl p-6">
         {/* Profile Header */}
-        <Card className="mb-6">
-          <CardContent className="pt-6">
-            <div className="flex flex-col items-center gap-4 md:flex-row md:items-start md:gap-6">
+        <Card className="mb-6 overflow-hidden">
+          <div className="hero-banner h-24 w-full" aria-hidden="true" />
+          <CardContent className="pt-0">
+            <div className="-mt-12 flex flex-col items-center gap-4 md:flex-row md:items-end md:gap-6">
               <AvatarUpload
                 userId={user.id}
                 currentAvatarUrl={avatarUrl}

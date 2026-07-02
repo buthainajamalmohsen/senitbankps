@@ -39,7 +39,7 @@ export default function PendingApproval() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-background p-6" dir="rtl">
+    <div className="flex min-h-screen flex-col items-center justify-center gradient-mesh p-6" dir="rtl">
       <div className="w-full max-w-md text-center space-y-8">
 
         {/* Logo */}
@@ -51,7 +51,7 @@ export default function PendingApproval() {
         </div>
 
         {/* Status card */}
-        <div className="rounded-2xl border border-border bg-card p-8 shadow-sm space-y-6">
+        <div className="card-elevated rounded-2xl p-8 shadow-card space-y-6">
           {profile?.status === 'rejected' ? (
             <>
               <div className="flex h-16 w-16 mx-auto items-center justify-center rounded-full bg-destructive/10">

@@ -27,9 +27,9 @@ interface SentimentStats {
 }
 
 const COLORS = {
-    Positive: '#10b981',
-    Negative: '#ef4444',
-    Neutral: '#6b7280'
+    Positive: 'hsl(var(--positive))',
+    Negative: 'hsl(var(--negative))',
+    Neutral: 'hsl(var(--neutral))'
 };
 
 export default function ConversationsDashboard() {
@@ -160,35 +160,34 @@ export default function ConversationsDashboard() {
                         <MessageSquare className="h-4 w-4 text-muted-foreground" />
                     </CardHeader>
                     <CardContent>
-                        <div className="text-2xl font-bold">{stats.total.toLocaleString()}</div>
+                        <div className="text-2xl font-bold" data-numeric>{stats.total.toLocaleString()}</div>
                     </CardContent>
                 </Card>
-                {/* ... other stats cards updated color coded ... */}
-                <Card className="border-r-4 border-r-green-500">
+                <Card className="border-r-4 border-r-positive">
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                         <CardTitle className="text-sm font-medium">إيجابي</CardTitle>
-                        <TrendingUp className="h-4 w-4 text-green-500" />
+                        <TrendingUp className="h-4 w-4 text-positive" />
                     </CardHeader>
                     <CardContent>
-                        <div className="text-2xl font-bold text-green-500">{stats.positive}</div>
+                        <div className="text-2xl font-bold text-positive" data-numeric>{stats.positive}</div>
                     </CardContent>
                 </Card>
-                <Card className="border-r-4 border-r-red-500">
+                <Card className="border-r-4 border-r-negative">
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                         <CardTitle className="text-sm font-medium">سلبي</CardTitle>
-                        <TrendingDown className="h-4 w-4 text-red-500" />
+                        <TrendingDown className="h-4 w-4 text-negative" />
                     </CardHeader>
                     <CardContent>
-                        <div className="text-2xl font-bold text-red-500">{stats.negative}</div>
+                        <div className="text-2xl font-bold text-negative" data-numeric>{stats.negative}</div>
                     </CardContent>
                 </Card>
-                <Card className="border-r-4 border-r-gray-500">
+                <Card className="border-r-4 border-r-neutral">
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                         <CardTitle className="text-sm font-medium">محايد</CardTitle>
-                        <Minus className="h-4 w-4 text-gray-500" />
+                        <Minus className="h-4 w-4 text-neutral" />
                     </CardHeader>
                     <CardContent>
-                        <div className="text-2xl font-bold text-gray-500">{stats.neutral}</div>
+                        <div className="text-2xl font-bold text-neutral" data-numeric>{stats.neutral}</div>
                     </CardContent>
                 </Card>
             </div>
@@ -215,7 +214,14 @@ export default function ConversationsDashboard() {
                                         <Cell key={`cell-${index}`} fill={entry.color} />
                                     ))}
                                 </Pie>
-                                <Tooltip />
+                                <Tooltip
+                                    contentStyle={{
+                                        background: "hsl(var(--popover))",
+                                        border: "1px solid hsl(var(--border))",
+                                        borderRadius: "var(--radius)",
+                                        color: "hsl(var(--popover-foreground))",
+                                    }}
+                                />
                                 <Legend />
                             </PieChart>
                         </ResponsiveContainer>
@@ -232,11 +238,18 @@ export default function ConversationsDashboard() {
                                 name: t,
                                 count: conversations.filter(c => c.main_type === t).length
                             }))}>
-                                <CartesianGrid strokeDasharray="3 3" />
-                                <XAxis dataKey="name" fontSize={12} />
-                                <YAxis />
-                                <Tooltip />
-                                <Bar dataKey="count" fill="#4f46e5" radius={[4, 4, 0, 0]} />
+                                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                                <XAxis dataKey="name" fontSize={12} stroke="hsl(var(--muted-foreground))" />
+                                <YAxis stroke="hsl(var(--muted-foreground))" />
+                                <Tooltip
+                                    contentStyle={{
+                                        background: "hsl(var(--popover))",
+                                        border: "1px solid hsl(var(--border))",
+                                        borderRadius: "var(--radius)",
+                                        color: "hsl(var(--popover-foreground))",
+                                    }}
+                                />
+                                <Bar dataKey="count" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
                             </BarChart>
                         </ResponsiveContainer>
                     </CardContent>

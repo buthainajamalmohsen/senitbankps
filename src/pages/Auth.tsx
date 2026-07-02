@@ -6,8 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Loader2, AlertCircle, CheckCircle, Mail, Lock, User, Brain, BarChart3, MessageSquare, Shield } from "lucide-react";
+import { Loader2, AlertCircle, CheckCircle, Mail, Lock, User, Brain, BarChart3, MessageSquare, Shield, Eye, EyeOff } from "lucide-react";
 import pibLogo from "@/assets/pib-logo-official.jpg";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { cn } from "@/lib/utils";
 
 const emailSchema = z.string()
@@ -34,6 +35,8 @@ export default function Auth() {
   const [error, setError]     = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
+  const [showLoginPw, setShowLoginPw]   = useState(false);
+  const [showSignupPw, setShowSignupPw] = useState(false);
 
   const [loginEmail, setLoginEmail]       = useState("");
   const [loginPassword, setLoginPassword] = useState("");
@@ -218,7 +221,12 @@ export default function Auth() {
       </div>
 
       {/* ── RIGHT PANEL: Auth Form ── */}
-      <div className="flex w-full lg:w-[45%] xl:w-[42%] flex-col items-center justify-center bg-background px-6 py-12 sm:px-10">
+      <div className="relative flex w-full lg:w-[45%] xl:w-[42%] flex-col items-center justify-center bg-background px-6 py-12 sm:px-10">
+
+        {/* Theme toggle */}
+        <div className="absolute left-4 top-4">
+          <ThemeToggle />
+        </div>
 
         {/* Mobile logo */}
         <div className="mb-8 flex flex-col items-center gap-3 lg:hidden">
@@ -290,20 +298,28 @@ export default function Auth() {
                   <Lock className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input
                     id="login-password"
-                    type="password"
+                    type={showLoginPw ? "text" : "password"}
                     autoComplete="current-password"
                     placeholder="••••••••"
                     value={loginPassword}
                     onChange={e => setLoginPassword(e.target.value)}
                     required
                     dir="ltr"
-                    className="pr-10 text-left transition-all duration-200 focus:ring-2 focus:ring-primary/30 focus:border-primary"
+                    className="px-10 text-left transition-all duration-200 focus:ring-2 focus:ring-primary/30 focus:border-primary"
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowLoginPw(v => !v)}
+                    aria-label={showLoginPw ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
+                    className="absolute left-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    {showLoginPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
                 </div>
               </div>
 
               {error && (
-                <Alert variant="destructive" className="">
+                <Alert variant="destructive" role="alert" className="">
                   <AlertCircle className="h-4 w-4" />
                   <AlertDescription>{error}</AlertDescription>
                 </Alert>
@@ -373,27 +389,36 @@ export default function Auth() {
                   <Lock className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input
                     id="signup-password"
-                    type="password"
+                    type={showSignupPw ? "text" : "password"}
                     autoComplete="new-password"
                     placeholder="••••••••"
                     value={signupPassword}
                     onChange={e => setSignupPassword(e.target.value)}
                     required
                     dir="ltr"
-                    className="pr-10 text-left transition-all duration-200 focus:ring-2 focus:ring-primary/30 focus:border-primary"
+                    className="px-10 text-left transition-all duration-200 focus:ring-2 focus:ring-primary/30 focus:border-primary"
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowSignupPw(v => !v)}
+                    aria-label={showSignupPw ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
+                    className="absolute left-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    {showSignupPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
                 </div>
+                <p className="text-xs text-muted-foreground">6 أحرف على الأقل · يُفضّل مزج الأحرف والأرقام</p>
               </div>
 
               {error && (
-                <Alert variant="destructive" className="">
+                <Alert variant="destructive" role="alert" className="">
                   <AlertCircle className="h-4 w-4" />
                   <AlertDescription>{error}</AlertDescription>
                 </Alert>
               )}
 
               {success && (
-                <Alert className="border-positive/30 bg-positive/8">
+                <Alert role="status" className="border-positive/30 bg-positive/8">
                   <CheckCircle className="h-4 w-4 text-positive" />
                   <AlertDescription className="text-positive">{success}</AlertDescription>
                 </Alert>
@@ -421,7 +446,7 @@ export default function Auth() {
 
           {/* Footer */}
           <p className="mt-8 text-center text-xs text-muted-foreground/60">
-            © 2025 البنك الإسلامي الفلسطيني · جميع الحقوق محفوظة
+            © 2026 البنك الإسلامي الفلسطيني · جميع الحقوق محفوظة
           </p>
         </div>
       </div>
