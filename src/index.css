@@ -100,7 +100,7 @@
     --secondary-foreground: 38 80% 10%;
 
     --muted:               148 20% 13%;
-    --muted-foreground:    148 12% 52%;
+    --muted-foreground:    148 12% 62%;
 
     --accent:              148 22% 12%;
     --accent-foreground:   148 12% 90%;
@@ -150,9 +150,22 @@
   body {
     @apply bg-background text-foreground font-sans antialiased;
     font-feature-settings: "kern" 1;
+    text-rendering: optimizeLegibility;
   }
 
   h1, h2, h3, h4, h5, h6 { @apply font-bold tracking-tight; }
+
+  /* ── Accessible focus states (keyboard nav) ── */
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+    border-radius: calc(var(--radius) - 4px);
+  }
+  /* Only show focus ring for keyboard users, not mouse clicks */
+  :focus:not(:focus-visible) { outline: none; }
+
+  /* Tabular figures for numeric data (prices, scores, timers) */
+  .tabular-nums, [data-numeric] { font-feature-settings: "tnum" 1; font-variant-numeric: tabular-nums; }
 
   /* Smooth scrollbar */
   ::-webkit-scrollbar { width: 5px; height: 5px; }
@@ -512,6 +525,35 @@
 @keyframes border-glow {
   0%, 100% { border-color: hsl(var(--primary) / 0.3); box-shadow: 0 0  8px hsl(var(--primary) / 0.2); }
   50%       { border-color: hsl(var(--secondary) / 0.5); box-shadow: 0 0 20px hsl(var(--secondary) / 0.4); }
+}
+
+/* ══════════════════════════════════════════════════════════
+   REDUCED MOTION — respect user OS preference (accessibility)
+══════════════════════════════════════════════════════════ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  /* Disable purely decorative, looping motion entirely */
+  .animate-float,
+  .animate-glow,
+  .animate-bounce-soft,
+  .animate-rotate-slow,
+  .animate-shimmer,
+  .animated-gradient,
+  .animated-gradient-gold,
+  .pulse-ring::before,
+  .animate-pulse,
+  .animate-ping {
+    animation: none !important;
+  }
+  .hover-lift:hover,
+  .card-hover:hover { transform: none !important; }
 }
 
 /* ══════════════════════════════════════════════════════════

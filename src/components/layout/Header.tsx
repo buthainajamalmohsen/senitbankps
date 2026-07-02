@@ -87,27 +87,36 @@ export function Header({ title, subtitle, onTabChange }: HeaderProps) {
       <div className="flex items-center gap-4">
         {/* Search */}
         <div className="relative hidden md:block">
-          <Search className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
+            type="search"
+            aria-label="بحث في المحادثات"
             placeholder="بحث في المحادثات..."
             className="w-[240px] pr-9 text-sm"
           />
         </div>
 
         {/* Translation Icon */}
-        <Button variant="ghost" size="icon" className="group/lang relative" onClick={toggleLanguage}>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="group/lang relative"
+          onClick={toggleLanguage}
+          title="تبديل اللغة English / عربي"
+          aria-label="تبديل اللغة بين الإنجليزية والعربية"
+        >
           <Languages className="h-5 w-5 text-muted-foreground group-hover/lang:text-primary transition-colors" />
-          <span className="sr-only">تغيير اللغة</span>
-          {/* Tooltip-like effect on hover */}
-          <span className="absolute -bottom-10 left-1/2 -translate-x-1/2 bg-popover border px-2 py-1 rounded text-[10px] opacity-0 group-hover/lang:opacity-100 transition-opacity whitespace-nowrap shadow-sm">
-            Toggle English/عربي
-          </span>
         </Button>
 
         {/* Notifications */}
         <Popover>
           <PopoverTrigger asChild>
-            <Button variant="ghost" size="icon" className="relative">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="relative"
+              aria-label={unreadCount > 0 ? `الإشعارات، ${unreadCount} غير مقروءة` : "الإشعارات"}
+            >
               <Bell className="h-5 w-5" />
               {unreadCount > 0 && (
                 <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center">

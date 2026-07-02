@@ -236,7 +236,7 @@ export default function Auth() {
           {/* Heading */}
           <div className="mb-8 text-right">
             <h2 className="text-2xl font-black text-foreground">
-              {activeTab === "login" ? "مرحباً بعودتك 👋" : "إنشاء حساب جديد"}
+              {activeTab === "login" ? "مرحباً بعودتك" : "إنشاء حساب جديد"}
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
               {activeTab === "login"

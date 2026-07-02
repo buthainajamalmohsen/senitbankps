@@ -5,6 +5,11 @@ import {
   Clock,
   TrendingUp,
   AlertTriangle,
+  Sun,
+  Sunset,
+  Moon,
+  CheckCircle2,
+  AlertCircle,
 } from "lucide-react";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Header } from "@/components/layout/Header";
@@ -257,7 +262,8 @@ const Index = () => {
 function DashboardContent({ stats, recentAlerts, sentimentData }: { stats: any; recentAlerts: any[]; sentimentData: any[] }) {
   const now = new Date();
   const hour = now.getHours();
-  const greeting = hour < 12 ? "صباح الخير ☀️" : hour < 18 ? "مساء الخير 🌤️" : "مساء النور 🌙";
+  const greeting = hour < 12 ? "صباح الخير" : hour < 18 ? "مساء الخير" : "مساء النور";
+  const GreetingIcon = hour < 12 ? Sun : hour < 18 ? Sunset : Moon;
   const dateStr = now.toLocaleDateString('ar-EG', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
 
   return (
@@ -272,9 +278,12 @@ function DashboardContent({ stats, recentAlerts, sentimentData }: { stats: any; 
           style={{ background: "radial-gradient(circle, hsl(38,90%,60%) 0%, transparent 65%)", opacity: 0.18 }} />
         <div className="relative z-10 px-8 py-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
-            <p className="text-white/55 text-sm font-medium mb-1">{greeting}</p>
+            <p className="text-white/60 text-sm font-medium mb-1 flex items-center gap-1.5">
+              <GreetingIcon className="h-4 w-4 text-amber-300" aria-hidden="true" />
+              {greeting}
+            </p>
             <h2 className="text-2xl font-black text-white tracking-tight">لوحة معلومات SentiBank AI</h2>
-            <p className="text-white/50 text-sm mt-1">{dateStr}</p>
+            <p className="text-white/55 text-sm mt-1">{dateStr}</p>
           </div>
           <div className="flex items-center gap-2.5 bg-emerald-500/20 border border-emerald-400/30 rounded-2xl px-4 py-2.5">
             <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 flex-shrink-0 animate-pulse" />
@@ -400,7 +409,7 @@ function AnalyticsContent({ stats }: { stats: any }) {
               { label: "رضا العملاء", yours: stats.satisfaction, industry: 75, unit: "%", isGood: stats.satisfaction >= 75 },
               { label: "معدل الحل من أول تواصل", yours: 68, industry: 70, unit: "%", isGood: false },
             ].map((item) => (
-              <div key={item.label} className="rounded-lg border border-border bg-card p-5">
+              <div key={item.label} className="rounded-2xl border border-border bg-card p-5 shadow-card">
                 <h4 className="font-bold mb-4">{item.label}</h4>
                 <div className="space-y-3">
                   <div>
@@ -429,8 +438,11 @@ function AnalyticsContent({ stats }: { stats: any }) {
                       />
                     </div>
                   </div>
-                  <p className={`text-xs font-medium mt-2 ${item.isGood ? 'text-positive' : 'text-secondary-foreground'}`}>
-                    {item.isGood ? '✅ أداء ممتاز - فوق المعيار' : '⚠️ يحتاج تحسين'}
+                  <p className={`flex items-center gap-1.5 text-xs font-medium mt-2 ${item.isGood ? 'text-positive' : 'text-secondary-foreground'}`}>
+                    {item.isGood
+                      ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      : <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+                    {item.isGood ? 'أداء ممتاز - فوق المعيار' : 'يحتاج تحسين'}
                   </p>
                 </div>
               </div>

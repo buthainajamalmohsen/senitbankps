@@ -94,10 +94,10 @@ export function KPICard({ title, value, subtitle, icon: Icon, trend, variant = "
         </p>
         <div className={cn(
           "flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl",
-          "transition-all duration-300 group-hover:scale-110 group-hover:rotate-3",
+          "transition-transform duration-300 group-hover:scale-105",
           cfg.iconWrap,
         )}>
-          <Icon className={cn("h-4 w-4", cfg.iconColor)} />
+          <Icon className={cn("h-4 w-4", cfg.iconColor)} aria-hidden="true" />
         </div>
       </div>
 
@@ -105,7 +105,7 @@ export function KPICard({ title, value, subtitle, icon: Icon, trend, variant = "
       <div className="bg-card px-5 py-4 flex items-end justify-between gap-3">
         <div className="flex-1 min-w-0">
           <div className="flex items-baseline gap-2 flex-wrap">
-            <p className="text-3xl font-black gradient-text leading-none">
+            <p className="text-3xl font-black gradient-text leading-none tabular-nums">
               {isNumeric ? <AnimatedNumber value={value as number} /> : value}
             </p>
             {trend && (

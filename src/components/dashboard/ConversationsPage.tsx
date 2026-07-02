@@ -30,6 +30,8 @@ import {
   Minimize2,
   ChevronDown,
   Bot,
+  Tag,
+  Check,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -1274,7 +1276,10 @@ export function ConversationsPage() {
                         {/* Category submenu */}
                         <DropdownMenuSeparator />
                         <div className="px-2 py-1">
-                          <p className="text-xs text-muted-foreground font-bold mb-2">🏷️ تغيير التصنيف</p>
+                          <p className="flex items-center gap-1.5 text-xs text-muted-foreground font-bold mb-2">
+                            <Tag className="h-3.5 w-3.5" aria-hidden="true" />
+                            تغيير التصنيف
+                          </p>
                           <div className="grid grid-cols-1 gap-0.5 max-h-40 overflow-y-auto">
                             {ALL_CATEGORIES.map(cat => (
                               <button

@@ -146,7 +146,7 @@ export function SmartAlerts() {
           generated.push({
             id: "pos-high",
             type: "info",
-            title: "تحسن ممتاز في رضا العملاء 🎉",
+            title: "تحسن ممتاز في رضا العملاء",
             description: `${posPercent}% من المحادثات اليوم إيجابية - أداء رائع من الفريق!`,
             time: "آخر 24 ساعة",
             isRead: true,
@@ -188,7 +188,7 @@ export function SmartAlerts() {
         generated.push({
           id: "all-good",
           type: "info",
-          title: "كل شيء على ما يرام ✅",
+          title: "كل شيء على ما يرام",
           description: "لا توجد تنبيهات حرجة حالياً. الفريق يؤدي بشكل ممتاز!",
           time: "الآن",
           isRead: true,

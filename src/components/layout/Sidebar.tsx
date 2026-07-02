@@ -132,7 +132,7 @@ export function Sidebar({ activeTab, onTabChange }: SidebarProps) {
       )}
 
       {/* Navigation */}
-      <nav className="relative flex-1 space-y-0.5 overflow-y-auto py-3 px-2">
+      <nav aria-label="التنقل الرئيسي" className="relative flex-1 space-y-0.5 overflow-y-auto py-3 px-2">
         {menuItems.map((item, i) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
@@ -142,6 +142,8 @@ export function Sidebar({ activeTab, onTabChange }: SidebarProps) {
               <Button
                 variant="ghost"
                 onClick={() => onTabChange(item.id)}
+                aria-current={isActive ? "page" : undefined}
+                title={collapsed ? item.label : undefined}
                 className={cn(
                   "relative w-full gap-3 py-2.5 font-medium transition-all duration-200 group",
                   collapsed ? "justify-center px-2" : "justify-start px-3",
