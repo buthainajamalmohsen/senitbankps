@@ -510,7 +510,6 @@ export function SettingsPage() {
             </CardContent>
           </Card>
         </TabsContent>
-      </Tabs>
 
         {/* ─── Periods ─── */}
         <TabsContent value="periods" className="space-y-6">
@@ -609,6 +608,7 @@ export function SettingsPage() {
             </CardContent>
           </Card>
         </TabsContent>
+      </Tabs>
 
       {/* ─── Save Button ─── */}
       <div className="flex items-center justify-end gap-3">
