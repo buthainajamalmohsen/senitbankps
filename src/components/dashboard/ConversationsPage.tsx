@@ -1144,8 +1144,7 @@ export function ConversationsPage() {
           )}
         </div>
 
-        <ScrollArea className="h-[calc(100vh-420px)] pr-4 -mr-4">
-          <div className="grid gap-3">
+        <div className="grid gap-3">
             {loading ? (
               <div className="flex h-60 items-center justify-center">
                 <RefreshCw className="h-8 w-8 animate-spin text-primary opacity-50" />
@@ -1314,8 +1313,7 @@ export function ConversationsPage() {
                 </div>
               ))
             )}
-          </div>
-        </ScrollArea>
+        </div>
       </div>
 
       {/* View Conversation Dialog */}
