@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { RoleGate } from "@/components/RoleGate";
+import { useTranslation } from "react-i18next";
 import pibLogo from "@/assets/pib-logo.jpg";
 
 interface SidebarProps {
@@ -26,30 +27,32 @@ interface SidebarProps {
 }
 
 const menuItems = [
-  { id: "dashboard",     label: "لوحة المعلومات",    icon: LayoutDashboard, roles: ["admin", "manager", "employee"] },
-  { id: "conversations", label: "المحادثات",           icon: MessageSquare,   roles: ["admin", "manager", "employee"] },
-  { id: "settings",      label: "الإعدادات",           icon: Settings,        roles: ["admin", "manager", "employee"] },
-  { id: "analytics",     label: "التحليلات",           icon: BarChart3,       roles: ["admin", "manager"] },
-  { id: "evaluation",    label: "تقييم المحادثات",    icon: Brain,           roles: ["admin", "manager"] },
-  { id: "knowledge",     label: "قاعدة المعرفة",       icon: BookOpen,        roles: ["admin", "manager"] },
-  { id: "performance",   label: "أداء الموظفين",      icon: TrendingUp,      roles: ["admin", "manager"] },
-  { id: "alerts",        label: "التنبيهات",           icon: AlertTriangle,   roles: ["admin", "manager"] },
-  { id: "team",          label: "فريق العمل",          icon: Users,           roles: ["admin"] },
+  { id: "dashboard",     icon: LayoutDashboard, roles: ["admin", "manager", "employee"] },
+  { id: "conversations", icon: MessageSquare,   roles: ["admin", "manager", "employee"] },
+  { id: "settings",      icon: Settings,        roles: ["admin", "manager", "employee"] },
+  { id: "analytics",     icon: BarChart3,       roles: ["admin", "manager"] },
+  { id: "evaluation",    icon: Brain,           roles: ["admin", "manager"] },
+  { id: "knowledge",     icon: BookOpen,        roles: ["admin", "manager"] },
+  { id: "performance",   icon: TrendingUp,      roles: ["admin", "manager"] },
+  { id: "alerts",        icon: AlertTriangle,   roles: ["admin", "manager"] },
+  { id: "team",          icon: Users,           roles: ["admin"] },
 ] as const;
 
 type AppRole = "admin" | "manager" | "employee";
 
-const roleMeta: Record<string, { label: string; color: string; dot: string }> = {
-  admin:    { label: "مشرف عام",           color: "bg-red-500/20 text-red-300 border-red-500/30",       dot: "bg-red-400" },
-  manager:  { label: "مشرف فريق",          color: "bg-amber-500/20 text-amber-300 border-amber-500/30", dot: "bg-amber-400" },
-  employee: { label: "موظف خدمة عملاء",   color: "bg-emerald-500/20 text-emerald-300 border-emerald-500/30", dot: "bg-emerald-400" },
+const roleMeta: Record<string, { color: string; dot: string }> = {
+  admin:    { color: "bg-red-500/20 text-red-300 border-red-500/30",       dot: "bg-red-400" },
+  manager:  { color: "bg-amber-500/20 text-amber-300 border-amber-500/30", dot: "bg-amber-400" },
+  employee: { color: "bg-emerald-500/20 text-emerald-300 border-emerald-500/30", dot: "bg-emerald-400" },
 };
 
 export function Sidebar({ activeTab, onTabChange }: SidebarProps) {
   const [collapsed, setCollapsed] = useState(false);
   const { role, signOut, profile } = useAuth();
+  const { t } = useTranslation();
 
   const rm = role ? roleMeta[role] : null;
+  const roleLabel = role ? t(`roles.${role}`) : "";
 
   return (
     <aside
@@ -90,7 +93,7 @@ export function Sidebar({ activeTab, onTabChange }: SidebarProps) {
               <h1 className="text-base font-bold text-white tracking-wide">
                 Senti<span className="text-amber-400">Bank</span>
               </h1>
-              <p className="text-[10px] text-sidebar-foreground/50 leading-none mt-0.5">البنك الإسلامي الفلسطيني</p>
+              <p className="text-[10px] text-sidebar-foreground/50 leading-none mt-0.5">{t("common.bankName")}</p>
             </div>
           </div>
         ) : (
@@ -117,14 +120,14 @@ export function Sidebar({ activeTab, onTabChange }: SidebarProps) {
             </div>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold text-white leading-tight">
-                {profile?.full_name || "مستخدم"}
+                {profile?.full_name || t("roles.user")}
               </p>
               <span className={cn(
                 "mt-1 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium",
                 rm.color
               )}>
                 <Shield className="h-2.5 w-2.5" />
-                {rm.label}
+                {roleLabel}
               </span>
             </div>
           </div>
@@ -132,10 +135,11 @@ export function Sidebar({ activeTab, onTabChange }: SidebarProps) {
       )}
 
       {/* Navigation */}
-      <nav aria-label="التنقل الرئيسي" className="relative flex-1 space-y-0.5 overflow-y-auto py-3 px-2">
+      <nav aria-label={t("nav.mainNav")} className="relative flex-1 space-y-0.5 overflow-y-auto py-3 px-2">
         {menuItems.map((item, i) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
+          const label = t(`nav.${item.id}`);
 
           return (
             <RoleGate key={item.id} allowedRoles={item.roles as unknown as AppRole[]}>
@@ -143,7 +147,7 @@ export function Sidebar({ activeTab, onTabChange }: SidebarProps) {
                 variant="ghost"
                 onClick={() => onTabChange(item.id)}
                 aria-current={isActive ? "page" : undefined}
-                title={collapsed ? item.label : undefined}
+                title={collapsed ? label : undefined}
                 className={cn(
                   "relative w-full gap-3 py-2.5 font-medium transition-all duration-200 group",
                   collapsed ? "justify-center px-2" : "justify-start px-3",
@@ -172,7 +176,7 @@ export function Sidebar({ activeTab, onTabChange }: SidebarProps) {
                 )} />
 
                 {!collapsed && (
-                  <span className="transition-all duration-200 text-sm">{item.label}</span>
+                  <span className="transition-all duration-200 text-sm">{label}</span>
                 )}
 
                 {/* Active dot in collapsed mode */}
@@ -197,7 +201,7 @@ export function Sidebar({ activeTab, onTabChange }: SidebarProps) {
           )}
         >
           <LogOut className="h-4 w-4 shrink-0" />
-          {!collapsed && <span className="text-sm">تسجيل الخروج</span>}
+          {!collapsed && <span className="text-sm">{t("common.logout")}</span>}
         </Button>
 
         <Button
@@ -205,7 +209,7 @@ export function Sidebar({ activeTab, onTabChange }: SidebarProps) {
           size="sm"
           onClick={() => setCollapsed(!collapsed)}
           className="w-full justify-center text-sidebar-foreground/30 hover:text-sidebar-foreground/70 hover:bg-white/5 transition-all duration-200"
-          aria-label={collapsed ? "توسيع الشريط الجانبي" : "طي الشريط الجانبي"}
+          aria-label={collapsed ? t("nav.expand") : t("nav.collapse")}
         >
           {collapsed
             ? <ChevronLeft className="h-4 w-4 transition-transform duration-300" />

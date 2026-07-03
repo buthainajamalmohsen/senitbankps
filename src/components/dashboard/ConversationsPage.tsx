@@ -111,6 +111,10 @@ const statusColors: Record<string, string> = {
   resolved: "bg-muted text-muted-foreground",
 };
 
+// إزالة رمز التحكم TRANSFER لو تسرّب لنص رسالة قديمة مخزّنة (رمز تصعيد داخلي لا يُعرض للعميل)
+const sanitizeMessage = (text?: string) =>
+  (text || "").replace(/\bTRANSFER\b/g, "").replace(/\s{2,}/g, " ").trim();
+
 export function ConversationsPage() {
   const { user, role } = useAuth();
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -1177,10 +1181,10 @@ export function ConversationsPage() {
                   {/* Avatar Section with Status Ring */}
                   <div className="relative">
                     <div className={`flex h-14 w-14 items-center justify-center rounded-2xl font-black text-xl text-white transition-all duration-300 group-hover:scale-105 group-hover:rotate-1 ${conv.unreadCount > 0 ? 'pulse-ring' : ''} ${
-                      conv.sentiment === 'negative' ? 'bg-gradient-to-br from-red-500 to-red-700 shadow-lg shadow-red-900/40' :
-                      conv.status === 'active' ? 'bg-gradient-to-br from-emerald-500 to-emerald-700 shadow-lg shadow-emerald-900/40' :
-                      conv.status === 'resolved' ? 'bg-gradient-to-br from-sky-500 to-sky-700 shadow-lg shadow-sky-900/40' :
-                      'bg-gradient-to-br from-slate-500 to-slate-700 shadow-lg'
+                      conv.sentiment === 'negative' ? 'gradient-danger shadow-lg shadow-negative/30' :
+                      conv.status === 'active' ? 'gradient-primary shadow-lg shadow-primary/30' :
+                      conv.status === 'resolved' ? 'gradient-gold text-secondary-foreground shadow-lg shadow-secondary/30' :
+                      'bg-muted-foreground/70 shadow-lg'
                     }`}>
                       {conv.customerName.charAt(0)}
                     </div>
@@ -1219,7 +1223,7 @@ export function ConversationsPage() {
                     </div>
 
                     <p className="line-clamp-1 text-sm text-foreground/80 font-medium mb-2">
-                      {conv.lastMessage || "بدء محادثة جديدة..."}
+                      {sanitizeMessage(conv.lastMessage) || "بدء محادثة جديدة..."}
                     </p>
 
                     <div className="flex items-center gap-4 text-xs font-bold text-muted-foreground/70">
@@ -1243,8 +1247,8 @@ export function ConversationsPage() {
                         <span
                           title={`آخر رسالة: ${conv.metadata.current_sentiment === 'positive' ? 'إيجابية' : conv.metadata.current_sentiment === 'negative' ? 'سلبية' : 'محايدة'}`}
                           className={`text-xs rounded-full px-1.5 py-0.5 border font-medium ${
-                            conv.metadata.current_sentiment === 'positive' ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30' :
-                            conv.metadata.current_sentiment === 'negative' ? 'bg-red-500/15 text-red-400 border-red-500/30' :
+                            conv.metadata.current_sentiment === 'positive' ? 'bg-positive/15 text-positive border-positive/30' :
+                            conv.metadata.current_sentiment === 'negative' ? 'bg-negative/15 text-negative border-negative/30' :
                             'bg-muted text-muted-foreground border-border'
                           }`}
                         >
@@ -1417,7 +1421,7 @@ export function ConversationsPage() {
                     {!((msg.mediaType === 'image' || msg.mediaType === 'audio') &&
                       (msg.content === '[صورة]' || msg.content === '[رسالة صوتية]' || !msg.content.trim())
                     ) && (
-                        <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
+                        <p className="text-sm whitespace-pre-wrap">{sanitizeMessage(msg.content)}</p>
                       )}
                     <p className={`mt-1 text-xs ${msg.sender === "agent" ? "text-primary-foreground/70" : "text-muted-foreground"
                       }`}>
@@ -1452,7 +1456,7 @@ export function ConversationsPage() {
               </div>
               <p className="text-sm text-foreground/90"><strong>الملخص:</strong> {evaluationResult.summary}</p>
               {evaluationResult.strengths && evaluationResult.strengths.length > 0 && (
-                <p className="text-xs text-green-600 dark:text-green-400"><strong>نقاط القوة:</strong> {evaluationResult.strengths.join('، ')}</p>
+                <p className="text-xs text-positive"><strong>نقاط القوة:</strong> {evaluationResult.strengths.join('، ')}</p>
               )}
               {evaluationResult.improvements && evaluationResult.improvements.length > 0 && (
                 <p className="text-xs text-destructive"><strong>للتحسين:</strong> {evaluationResult.improvements.join('، ')}</p>
@@ -1471,7 +1475,7 @@ export function ConversationsPage() {
                 <button
                   key={idx}
                   onClick={() => setReplyMessage(suggestion)}
-                  className="text-xs bg-amber-50 text-amber-700 border border-amber-200 px-3 py-1.5 rounded-full hover:bg-amber-100 transition-colors duration-200"
+                  className="text-xs bg-secondary/10 text-foreground border border-secondary/30 px-3 py-1.5 rounded-full hover:bg-secondary/20 hover:border-secondary/50 transition-colors duration-200"
                 >
                   {suggestion}
                 </button>

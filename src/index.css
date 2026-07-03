@@ -145,7 +145,7 @@
 @layer base {
   * { @apply border-border; }
 
-  html { direction: rtl; }
+  /* Document direction (rtl/ltr) is managed at runtime by i18n (src/i18n) */
 
   body {
     @apply bg-background text-foreground font-sans antialiased;
@@ -556,14 +556,3 @@
   .card-hover:hover { transform: none !important; }
 }
 
-/* ══════════════════════════════════════════════════════════
-   GOOGLE TRANSLATE OVERRIDES
-══════════════════════════════════════════════════════════ */
-.goog-te-banner-frame,
-.goog-te-banner-frame.skiptranslate { display: none !important; visibility: hidden !important; }
-.goog-te-gadget-icon,
-.goog-te-gadget-simple { display: none !important; }
-html, body { top: 0px !important; position: static !important; }
-.goog-tooltip { display: none !important; }
-.goog-tooltip:hover { display: none !important; }
-.goog-text-highlight { background-color: transparent !important; border: none !important; box-shadow: none !important; }

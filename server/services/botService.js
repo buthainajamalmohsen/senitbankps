@@ -339,9 +339,10 @@ ${truncate(contextText, 1500)}
 
         const raw = (await aiService.generateRawCompletion(prompt) || '').trim();
 
-        // إشارة التصعيد: الرد فارغ، أو كلمة TRANSFER (وحدها أو ضمن رد قصير جداً)
+        // إشارة التصعيد: الرد فارغ، أو ظهور رمز التحكم TRANSFER في أي موضع من الرد
+        // (النموذج يكتبه بأحرف كبيرة كرمز مستقل — قد يأتي وحده أو في نهاية رد طويل)
         const wantsTransfer = !raw
-            || /^transfer\b/i.test(raw)
+            || /\bTRANSFER\b/.test(raw)
             || (raw.length < 25 && /transfer/i.test(raw));
 
         if (wantsTransfer) {
@@ -350,6 +351,9 @@ ${truncate(contextText, 1500)}
 
         // تنظيف أي بقايا تنسيق (أسوار كود أو JSON لو رجّعها بالغلط)
         let reply = raw.replace(/```[a-z]*/gi, '').replace(/```/g, '').trim();
+
+        // حماية أخيرة: إزالة رمز التحكم TRANSFER لو تسرّب داخل النص قبل الإرسال للعميل
+        reply = reply.replace(/\bTRANSFER\b/g, '').replace(/\s{2,}/g, ' ').trim();
         const jsonReply = reply.match(/"reply"\s*:\s*"([\s\S]*?)"\s*[},]/);
         if (jsonReply) reply = jsonReply[1].replace(/\\n/g, '\n').trim();
 

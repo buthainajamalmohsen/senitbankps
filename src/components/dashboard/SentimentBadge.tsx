@@ -11,23 +11,23 @@ interface SentimentBadgeProps {
 const sentimentConfig = {
   positive: {
     label: "إيجابي",
-    className: "bg-green-100 text-green-700 border-green-200",
-    dotClassName: "bg-green-500",
+    className: "bg-positive/12 text-positive border-positive/25",
+    dotClassName: "bg-positive",
   },
   neutral: {
     label: "محايد",
-    className: "bg-blue-100 text-blue-700 border-blue-200",
-    dotClassName: "bg-blue-500",
+    className: "bg-muted text-muted-foreground border-border",
+    dotClassName: "bg-muted-foreground",
   },
   negative: {
     label: "سلبي",
-    className: "bg-red-100 text-red-700 border-red-200",
-    dotClassName: "bg-red-500",
+    className: "bg-negative/12 text-negative border-negative/25",
+    dotClassName: "bg-negative",
   },
   processing: {
     label: "محايد",
-    className: "bg-blue-100 text-blue-700 border-blue-200 animate-pulse",
-    dotClassName: "bg-blue-500",
+    className: "bg-muted text-muted-foreground border-border animate-pulse",
+    dotClassName: "bg-muted-foreground",
   },
 };
 

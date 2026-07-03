@@ -9,26 +9,29 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Loader2, AlertCircle, CheckCircle, Mail, Lock, User, Brain, BarChart3, MessageSquare, Shield, Eye, EyeOff } from "lucide-react";
 import pibLogo from "@/assets/pib-logo-official.jpg";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 
-const emailSchema = z.string()
-  .email("البريد الإلكتروني غير صالح")
-  .refine(e => e.toLowerCase().endsWith('@pib.ps'), {
-    message: "يجب أن يكون بريدك من نطاق @pib.ps فقط"
-  });
-const passwordSchema = z.string().min(6, "كلمة المرور يجب أن تكون 6 أحرف على الأقل");
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
-
-const features = [
-  { icon: Brain,        label: "ذكاء اصطناعي متقدم",     desc: "تحليل المشاعر بنماذج AraBERT و CAMeL-BERT" },
-  { icon: MessageSquare, label: "واتساب مباشر",            desc: "تكامل مع WhatsApp Cloud API في الوقت الفعلي"  },
-  { icon: BarChart3,    label: "تحليلات معمّقة",           desc: "لوحة بيانات شاملة لأداء الفريق"              },
-  { icon: Shield,       label: "أمان مؤسسي",              desc: "صلاحيات متعددة المستويات ومراقبة الاحتيال"    },
-];
 
 export default function Auth() {
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const { user, profile, loading: authLoading, signIn, signUp } = useAuth();
+
+  const emailSchema = z.string()
+    .email(t("auth.errors.invalidEmail"))
+    .refine(e => e.toLowerCase().endsWith('@pib.ps'), {
+      message: t("auth.errors.domainOnly")
+    });
+  const passwordSchema = z.string().min(6, t("auth.errors.shortPassword"));
+
+  const features = [
+    { icon: Brain,         label: t("auth.features.aiTitle"),        desc: t("auth.features.aiDesc") },
+    { icon: MessageSquare, label: t("auth.features.waTitle"),        desc: t("auth.features.waDesc") },
+    { icon: BarChart3,     label: t("auth.features.analyticsTitle"), desc: t("auth.features.analyticsDesc") },
+    { icon: Shield,        label: t("auth.features.securityTitle"),  desc: t("auth.features.securityDesc") },
+  ];
 
   const [activeTab, setActiveTab] = useState<"login" | "signup">("login");
   const [isLoading, setIsLoading] = useState(false);
@@ -51,7 +54,7 @@ export default function Auth() {
     if (!user || authLoading) return;
     if (!profile) return; // انتظار تحميل الـ profile
     if (profile.status === 'pending') navigate("/pending-approval");
-    else if (profile.status === 'rejected') setError("تم رفض طلب تسجيلك. تواصل مع المسؤول لمزيد من المعلومات.");
+    else if (profile.status === 'rejected') setError(t("auth.errors.rejected"));
     else navigate("/admin");
   }, [user, authLoading, profile, navigate]);
 
@@ -68,8 +71,8 @@ export default function Auth() {
     const { error } = await signIn(loginEmail, loginPassword);
     setIsLoading(false);
     if (error) {
-      if (error.message.includes("Invalid login credentials")) setError("البريد الإلكتروني أو كلمة المرور غير صحيحة");
-      else if (error.message.includes("Email not confirmed")) setError("يرجى تأكيد بريدك الإلكتروني أولاً");
+      if (error.message.includes("Invalid login credentials")) setError(t("auth.errors.invalidCredentials"));
+      else if (error.message.includes("Email not confirmed")) setError(t("auth.errors.emailNotConfirmed"));
       else setError(error.message);
     }
   };
@@ -78,7 +81,7 @@ export default function Auth() {
     e.preventDefault();
     setError(null);
     setSuccess(null);
-    if (!signupFullName.trim()) { setError("يرجى إدخال الاسم الكامل"); return; }
+    if (!signupFullName.trim()) { setError(t("auth.errors.enterName")); return; }
     try {
       emailSchema.parse(signupEmail);
       passwordSchema.parse(signupPassword);
@@ -89,7 +92,7 @@ export default function Auth() {
     const { error } = await signUp(signupEmail, signupPassword, signupFullName);
     if (error) {
       setIsLoading(false);
-      setError(error.message.includes("already registered") ? "هذا البريد الإلكتروني مسجل بالفعل" : error.message);
+      setError(error.message.includes("already registered") ? t("auth.errors.alreadyRegistered") : error.message);
     } else {
       // إشعار المسؤول (silent — لا نوقف التسجيل لو تعطّل)
       fetch(`${API_URL}/api/admin/notify-registration`, {
@@ -98,7 +101,7 @@ export default function Auth() {
         body: JSON.stringify({ name: signupFullName, email: signupEmail })
       }).catch(() => {});
       setIsLoading(false);
-      setSuccess("تم إرسال طلبك! سيقوم المسؤول بمراجعته والرد عليك قريباً.");
+      setSuccess(t("auth.signupSuccess"));
       setSignupEmail(""); setSignupPassword(""); setSignupFullName("");
     }
   };
@@ -111,7 +114,7 @@ export default function Auth() {
             <div className="h-16 w-16 rounded-full border-4 border-primary/20 animate-spin border-t-primary" />
             <img src={pibLogo} alt="PIB" className="absolute inset-0 m-auto h-8 w-8 object-contain" />
           </div>
-          <p className="text-sm text-muted-foreground">جاري التحميل...</p>
+          <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
         </div>
       </div>
     );
@@ -159,7 +162,7 @@ export default function Auth() {
               <h1 className="text-2xl font-black text-white tracking-wide">
                 Senti<span className="text-amber-400">Bank</span>
               </h1>
-              <p className="text-sm text-white/60">Palestine Islamic Bank · نظام الذكاء الاصطناعي</p>
+              <p className="text-sm text-white/60">{t("common.bankName")}</p>
             </div>
           </div>
 
@@ -170,17 +173,17 @@ export default function Auth() {
               mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6"
             )}>
               <p className="text-sm font-semibold uppercase tracking-[0.2em] text-amber-400/80 mb-3">
-                منصة تحليل مشاعر العملاء
+                {t("auth.tagline")}
               </p>
               <h2 className="text-4xl xl:text-5xl font-black text-white leading-tight">
-                خدمة عملاء<br />
+                {t("auth.heroLine1")}<br />
                 <span className="text-transparent bg-clip-text"
                   style={{ backgroundImage: "linear-gradient(135deg, hsl(38,80%,65%) 0%, hsl(45,90%,72%) 100%)" }}>
-                  أذكى وأسرع
+                  {t("auth.heroLine2")}
                 </span>
               </h2>
               <p className="mt-4 text-base text-white/60 leading-relaxed max-w-sm">
-                منصة الذكاء الاصطناعي المتخصصة لتحليل مشاعر عملاء البنك الإسلامي الفلسطيني باللهجة الفلسطينية.
+                {t("auth.heroDesc")}
               </p>
             </div>
 
@@ -214,7 +217,7 @@ export default function Auth() {
           )}>
             <div className="inline-flex items-center gap-2 rounded-full bg-white/8 px-4 py-2 ring-1 ring-white/12">
               <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse-subtle" />
-              <span className="text-xs text-white/60">النظام يعمل · جميع الخدمات متاحة</span>
+              <span className="text-xs text-white/60">{t("auth.systemOnline")}</span>
             </div>
           </div>
         </div>
@@ -233,7 +236,7 @@ export default function Auth() {
           <img src={pibLogo} alt="PIB Logo" className="h-14 w-14 rounded-xl object-contain ring-2 ring-primary/20" />
           <div className="text-center">
             <h1 className="text-xl font-black gradient-text">SentiBank</h1>
-            <p className="text-xs text-muted-foreground">البنك الإسلامي الفلسطيني</p>
+            <p className="text-xs text-muted-foreground">{t("common.bankName")}</p>
           </div>
         </div>
 
@@ -244,12 +247,10 @@ export default function Auth() {
           {/* Heading */}
           <div className="mb-8 text-right">
             <h2 className="text-2xl font-black text-foreground">
-              {activeTab === "login" ? "مرحباً بعودتك" : "إنشاء حساب جديد"}
+              {activeTab === "login" ? t("auth.welcomeBack") : t("auth.createAccount")}
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              {activeTab === "login"
-                ? "سجّل دخولك للوصول إلى لوحة التحكم"
-                : "أدخل بياناتك لإنشاء حسابك"}
+              {activeTab === "login" ? t("auth.loginSubtitle") : t("auth.signupSubtitle")}
             </p>
           </div>
 
@@ -266,7 +267,7 @@ export default function Auth() {
                     : "text-muted-foreground hover:text-foreground"
                 )}
               >
-                {tab === "login" ? "تسجيل الدخول" : "حساب جديد"}
+                {tab === "login" ? t("auth.tabLogin") : t("auth.tabSignup")}
               </button>
             ))}
           </div>
@@ -275,7 +276,7 @@ export default function Auth() {
           {activeTab === "login" && (
             <form onSubmit={handleLogin} className="space-y-4">
               <div className="space-y-1.5">
-                <Label htmlFor="login-email" className="text-sm font-medium">البريد الإلكتروني</Label>
+                <Label htmlFor="login-email" className="text-sm font-medium">{t("auth.email")}</Label>
                 <div className="relative">
                   <Mail className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input
@@ -293,7 +294,7 @@ export default function Auth() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="login-password" className="text-sm font-medium">كلمة المرور</Label>
+                <Label htmlFor="login-password" className="text-sm font-medium">{t("auth.password")}</Label>
                 <div className="relative">
                   <Lock className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input
@@ -310,7 +311,7 @@ export default function Auth() {
                   <button
                     type="button"
                     onClick={() => setShowLoginPw(v => !v)}
-                    aria-label={showLoginPw ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
+                    aria-label={showLoginPw ? t("auth.hidePassword") : t("auth.showPassword")}
                     className="absolute left-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-muted-foreground transition-colors hover:text-foreground"
                   >
                     {showLoginPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -338,9 +339,9 @@ export default function Auth() {
                 {isLoading ? (
                   <span className="flex items-center gap-2">
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    جاري الدخول...
+                    {t("auth.loggingIn")}
                   </span>
-                ) : "دخول"}
+                ) : t("auth.loginButton")}
               </Button>
             </form>
           )}
@@ -349,14 +350,14 @@ export default function Auth() {
           {activeTab === "signup" && (
             <form onSubmit={handleSignup} className="space-y-4">
               <div className="space-y-1.5">
-                <Label htmlFor="signup-name" className="text-sm font-medium">الاسم الكامل</Label>
+                <Label htmlFor="signup-name" className="text-sm font-medium">{t("auth.fullName")}</Label>
                 <div className="relative">
                   <User className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input
                     id="signup-name"
                     type="text"
                     autoComplete="name"
-                    placeholder="محمد أحمد"
+                    placeholder={t("auth.fullName")}
                     value={signupFullName}
                     onChange={e => setSignupFullName(e.target.value)}
                     required
@@ -366,7 +367,7 @@ export default function Auth() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="signup-email" className="text-sm font-medium">البريد الإلكتروني</Label>
+                <Label htmlFor="signup-email" className="text-sm font-medium">{t("auth.email")}</Label>
                 <div className="relative">
                   <Mail className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input
@@ -384,7 +385,7 @@ export default function Auth() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="signup-password" className="text-sm font-medium">كلمة المرور</Label>
+                <Label htmlFor="signup-password" className="text-sm font-medium">{t("auth.password")}</Label>
                 <div className="relative">
                   <Lock className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input
@@ -401,13 +402,13 @@ export default function Auth() {
                   <button
                     type="button"
                     onClick={() => setShowSignupPw(v => !v)}
-                    aria-label={showSignupPw ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
+                    aria-label={showSignupPw ? t("auth.hidePassword") : t("auth.showPassword")}
                     className="absolute left-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-muted-foreground transition-colors hover:text-foreground"
                   >
                     {showSignupPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
-                <p className="text-xs text-muted-foreground">6 أحرف على الأقل · يُفضّل مزج الأحرف والأرقام</p>
+                <p className="text-xs text-muted-foreground">{t("auth.passwordHint")}</p>
               </div>
 
               {error && (
@@ -437,16 +438,16 @@ export default function Auth() {
                 {isLoading ? (
                   <span className="flex items-center gap-2">
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    جاري الإنشاء...
+                    {t("auth.signingUp")}
                   </span>
-                ) : "إنشاء الحساب"}
+                ) : t("auth.signupButton")}
               </Button>
             </form>
           )}
 
           {/* Footer */}
           <p className="mt-8 text-center text-xs text-muted-foreground/60">
-            © 2026 البنك الإسلامي الفلسطيني · جميع الحقوق محفوظة
+            {t("auth.copyright")}
           </p>
         </div>
       </div>

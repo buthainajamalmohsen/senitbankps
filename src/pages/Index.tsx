@@ -35,22 +35,10 @@ import { PeakHoursChart } from "@/components/dashboard/PeakHoursChart";
 import { ResolutionRateChart } from "@/components/dashboard/ResolutionRateChart";
 import { EmployeeEvaluationList } from "@/components/dashboard/EmployeeEvaluationList";
 import { ManagerPeriodicReports } from "@/components/dashboard/ManagerPeriodicReports";
-
-
-
-const tabTitles: Record<string, { title: string; subtitle: string }> = {
-  dashboard: { title: "لوحة المعلومات", subtitle: "نظرة عامة على أداء خدمة العملاء" },
-  conversations: { title: "المحادثات", subtitle: "إدارة محادثات العملاء" },
-  analytics: { title: "التحليلات", subtitle: "تحليل البيانات والاتجاهات" },
-  evaluation: { title: "تقييم المحادثات", subtitle: "تقييم جودة المحادثات بالذكاء الاصطناعي" },
-  knowledge: { title: "قاعدة المعرفة", subtitle: "إدارة معرفة المساعد الآلي ومزامنة موقع البنك" },
-  performance: { title: "أداء الموظفين", subtitle: "متابعة أداء فريق العمل" },
-  alerts: { title: "التنبيهات", subtitle: "التنبيهات والإشعارات الذكية" },
-  team: { title: "فريق العمل", subtitle: "إدارة فريق خدمة العملاء" },
-  settings: { title: "الإعدادات", subtitle: "إعدادات النظام" },
-};
+import { useTranslation } from "react-i18next";
 
 const Index = () => {
+  const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState("dashboard");
   const [stats, setStats] = useState({
     totalMessages: 0,
@@ -64,7 +52,7 @@ const Index = () => {
   });
   const [sentimentData, setSentimentData] = useState<any[]>([]);
   const [recentAlerts, setRecentAlerts] = useState<any[]>([]);
-  const currentTabInfo = tabTitles[activeTab] || tabTitles.dashboard;
+  const currentTabInfo = { title: t(`tabs.${activeTab}.title`), subtitle: t(`tabs.${activeTab}.subtitle`) };
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -260,11 +248,12 @@ const Index = () => {
 };
 
 function DashboardContent({ stats, recentAlerts, sentimentData }: { stats: any; recentAlerts: any[]; sentimentData: any[] }) {
+  const { t, i18n } = useTranslation();
   const now = new Date();
   const hour = now.getHours();
-  const greeting = hour < 12 ? "صباح الخير" : hour < 18 ? "مساء الخير" : "مساء النور";
+  const greeting = hour < 12 ? t("dashboard.greetingMorning") : hour < 18 ? t("dashboard.greetingEvening") : t("dashboard.greetingNight");
   const GreetingIcon = hour < 12 ? Sun : hour < 18 ? Sunset : Moon;
-  const dateStr = now.toLocaleDateString('ar-EG', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  const dateStr = now.toLocaleDateString(i18n.language === "en" ? "en-US" : "ar-EG", { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
 
   return (
     <div className="space-y-6">
@@ -282,12 +271,12 @@ function DashboardContent({ stats, recentAlerts, sentimentData }: { stats: any; 
               <GreetingIcon className="h-4 w-4 text-amber-300" aria-hidden="true" />
               {greeting}
             </p>
-            <h2 className="text-2xl font-black text-white tracking-tight">لوحة معلومات SentiBank AI</h2>
+            <h2 className="text-2xl font-black text-white tracking-tight">{t("dashboard.heroTitle")}</h2>
             <p className="text-white/55 text-sm mt-1">{dateStr}</p>
           </div>
           <div className="flex items-center gap-2.5 bg-emerald-500/20 border border-emerald-400/30 rounded-2xl px-4 py-2.5">
             <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 flex-shrink-0 animate-pulse" />
-            <span className="text-emerald-300 text-sm font-bold">النظام يعمل بشكل طبيعي</span>
+            <span className="text-emerald-300 text-sm font-bold">{t("dashboard.systemHealthy")}</span>
           </div>
         </div>
       </div>
@@ -295,31 +284,31 @@ function DashboardContent({ stats, recentAlerts, sentimentData }: { stats: any; 
       {/* KPI Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 text-right">
         <KPICard
-          title="إجمالي الرسائل اليوم"
+          title={t("dashboard.kpiMessages")}
           value={stats.totalMessages}
-          subtitle="محادثة نشطة"
+          subtitle={t("dashboard.kpiMessagesSub")}
           icon={MessageSquare}
           trend={{ value: Math.abs(stats.totalMessagesTrend), isPositive: stats.totalMessagesTrend >= 0 }}
         />
         <KPICard
-          title="معدل رضا العملاء"
+          title={t("dashboard.kpiSatisfaction")}
           value={`${stats.satisfaction}%`}
-          subtitle="الأسبوع الحالي"
+          subtitle={t("dashboard.kpiSatisfactionSub")}
           icon={TrendingUp}
           trend={{ value: stats.satisfactionTrend, isPositive: true }}
           variant="positive"
         />
         <KPICard
-          title="متوسط وقت الاستجابة"
+          title={t("dashboard.kpiResponseTime")}
           value={stats.avgResponseTime}
-          subtitle="دقيقة"
+          subtitle={t("dashboard.kpiResponseTimeSub")}
           icon={Clock}
           trend={{ value: Math.abs(stats.avgResponseTimeTrend), isPositive: stats.avgResponseTimeTrend <= 0 }}
         />
         <KPICard
-          title="الحالات الحرجة"
+          title={t("dashboard.kpiCritical")}
           value={stats.criticalCases}
-          subtitle="تحتاج متابعة"
+          subtitle={t("dashboard.kpiCriticalSub")}
           icon={AlertTriangle}
           trend={{ value: Math.abs(stats.criticalCasesTrend), isPositive: stats.criticalCasesTrend <= 0 }}
           variant="danger"
@@ -340,8 +329,8 @@ function DashboardContent({ stats, recentAlerts, sentimentData }: { stats: any; 
           <div className="border-b border-border px-5 py-4 flex items-center gap-3 bg-gradient-to-l from-primary/5 to-transparent">
             <div className="h-2 w-2 rounded-full bg-primary animate-pulse" />
             <div>
-              <h3 className="text-base font-bold">الرسائل الأخيرة</h3>
-              <p className="text-xs text-muted-foreground mt-0.5">آخر المحادثات الواردة</p>
+              <h3 className="text-base font-bold">{t("dashboard.recentMessages")}</h3>
+              <p className="text-xs text-muted-foreground mt-0.5">{t("dashboard.recentMessagesSub")}</p>
             </div>
           </div>
           <div className="space-y-2 p-4">

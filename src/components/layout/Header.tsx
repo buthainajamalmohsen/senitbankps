@@ -14,7 +14,8 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useNotifications } from "@/hooks/useNotifications";
 import { formatDistanceToNow } from "date-fns";
-import { ar } from "date-fns/locale";
+import { ar, enUS } from "date-fns/locale";
+import { useTranslation } from "react-i18next";
 
 interface HeaderProps {
   title: string;
@@ -26,12 +27,14 @@ export function Header({ title, subtitle, onTabChange }: HeaderProps) {
   const navigate = useNavigate();
   const { profile, role } = useAuth();
   const { notifications, unreadCount, markAsRead, markAllAsRead, loading } = useNotifications();
+  const { t, i18n } = useTranslation();
+  const dateLocale = i18n.language === "en" ? enUS : ar;
 
   const getRoleLabel = () => {
     switch (role) {
-      case "admin": return "مشرف عام";
-      case "manager": return "مدير";
-      case "employee": return "موظف";
+      case "admin": return t("roles.admin");
+      case "manager": return t("roles.manager");
+      case "employee": return t("roles.employee");
       default: return "";
     }
   };
@@ -48,27 +51,7 @@ export function Header({ title, subtitle, onTabChange }: HeaderProps) {
   };
 
   const toggleLanguage = () => {
-    const html = document.documentElement;
-    const isArabic = html.lang === 'ar' || html.dir === 'rtl';
-    const newLang = isArabic ? 'en' : 'ar';
-    const newDir = isArabic ? 'ltr' : 'rtl';
-
-    // Set doc attributes
-    html.dir = newDir;
-    html.lang = newLang;
-
-    // Set translation cookie to force Google Translate
-    document.cookie = `googtrans=/ar/${newLang}; path=/`;
-    document.cookie = `googtrans=/ar/${newLang}; path=/; domain=${window.location.hostname}`;
-
-    // Trigger translation through the invisible combo box
-    const select = document.querySelector('.goog-te-combo') as HTMLSelectElement;
-    if (select) {
-      select.value = newLang;
-      select.dispatchEvent(new Event('change'));
-    } else {
-      window.location.reload();
-    }
+    i18n.changeLanguage(i18n.language === "ar" ? "en" : "ar");
   };
 
   return (
@@ -90,22 +73,25 @@ export function Header({ title, subtitle, onTabChange }: HeaderProps) {
           <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             type="search"
-            aria-label="بحث في المحادثات"
-            placeholder="بحث في المحادثات..."
-            className="w-[240px] pr-9 text-sm"
+            aria-label={t("header.searchAria")}
+            placeholder={t("header.searchPlaceholder")}
+            className="w-[240px] pr-9 ps-9 text-sm"
           />
         </div>
 
-        {/* Translation Icon */}
+        {/* Language switcher */}
         <Button
           variant="ghost"
-          size="icon"
-          className="group/lang relative"
+          size="sm"
+          className="group/lang relative gap-1.5 px-2.5"
           onClick={toggleLanguage}
-          title="تبديل اللغة English / عربي"
-          aria-label="تبديل اللغة بين الإنجليزية والعربية"
+          title={t("language.toggle")}
+          aria-label={t("language.toggle")}
         >
           <Languages className="h-5 w-5 text-muted-foreground group-hover/lang:text-primary transition-colors" />
+          <span className="text-xs font-bold text-muted-foreground group-hover/lang:text-primary transition-colors">
+            {i18n.language === "ar" ? "EN" : "ع"}
+          </span>
         </Button>
 
         {/* Notifications */}
@@ -186,7 +172,7 @@ export function Header({ title, subtitle, onTabChange }: HeaderProps) {
                         <p className="text-xs text-muted-foreground">
                           {formatDistanceToNow(new Date(notification.created_at), {
                             addSuffix: true,
-                            locale: ar,
+                            locale: dateLocale,
                           })}
                         </p>
                       </div>
