@@ -26,3 +26,36 @@ dist-ssr
 .env
 .env.*
 !.env.example
+
+# ── Secrets (في أي مجلد) ──
+**/.env
+!**/.env.example
+
+# ── بيانات العملاء وملفات التدريب — لا تُرفع أبداً ──
+PIB_WhatsApp_Dataset.csv
+processed_conversations.json
+fine_tuned_pib_model/
+results/
+__pycache__/
+*.pyc
+*.safetensors
+*.joblib
+*.pt
+*.pth
+
+# ── ملفات تشغيل ولوقات مؤقتة ──
+ngrok.exe
+*.exe
+classify_*.txt
+classify_api_log*.txt
+server_*.txt
+frontend_*.txt
+tunnel*.txt
+ngrok_*.txt
+new_tunnel*.txt
+v14_*.log
+test.txt
+1.1.0
+eslint.log
+vite.config.ts.timestamp-*.mjs
+scratch_*.txt
