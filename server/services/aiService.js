@@ -564,6 +564,7 @@ module.exports = {
     generateSuggestedReplies,
     generateAutoReply,
     generateRawCompletion,
-    sendBotEscalationNotification
+    sendBotEscalationNotification,
+    sendNotification
 };
 

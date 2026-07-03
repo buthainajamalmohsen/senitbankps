@@ -66,6 +66,7 @@
     "kpiMessagesSub": "active conversations",
     "kpiSatisfaction": "Customer Satisfaction",
     "kpiSatisfactionSub": "This week",
+    "kpiSatisfactionReal": "From real customer ratings",
     "kpiResponseTime": "Avg. Response Time",
     "kpiResponseTimeSub": "minutes",
     "kpiCritical": "Critical Cases",

@@ -32,6 +32,12 @@ import {
   Bot,
   Tag,
   Check,
+  ThumbsUp,
+  ThumbsDown,
+  Plus,
+  Trash2,
+  Save,
+  Pencil,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -69,6 +75,7 @@ import { toast } from "sonner";
 interface Message {
   id: string;
   sender: "customer" | "agent";
+  senderName?: string;
   content: string;
   time: string;
   mediaType?: string;
@@ -76,6 +83,9 @@ interface Message {
   mediaUrl?: string;
   transcription?: string;
 }
+
+const BOT_SENDER_NAME = "🤖 المساعد الآلي";
+const isBotMessage = (m: Message) => m.sender === "agent" && m.senderName === BOT_SENDER_NAME;
 
 interface Conversation {
   id: string;
@@ -143,6 +153,14 @@ export function ConversationsPage() {
   const [teamMembers, setTeamMembers] = useState<string[]>([]);
   const [isEvaluating, setIsEvaluating] = useState(false);
   const [evaluationResult, setEvaluationResult] = useState<any>(null);
+  const [botVotes, setBotVotes] = useState<Record<string, 'up' | 'down'>>({});
+
+  // قوالب الردود الجاهزة
+  interface CannedTemplate { id: string; title: string; text: string }
+  const [cannedTemplates, setCannedTemplates] = useState<CannedTemplate[]>([]);
+  const [isTemplatesDialogOpen, setIsTemplatesDialogOpen] = useState(false);
+  const [editTemplates, setEditTemplates] = useState<CannedTemplate[]>([]);
+  const [savingTemplates, setSavingTemplates] = useState(false);
   const [suggestedReplies, setSuggestedReplies] = useState<string[]>([]);
   const [isSuggesting, setIsSuggesting] = useState(false);
   const [sessionToken, setSessionToken] = useState<string>("");
@@ -229,7 +247,7 @@ export function ConversationsPage() {
       const [{ data }, { data: convData }] = await Promise.all([
         supabase
           .from('conversation_messages' as any)
-          .select('id, content, sender_type, sent_at, media_type, media_id, media_url, transcription')
+          .select('id, content, sender_type, sender_name, sent_at, media_type, media_id, media_url, transcription')
           .eq('conversation_id', convId)
           .order('sent_at', { ascending: true }),
         supabase
@@ -254,6 +272,7 @@ export function ConversationsPage() {
         const messages: Message[] = (data as any[]).map((m: any) => ({
           id: m.id,
           sender: m.sender_type === 'customer' ? 'customer' : 'agent',
+          senderName: m.sender_name,
           content: m.content,
           mediaType: m.media_type,
           mediaId: m.media_id,
@@ -303,6 +322,7 @@ export function ConversationsPage() {
     const formattedMsg: Message = {
       id: newMsg.id,
       sender: newMsg.sender_type === 'customer' ? 'customer' : 'agent',
+      senderName: newMsg.sender_name,
       content: newMsg.content,
       mediaType: newMsg.media_type,
       mediaId: newMsg.media_id,
@@ -571,7 +591,7 @@ export function ConversationsPage() {
 
       let query = supabase
         .from('conversations' as any)
-        .select('id, customer_name, customer_phone, channel, sentiment, status, category, metadata, user_id, created_at, bot_enabled, bot_escalated, conversation_messages(id, content, sender_type, sent_at, media_type, media_id, media_url, transcription)')
+        .select('id, customer_name, customer_phone, channel, sentiment, status, category, metadata, user_id, created_at, bot_enabled, bot_escalated, conversation_messages(id, content, sender_type, sender_name, sent_at, media_type, media_id, media_url, transcription)')
         .order('created_at', { ascending: false })
         .limit(100);
 
@@ -608,6 +628,7 @@ export function ConversationsPage() {
           const messages = sortedMsgs.map((m: any) => ({
             id: m.id,
             sender: m.sender_type === 'customer' ? 'customer' : 'agent',
+            senderName: m.sender_name,
             content: m.content,
             mediaType: m.media_type,
             mediaId: m.media_id,
@@ -716,6 +737,13 @@ export function ConversationsPage() {
     setSelectedConversation(conv);
     setEvaluationResult(null); // Clear previous evaluation
     setSuggestedReplies([]); // Clear previous suggestions
+    // تحميل تقييمات ردود البوت المحفوظة سابقاً
+    const savedFeedback = conv.metadata?.bot_feedback || {};
+    const votes: Record<string, 'up' | 'down'> = {};
+    Object.entries(savedFeedback).forEach(([msgId, fb]: [string, any]) => {
+      if (fb?.vote === 'up' || fb?.vote === 'down') votes[msgId] = fb.vote;
+    });
+    setBotVotes(votes);
     setIsViewDialogOpen(true);
     // Mark as read
     setConversations(prev =>
@@ -835,6 +863,84 @@ export function ConversationsPage() {
     }
   };
 
+  // جلب قوالب الردود الجاهزة
+  useEffect(() => {
+    if (!sessionToken) return;
+    (async () => {
+      try {
+        const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+        const res = await fetch(`${API_URL}/api/canned-responses`, {
+          headers: { 'Authorization': `Bearer ${sessionToken}` }
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setCannedTemplates(data.templates || []);
+        }
+      } catch { /* silent */ }
+    })();
+  }, [sessionToken]);
+
+  // تعبئة القالب في حقل الرد مع استبدال اسم العميل
+  const applyTemplate = (tpl: { text: string }) => {
+    const name = selectedConversation?.customerName?.trim() || '';
+    const displayName = name && !/^\+?\d+$/.test(name) ? name.split(' ')[0] : 'عزيزي العميل';
+    setReplyMessage(tpl.text.replace(/\{اسم_العميل\}/g, displayName));
+  };
+
+  const openTemplatesManager = () => {
+    setEditTemplates(cannedTemplates.map(t => ({ ...t })));
+    setIsTemplatesDialogOpen(true);
+  };
+
+  const saveTemplates = async () => {
+    setSavingTemplates(true);
+    try {
+      const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+      const res = await fetch(`${API_URL}/api/canned-responses`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${sessionToken}`
+        },
+        body: JSON.stringify({ templates: editTemplates })
+      });
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      setCannedTemplates(data.templates || []);
+      setIsTemplatesDialogOpen(false);
+      toast.success("تم حفظ قوالب الردود");
+    } catch {
+      toast.error("فشل حفظ القوالب");
+    } finally {
+      setSavingTemplates(false);
+    }
+  };
+
+  // تقييم رد البوت 👍/👎 — يُحفظ في metadata لتحسين قاعدة المعرفة
+  const handleBotFeedback = async (messageId: string, vote: 'up' | 'down') => {
+    if (!selectedConversation) return;
+    const prev = botVotes[messageId];
+    setBotVotes(v => ({ ...v, [messageId]: vote })); // تحديث متفائل
+
+    try {
+      const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+      const { data: { session } } = await supabase.auth.getSession();
+      const res = await fetch(`${API_URL}/api/messages/${messageId}/bot-feedback`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session?.access_token}`
+        },
+        body: JSON.stringify({ conversationId: selectedConversation.id, vote })
+      });
+      if (!res.ok) throw new Error();
+      toast.success(vote === 'up' ? "شكراً! سُجّل التقييم الإيجابي" : "سُجّل — سيُراجَع الرد لتحسين المساعد");
+    } catch {
+      setBotVotes(v => (prev ? { ...v, [messageId]: prev } : (({ [messageId]: _, ...rest }) => rest)(v)));
+      toast.error("تعذّر حفظ التقييم");
+    }
+  };
+
   const handleAssignAgent = (conv: Conversation) => {
     setSelectedConversation(conv);
     setSelectedAgent(conv.assignedTo);
@@ -915,6 +1021,20 @@ export function ConversationsPage() {
         )
       );
       toast.success("تم تحديد المحادثة كمحلولة");
+
+      // إرسال استبيان رضا العميل (CSAT) — لا يوقف العملية لو فشل
+      try {
+        const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+        const { data: { session } } = await supabase.auth.getSession();
+        const res = await fetch(`${API_URL}/api/conversations/${conv.id}/csat-request`, {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${session?.access_token}` }
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.sent) toast.info("📊 أُرسل استبيان تقييم الخدمة للعميل");
+        }
+      } catch { /* silent — الاستبيان تحسين وليس شرطاً */ }
     } catch (err: any) {
       toast.error(err.message || "فشل التحديث");
     }
@@ -1211,6 +1331,41 @@ export function ConversationsPage() {
                           {(conv.category === 'احتيال' || conv.metadata?.is_fraud) && (
                             <Badge className="h-5 px-2 bg-red-600 text-[10px] font-bold border-none shadow-sm shadow-red-500/20">احتيال</Badge>
                           )}
+                          {conv.metadata?.csat_score && (
+                            <Badge
+                              title={`تقييم العميل: ${conv.metadata.csat_score}/5`}
+                              className={`h-5 gap-0.5 px-2 text-[10px] font-bold border-none shadow-sm ${
+                                conv.metadata.csat_score >= 4 ? 'bg-positive text-positive-foreground' :
+                                conv.metadata.csat_score === 3 ? 'bg-secondary text-secondary-foreground' :
+                                'bg-negative text-negative-foreground'
+                              }`}
+                            >
+                              <Star className="h-2.5 w-2.5 fill-current" aria-hidden="true" />
+                              {conv.metadata.csat_score}/5
+                            </Badge>
+                          )}
+                          {(() => {
+                            // مؤشر SLA: آخر رسالة من العميل بلا رد في محادثة نشطة
+                            if (conv.status === 'resolved') return null;
+                            const last = conv.messages[conv.messages.length - 1];
+                            if (!last || last.sender !== 'customer') return null;
+                            const waitedMin = Math.floor((currentTime - conv.lastMessageAt) / 60000);
+                            if (waitedMin < 5) return null;
+                            const isCritical = waitedMin >= 15;
+                            return (
+                              <Badge
+                                title={`العميل بانتظار الرد منذ ${waitedMin} دقيقة`}
+                                className={`h-5 gap-1 px-2 text-[10px] font-bold border-none shadow-sm ${
+                                  isCritical
+                                    ? 'bg-negative text-negative-foreground animate-pulse-subtle'
+                                    : 'bg-secondary text-secondary-foreground'
+                                }`}
+                              >
+                                <Clock className="h-2.5 w-2.5" aria-hidden="true" />
+                                بلا رد {waitedMin} د
+                              </Badge>
+                            );
+                          })()}
                           {conv.category && (
                             <Badge variant="outline" className="h-5 px-2 text-[10px] font-bold bg-primary/5 border-primary/20 text-primary">
                               {conv.category}
@@ -1421,10 +1576,42 @@ export function ConversationsPage() {
                     ) && (
                         <p className="text-sm whitespace-pre-wrap">{sanitizeMessage(msg.content)}</p>
                       )}
-                    <p className={`mt-1 text-xs ${msg.sender === "agent" ? "text-primary-foreground/70" : "text-muted-foreground"
-                      }`}>
-                      {msg.time}
-                    </p>
+                    <div className="mt-1 flex items-center justify-between gap-3">
+                      <p className={`text-xs ${msg.sender === "agent" ? "text-primary-foreground/70" : "text-muted-foreground"}`}>
+                        {isBotMessage(msg) && <Bot className="inline h-3 w-3 me-1" aria-hidden="true" />}
+                        {msg.time}
+                      </p>
+
+                      {/* تقييم رد البوت */}
+                      {isBotMessage(msg) && !msg.id.startsWith('m') && (
+                        <div className="flex items-center gap-0.5">
+                          <button
+                            onClick={() => handleBotFeedback(msg.id, 'up')}
+                            aria-label="رد مفيد"
+                            title="رد مفيد"
+                            className={`rounded-md p-1 transition-all ${
+                              botVotes[msg.id] === 'up'
+                                ? 'bg-white/25 text-white'
+                                : 'text-primary-foreground/50 hover:text-white hover:bg-white/15'
+                            }`}
+                          >
+                            <ThumbsUp className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            onClick={() => handleBotFeedback(msg.id, 'down')}
+                            aria-label="رد غير مفيد"
+                            title="رد غير مفيد"
+                            className={`rounded-md p-1 transition-all ${
+                              botVotes[msg.id] === 'down'
+                                ? 'bg-white/25 text-white'
+                                : 'text-primary-foreground/50 hover:text-white hover:bg-white/15'
+                            }`}
+                          >
+                            <ThumbsDown className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
               ))}
@@ -1482,6 +1669,44 @@ export function ConversationsPage() {
           )}
 
           <div className="flex gap-2">
+            {/* قوالب الردود الجاهزة */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="icon" title="قوالب الردود الجاهزة" aria-label="قوالب الردود الجاهزة">
+                  <FileBox className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-72 rounded-xl">
+                <p className="px-2 py-1.5 text-xs font-bold text-muted-foreground">قوالب الردود الجاهزة</p>
+                <DropdownMenuSeparator />
+                {cannedTemplates.length === 0 ? (
+                  <p className="px-2 py-3 text-xs text-muted-foreground text-center">لا توجد قوالب بعد</p>
+                ) : (
+                  <div className="max-h-64 overflow-y-auto">
+                    {cannedTemplates.map(tpl => (
+                      <DropdownMenuItem
+                        key={tpl.id}
+                        className="flex-col items-start gap-0.5 cursor-pointer"
+                        onClick={() => applyTemplate(tpl)}
+                      >
+                        <span className="text-sm font-bold">{tpl.title}</span>
+                        <span className="text-xs text-muted-foreground line-clamp-2">{tpl.text}</span>
+                      </DropdownMenuItem>
+                    ))}
+                  </div>
+                )}
+                {(role === 'manager' || role === 'admin') && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem className="gap-2 cursor-pointer font-bold text-primary" onClick={openTemplatesManager}>
+                      <Pencil className="h-3.5 w-3.5" />
+                      إدارة القوالب
+                    </DropdownMenuItem>
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+
             <Input
               placeholder="اكتب ردك هنا..."
               value={replyMessage}
@@ -1549,6 +1774,68 @@ export function ConversationsPage() {
             </Button>
             <Button onClick={handleConfirmAssign} disabled={!selectedAgent}>
               تأكيد التعيين
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* حوار إدارة قوالب الردود (للمدير/المسؤول) */}
+      <Dialog open={isTemplatesDialogOpen} onOpenChange={setIsTemplatesDialogOpen}>
+        <DialogContent className="sm:max-w-[560px] max-h-[85vh] flex flex-col">
+          <DialogHeader>
+            <DialogTitle>إدارة قوالب الردود الجاهزة</DialogTitle>
+            <DialogDescription>
+              اكتب {"{اسم_العميل}"} داخل النص وسيُستبدل تلقائياً باسم العميل عند الاستخدام
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="flex-1 min-h-0 overflow-y-auto space-y-3 py-2">
+            {editTemplates.map((tpl, idx) => (
+              <div key={tpl.id} className="rounded-xl border border-border p-3 space-y-2">
+                <div className="flex items-center gap-2">
+                  <Input
+                    value={tpl.title}
+                    onChange={e => setEditTemplates(prev => prev.map((t, i) => i === idx ? { ...t, title: e.target.value } : t))}
+                    placeholder="عنوان القالب"
+                    className="h-9 font-bold"
+                  />
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-9 w-9 shrink-0 text-negative hover:bg-negative/10"
+                    aria-label="حذف القالب"
+                    onClick={() => setEditTemplates(prev => prev.filter((_, i) => i !== idx))}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+                <Textarea
+                  value={tpl.text}
+                  onChange={e => setEditTemplates(prev => prev.map((t, i) => i === idx ? { ...t, text: e.target.value } : t))}
+                  placeholder="نص الرد..."
+                  rows={2}
+                  className="text-sm"
+                />
+              </div>
+            ))}
+
+            <Button
+              variant="outline"
+              className="w-full gap-2 border-dashed"
+              onClick={() => setEditTemplates(prev => [...prev, { id: `tpl_${Date.now()}`, title: "", text: "" }])}
+            >
+              <Plus className="h-4 w-4" />
+              إضافة قالب جديد
+            </Button>
+          </div>
+
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setIsTemplatesDialogOpen(false)} disabled={savingTemplates}>
+              إلغاء
+            </Button>
+            <Button onClick={saveTemplates} disabled={savingTemplates} className="gap-2">
+              {savingTemplates ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+              حفظ القوالب
             </Button>
           </DialogFooter>
         </DialogContent>

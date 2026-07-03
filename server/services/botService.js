@@ -36,6 +36,10 @@ const MSG = {
         ar: 'حوّلتك لموظف مختص رح يساعدك حالاً 🙏',
         en: "I've transferred you to a specialist who will help you right away 🙏"
     },
+    trollWarning: {
+        ar: 'واضح إنه ما في استفسار بنكي 🙂 أنا مخصص لخدمات البنك الإسلامي الفلسطيني فقط. إذا عندك طلب حقيقي اكتبه وبساعدك فوراً.',
+        en: "It seems there's no banking inquiry 🙂 I'm dedicated to Palestine Islamic Bank services only. If you have a real request, type it and I'll help right away."
+    },
     error: {
         ar: 'صار في خلل بسيط، حوّلتك لموظف مختص رح يردّ عليك 🙏',
         en: 'A small issue occurred, so I\'ve transferred you to a specialist who will reply 🙏'

@@ -255,6 +255,9 @@ export function KnowledgeBasePage() {
         </CardContent>
       </Card>
 
+      {/* Bot reply feedback review (👍/👎 from agents) */}
+      <BotFeedbackReview />
+
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
@@ -396,5 +399,139 @@ export function KnowledgeBasePage() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+/* ──────────────────────────────────────────────────────────
+   مراجعة تقييمات ردود البوت (👍/👎 من الموظفين)
+   يعرض نسبة الردود المفيدة + الردود المرفوضة لتحسين قاعدة المعرفة
+────────────────────────────────────────────────────────── */
+interface DownvotedReply {
+  messageId: string;
+  content: string;
+  customerName: string;
+  conversationId: string;
+  at: string;
+}
+
+function BotFeedbackReview() {
+  const [loading, setLoading] = useState(true);
+  const [upCount, setUpCount] = useState(0);
+  const [downCount, setDownCount] = useState(0);
+  const [downvoted, setDownvoted] = useState<DownvotedReply[]>([]);
+  const [expanded, setExpanded] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        // المحادثات التي تحتوي تقييمات لردود البوت
+        const { data: convs } = await supabase
+          .from('conversations' as any)
+          .select('id, customer_name, metadata')
+          .not('metadata->bot_feedback', 'is', null)
+          .limit(300);
+
+        if (!convs?.length) { setLoading(false); return; }
+
+        let ups = 0, downs = 0;
+        const downEntries: { messageId: string; conversationId: string; customerName: string; at: string }[] = [];
+
+        (convs as any[]).forEach(c => {
+          Object.entries(c.metadata?.bot_feedback || {}).forEach(([msgId, fb]: [string, any]) => {
+            if (fb?.vote === 'up') ups++;
+            else if (fb?.vote === 'down') {
+              downs++;
+              downEntries.push({
+                messageId: msgId,
+                conversationId: c.id,
+                customerName: c.customer_name || 'عميل',
+                at: fb.at || '',
+              });
+            }
+          });
+        });
+
+        setUpCount(ups);
+        setDownCount(downs);
+
+        // جلب نصوص الردود المرفوضة (أحدث 20)
+        const recent = downEntries
+          .sort((a, b) => (b.at || '').localeCompare(a.at || ''))
+          .slice(0, 20);
+
+        if (recent.length) {
+          const { data: msgs } = await supabase
+            .from('conversation_messages' as any)
+            .select('id, content')
+            .in('id', recent.map(d => d.messageId));
+
+          const contentMap: Record<string, string> = {};
+          (msgs as any[] | null)?.forEach(m => { contentMap[m.id] = m.content; });
+
+          setDownvoted(recent
+            .filter(d => contentMap[d.messageId])
+            .map(d => ({ ...d, content: contentMap[d.messageId] })));
+        }
+      } catch (e) {
+        console.error('BotFeedbackReview error:', e);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
+
+  const total = upCount + downCount;
+  if (loading || total === 0) return null; // لا نعرض القسم قبل وجود أي تقييم
+
+  const helpfulPct = Math.round((upCount / total) * 100);
+
+  return (
+    <Card className={downCount > 0 ? "border-secondary/30" : "border-positive/30"}>
+      <CardContent className="p-4 space-y-3">
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div>
+            <p className="font-semibold text-sm">أداء ردود المساعد الآلي</p>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              من تقييمات الموظفين على الردود ({total} تقييم)
+            </p>
+          </div>
+          <div className="flex items-center gap-4" data-numeric>
+            <span className={`text-2xl font-black ${helpfulPct >= 70 ? 'text-positive' : helpfulPct >= 40 ? 'text-secondary-foreground' : 'text-negative'}`}>
+              {helpfulPct}%
+            </span>
+            <div className="text-xs text-muted-foreground">
+              <div>👍 {upCount} مفيد</div>
+              <div>👎 {downCount} يحتاج تحسين</div>
+            </div>
+          </div>
+        </div>
+
+        {downvoted.length > 0 && (
+          <>
+            <button
+              onClick={() => setExpanded(v => !v)}
+              className="text-xs font-bold text-primary hover:underline"
+            >
+              {expanded ? "إخفاء الردود المرفوضة" : `عرض الردود المرفوضة (${downvoted.length})`}
+            </button>
+
+            {expanded && (
+              <div className="space-y-2 max-h-72 overflow-y-auto">
+                {downvoted.map(d => (
+                  <div key={d.messageId} className="rounded-lg border border-negative/20 bg-negative/5 p-3">
+                    <p className="text-sm leading-relaxed line-clamp-3">{d.content}</p>
+                    <p className="mt-1.5 text-[11px] text-muted-foreground">
+                      محادثة مع {d.customerName}
+                      {d.at && ` · ${new Date(d.at).toLocaleDateString('ar-EG')}`}
+                      {" — "}أضِف مُدخلاً معتمداً يغطي هذا السؤال لتحسين الرد.
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </CardContent>
+    </Card>
   );
 }

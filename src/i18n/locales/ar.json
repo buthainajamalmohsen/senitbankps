@@ -66,6 +66,7 @@
     "kpiMessagesSub": "محادثة نشطة",
     "kpiSatisfaction": "معدل رضا العملاء",
     "kpiSatisfactionSub": "الأسبوع الحالي",
+    "kpiSatisfactionReal": "من تقييمات العملاء الفعلية",
     "kpiResponseTime": "متوسط وقت الاستجابة",
     "kpiResponseTimeSub": "دقيقة",
     "kpiCritical": "الحالات الحرجة",

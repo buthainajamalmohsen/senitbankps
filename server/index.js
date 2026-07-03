@@ -41,45 +41,11 @@ app.get('/', (req, res) => {
   res.send('SenitBankPS Intelligence Engine Backend is running');
 });
 
-// ── Daily Sentiment Summary (runs every midnight) ──
+// ── Daily AI Summary (runs every midnight) — انظر services/dailySummaryService ──
 async function generateDailySummary() {
   try {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const yesterday = new Date(today);
-    yesterday.setDate(yesterday.getDate() - 1);
-
-    const { data: convs, error } = await supabase
-      .from('conversations')
-      .select('sentiment, category, status')
-      .gte('created_at', yesterday.toISOString())
-      .lt('created_at', today.toISOString());
-
-    if (error || !convs) return;
-
-    const total = convs.length;
-    const negative = convs.filter(c => c.sentiment === 'negative').length;
-    const positive = convs.filter(c => c.sentiment === 'positive').length;
-    const neutral = convs.filter(c => c.sentiment === 'neutral').length;
-    const resolved = convs.filter(c => c.status === 'resolved').length;
-
-    const summary = {
-      date: yesterday.toISOString().split('T')[0],
-      total_conversations: total,
-      negative_count: negative,
-      positive_count: positive,
-      neutral_count: neutral,
-      resolved_count: resolved,
-      negative_rate: total > 0 ? ((negative / total) * 100).toFixed(1) : '0',
-    };
-
-    await supabase.from('system_settings').upsert({
-      key: `daily_summary_${summary.date}`,
-      value: summary,
-      description: 'Daily sentiment summary generated at midnight'
-    }, { onConflict: 'key' });
-
-    console.log(`📊 [Daily Summary] Generated for ${summary.date}: ${total} conversations, ${negative} negative.`);
+    const { generateDailySummary: gen } = require('./services/dailySummaryService');
+    await gen({ notifyAdmin: true });
   } catch (e) {
     console.error('[Daily Summary Error]:', e.message);
   }
@@ -129,4 +95,8 @@ process.on('SIGINT', () => {
 app.listen(port, () => {
   console.log(`🚀 Server is running on port ${port}`);
   scheduleMidnightCron();
+
+  // مراقب SLA: تنبيه المشرفين عند محادثات بلا رد
+  const { startSlaMonitor } = require('./services/slaService');
+  startSlaMonitor();
 });

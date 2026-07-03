@@ -35,6 +35,7 @@ import { PeakHoursChart } from "@/components/dashboard/PeakHoursChart";
 import { ResolutionRateChart } from "@/components/dashboard/ResolutionRateChart";
 import { EmployeeEvaluationList } from "@/components/dashboard/EmployeeEvaluationList";
 import { ManagerPeriodicReports } from "@/components/dashboard/ManagerPeriodicReports";
+import { DailySummaryCard } from "@/components/dashboard/DailySummaryCard";
 import { useTranslation } from "react-i18next";
 
 const Index = () => {
@@ -44,6 +45,7 @@ const Index = () => {
     totalMessages: 0,
     totalMessagesTrend: 0,
     satisfaction: 0,
+    satisfactionIsReal: false,
     satisfactionTrend: 0,
     avgResponseTime: 0,
     avgResponseTimeTrend: 0,
@@ -95,7 +97,7 @@ const Index = () => {
       // ⚡ جلب الحقول المتاحة فعلياً في الجدول
       const { data: convs, error } = await supabase
         .from('conversations' as any)
-        .select('created_at, sentiment, category, status, overall_score');
+        .select('created_at, sentiment, category, status, overall_score, metadata');
 
       if (error || !convs) throw error || new Error("No data");
 
@@ -125,11 +127,22 @@ const Index = () => {
           ? ((totalMessagesToday - totalMessagesYesterday) / totalMessagesYesterday) * 100
           : (totalMessagesToday > 0 ? 100 : 0);
 
-        // --- Satisfaction (تقييم شامل) ---
-        const satisfactionScores = (convs as any[]).filter(c => c.overall_score).map(c => c.overall_score);
-        const avgSatisfaction = satisfactionScores.length > 0
-          ? (satisfactionScores.reduce((a, b) => a + b, 0) / satisfactionScores.length) * 20
-          : 88;
+        // --- Satisfaction: أولوية لتقييمات CSAT الحقيقية من العملاء، ثم تقدير الـ AI ---
+        const csatScores = (convs as any[])
+          .map(c => c.metadata?.csat_score)
+          .filter((s): s is number => typeof s === 'number' && s >= 1 && s <= 5);
+
+        let avgSatisfaction: number;
+        let satisfactionIsReal = false;
+        if (csatScores.length > 0) {
+          avgSatisfaction = (csatScores.reduce((a, b) => a + b, 0) / csatScores.length) * 20;
+          satisfactionIsReal = true;
+        } else {
+          const satisfactionScores = (convs as any[]).filter(c => c.overall_score).map(c => c.overall_score);
+          avgSatisfaction = satisfactionScores.length > 0
+            ? (satisfactionScores.reduce((a, b) => a + b, 0) / satisfactionScores.length) * 20
+            : 88;
+        }
 
         // --- Response Time (افتراضي لعدم وجود العمود) ---
         const avgResponseTime = 3.5;
@@ -155,6 +168,7 @@ const Index = () => {
           totalMessages: finalMessages,
           totalMessagesTrend: totalMessagesToday > 0 ? Math.round(msgTrend) : +12,
           satisfaction: finalSatisfaction,
+          satisfactionIsReal,
           satisfactionTrend: 3.2,
           avgResponseTime: Number(avgResponseTime.toFixed(1)),
           avgResponseTimeTrend: -12.5,
@@ -281,6 +295,9 @@ function DashboardContent({ stats, recentAlerts, sentimentData }: { stats: any; 
         </div>
       </div>
 
+      {/* الملخص اليومي الذكي — للمدير/المسؤول */}
+      <DailySummaryCard />
+
       {/* KPI Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 text-right">
         <KPICard
@@ -293,7 +310,7 @@ function DashboardContent({ stats, recentAlerts, sentimentData }: { stats: any; 
         <KPICard
           title={t("dashboard.kpiSatisfaction")}
           value={`${stats.satisfaction}%`}
-          subtitle={t("dashboard.kpiSatisfactionSub")}
+          subtitle={stats.satisfactionIsReal ? t("dashboard.kpiSatisfactionReal") : t("dashboard.kpiSatisfactionSub")}
           icon={TrendingUp}
           trend={{ value: stats.satisfactionTrend, isPositive: true }}
           variant="positive"

@@ -62,6 +62,14 @@ const handleIncomingMessage = async (req, res) => {
             return res.sendStatus(200); // Ignore other msg types
         }
 
+        // 0. استبيان الرضا (CSAT): إذا كانت الرسالة رد تقييم على استبيان معلّق،
+        //    نلتقطها هنا قبل منطق الجلسات حتى لا تفتح محادثة جديدة أو تمر على البوت.
+        if (message.type === 'text') {
+            const { tryCaptureCsatReply } = require('../services/csatService');
+            const captured = await tryCaptureCsatReply(senderPhone, displayContent);
+            if (captured) return res.sendStatus(200);
+        }
+
         // 1. جلسة المحادثة = 10 دقائق: نكمّل نفس الجلسة فقط إذا آخر نشاط ضمن النافذة،
         //    وإلا نفتح جلسة جديدة نظيفة (القرار يعتمد على الجديد مش القديم).
         const SESSION_WINDOW_MS = 10 * 60 * 1000;

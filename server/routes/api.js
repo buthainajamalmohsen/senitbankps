@@ -167,6 +167,98 @@ router.post('/api/conversations/:id/bot', requireAuth, async (req, res) => {
     } catch (error) { res.status(500).json({ error: error.message }); }
 });
 
+// إرسال استبيان رضا العميل (CSAT) بعد حل المحادثة
+router.post('/api/conversations/:id/csat-request', requireAuth, async (req, res) => {
+    try {
+        const { requestCsat } = require('../services/csatService');
+        const result = await requestCsat(req.params.id);
+        res.json({ success: true, ...result });
+    } catch (error) { res.status(500).json({ error: error.message }); }
+});
+
+// تقييم الموظف لرد البوت (👍/👎) — يُخزَّن في metadata المحادثة لتحسين قاعدة المعرفة
+router.post('/api/messages/:messageId/bot-feedback', requireAuth, async (req, res) => {
+    try {
+        const { conversationId, vote } = req.body;
+        if (!conversationId || !['up', 'down'].includes(vote)) {
+            return res.status(400).json({ error: 'conversationId and vote (up|down) are required' });
+        }
+
+        const { data: conv, error: convErr } = await supabase
+            .from('conversations')
+            .select('metadata')
+            .eq('id', conversationId)
+            .single();
+        if (convErr || !conv) return res.status(404).json({ error: 'Conversation not found' });
+
+        const meta = conv.metadata || {};
+        const feedback = meta.bot_feedback || {};
+        feedback[req.params.messageId] = {
+            vote,
+            by: req.user?.id || null,
+            at: new Date().toISOString()
+        };
+
+        const { error } = await supabase
+            .from('conversations')
+            .update({ metadata: { ...meta, bot_feedback: feedback } })
+            .eq('id', conversationId);
+        if (error) throw error;
+
+        res.json({ success: true });
+    } catch (error) { res.status(500).json({ error: error.message }); }
+});
+
+// ── قوالب الردود الجاهزة (Canned Responses) ──
+// قوالب افتراضية تُعرض حتى يحفظ المدير قوالبه الخاصة
+const DEFAULT_CANNED_RESPONSES = [
+    { id: 'welcome',  title: 'ترحيب',            text: 'أهلاً وسهلاً {اسم_العميل} 🌟 كيف بقدر أخدمك اليوم؟' },
+    { id: 'checking', title: 'جاري التحقق',      text: 'شكراً لتواصلك {اسم_العميل} 🙏 عم أتحقق من طلبك حالياً، لحظات من فضلك.' },
+    { id: 'resolved', title: 'تم الحل',           text: 'تم حل طلبك بنجاح ✅ إذا احتجت أي شي ثاني نحن بالخدمة دائماً.' },
+    { id: 'apology',  title: 'اعتذار عن تأخير',   text: 'نعتذر عن التأخير في الرد {اسم_العميل} 🙏 طلبك قيد المعالجة وسنوافيك بالنتيجة بأقرب وقت.' },
+    { id: 'branch',   title: 'مراجعة الفرع',      text: 'لإتمام هذا الطلب يلزم زيارة أقرب فرع مع إبراز الهوية الشخصية. أوقات الدوام: الأحد–الخميس 8:30–14:30.' },
+];
+
+router.get('/api/canned-responses', requireAuth, async (_req, res) => {
+    try {
+        const { data, error } = await supabase.from('system_settings').select('value').eq('key', 'canned_responses').maybeSingle();
+        if (error) throw error;
+        const list = Array.isArray(data?.value?.templates) ? data.value.templates : null;
+        res.json({ templates: list && list.length ? list : DEFAULT_CANNED_RESPONSES, isDefault: !list?.length });
+    } catch (error) { res.status(500).json({ error: error.message }); }
+});
+
+router.post('/api/canned-responses', requireAuth, requireRole('manager'), async (req, res) => {
+    try {
+        const { templates } = req.body;
+        if (!Array.isArray(templates)) return res.status(400).json({ error: 'templates array is required' });
+
+        // تحقق بسيط من الشكل + حدود منطقية
+        const clean = templates
+            .filter(t => t && typeof t.title === 'string' && typeof t.text === 'string' && t.title.trim() && t.text.trim())
+            .slice(0, 50)
+            .map((t, i) => ({
+                id: typeof t.id === 'string' && t.id ? t.id : `tpl_${Date.now()}_${i}`,
+                title: t.title.trim().slice(0, 60),
+                text: t.text.trim().slice(0, 1000),
+            }));
+
+        const { data: existing } = await supabase.from('system_settings').select('id').eq('key', 'canned_responses').maybeSingle();
+
+        let error;
+        if (existing) {
+            const result = await supabase.from('system_settings').update({ value: { templates: clean } }).eq('key', 'canned_responses');
+            error = result.error;
+        } else {
+            const result = await supabase.from('system_settings').insert({ key: 'canned_responses', value: { templates: clean }, description: 'Canned reply templates for agents' });
+            error = result.error;
+        }
+        if (error) throw error;
+
+        res.json({ success: true, templates: clean });
+    } catch (error) { res.status(500).json({ error: error.message }); }
+});
+
 // قراءة قاعدة المعرفة
 router.get('/api/knowledge', requireAuth, async (_req, res) => {
     try {
@@ -343,6 +435,23 @@ router.put('/api/admin/users/:userId/status', requireAuth, requireRole('admin'),
 });
 
 // Basic health check
+// ── الملخص اليومي الذكي ──
+router.get('/api/daily-summary', requireAuth, requireRole('manager'), async (_req, res) => {
+    try {
+        const { getLatestSummary } = require('../services/dailySummaryService');
+        res.json({ summary: await getLatestSummary() });
+    } catch (error) { res.status(500).json({ error: error.message }); }
+});
+
+// توليد فوري عند الطلب (مفيد للعرض التجريبي)
+router.post('/api/daily-summary/generate', requireAuth, requireRole('manager'), async (_req, res) => {
+    try {
+        const { generateDailySummary } = require('../services/dailySummaryService');
+        const summary = await generateDailySummary({ notifyAdmin: false });
+        res.json({ summary });
+    } catch (error) { res.status(500).json({ error: error.message }); }
+});
+
 router.get('/health', (_req, res) => res.json({ status: 'healthy' }));
 
 module.exports = router;
