@@ -443,6 +443,20 @@ router.get('/api/daily-summary', requireAuth, requireRole('manager'), async (_re
     } catch (error) { res.status(500).json({ error: error.message }); }
 });
 
+// ── نتائج التقييم الشامل على المجموعة الذهبية (يكتبها run_evaluation.cjs) ──
+router.get('/api/model-metrics', requireAuth, async (_req, res) => {
+    try {
+        const { supabase } = require('../config');
+        const { data, error } = await supabase
+            .from('system_settings')
+            .select('value')
+            .eq('key', 'model_eval_results')
+            .maybeSingle();
+        if (error) throw error;
+        res.json({ evaluation: data?.value || null });
+    } catch (error) { res.status(500).json({ error: error.message }); }
+});
+
 // توليد فوري عند الطلب: يلخّص اليوم الحالي حتى اللحظة (توليدة منتصف الليل المجدولة تلخّص اليوم المنتهي)
 router.post('/api/daily-summary/generate', requireAuth, requireRole('manager'), async (_req, res) => {
     try {

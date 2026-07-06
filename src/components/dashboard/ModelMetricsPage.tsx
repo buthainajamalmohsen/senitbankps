@@ -19,16 +19,33 @@ import {
  *  3) جودة ردود المساعد الآلي من تقييمات الموظفين (👍/👎).
  */
 
-// ── بيانات تدريب AraBERT الفعلية (مستخرجة من results/checkpoint-7425/trainer_state.json) ──
-const TRAINING_RUN = { steps: 7425, epochs: 3, baseModel: "bert-base-arabertv02" };
+// ── بيانات تدريب AraBERT v2 الفعلية (مستخرجة من results_v2/checkpoint-268/trainer_state.json) ──
+// v2 مدرّب على 1253 رسالة مولّدة بفئات النظام الـ14 — بلغ 89.9% دقة و0.90 F1 على بيانات التحقق.
+const TRAINING_RUN = { steps: 268, epochs: 4, baseModel: "bert-base-arabertv02" };
 const TRAIN_LOSS: { epoch: number; train?: number; eval?: number }[] = [
-  { epoch: 0.2, train: 1.8314 }, { epoch: 0.4, train: 1.8144 }, { epoch: 0.61, train: 1.8163 },
-  { epoch: 0.81, train: 1.8095 }, { epoch: 1.0, eval: 1.7972 }, { epoch: 1.01, train: 1.8156 },
-  { epoch: 1.21, train: 1.8112 }, { epoch: 1.41, train: 1.809 }, { epoch: 1.62, train: 1.8082 },
-  { epoch: 1.82, train: 1.8074 }, { epoch: 2.0, eval: 1.7966 }, { epoch: 2.02, train: 1.8076 },
-  { epoch: 2.22, train: 1.8098 }, { epoch: 2.42, train: 1.8103 }, { epoch: 2.63, train: 1.8112 },
-  { epoch: 3.0, eval: 1.7919 },
+  { epoch: 0.37, train: 2.666 }, { epoch: 0.75, train: 2.3507 },
+  { epoch: 1.0, eval: 1.7644 }, { epoch: 1.12, train: 1.9112 },
+  { epoch: 1.49, train: 1.4397 }, { epoch: 1.87, train: 1.1304 },
+  { epoch: 2.0, eval: 0.8184 }, { epoch: 2.24, train: 0.8523 },
+  { epoch: 2.61, train: 0.6848 }, { epoch: 2.99, train: 0.5539 },
+  { epoch: 3.0, eval: 0.524 }, { epoch: 3.36, train: 0.4599 },
+  { epoch: 3.73, train: 0.3663 }, { epoch: 4.0, eval: 0.4564 },
 ];
+
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+
+/** نتائج التقييم الشامل على المجموعة الذهبية (يكتبها run_evaluation.cjs في system_settings) */
+interface EvalResults {
+  generated_at: string;
+  gold_set_size: number;
+  confidence_gate: number;
+  classifier_accuracy: number;
+  system_category_accuracy: number;
+  sentiment_accuracy: number;
+  bert_coverage: number;
+  bert_precision_when_confident: number;
+  per_category: Record<string, { n: number; system_accuracy: number; bert_accuracy: number }>;
+}
 
 type SentimentKey = "positive" | "neutral" | "negative";
 const SENT_LABELS: Record<SentimentKey, string> = { positive: "إيجابي", neutral: "محايد", negative: "سلبي" };
@@ -42,10 +59,22 @@ export function ModelMetricsPage() {
   const [ratedCount, setRatedCount] = useState(0);
   const [agreement, setAgreement] = useState<number | null>(null);
   const [botStats, setBotStats] = useState<{ up: number; down: number } | null>(null);
+  const [evalData, setEvalData] = useState<EvalResults | null>(null);
 
   useEffect(() => {
     (async () => {
       try {
+        // (0) نتائج التقييم الشامل على المجموعة الذهبية
+        try {
+          const { data: { session } } = await supabase.auth.getSession();
+          const res = await fetch(`${API_URL}/api/model-metrics`, {
+            headers: { Authorization: `Bearer ${session?.access_token}` },
+          });
+          if (res.ok) {
+            const d = await res.json();
+            if (d.evaluation) setEvalData(d.evaluation);
+          }
+        } catch { /* الخادم غير متاح — نكمل بباقي الأقسام */ }
         // (1) توافق المشاعر مع CSAT
         const { data: rated } = await supabase
           .from("conversations" as any)
@@ -105,7 +134,7 @@ export function ModelMetricsPage() {
       {/* ── معلومات النماذج الثلاثة ── */}
       <div className="grid gap-4 sm:grid-cols-3">
         {[
-          { name: "AraBERT", role: "تصنيف الفئة المصرفية", detail: `${TRAINING_RUN.baseModel} — مضبوط محلياً على بيانات PIB`, icon: Brain },
+          { name: "AraBERT v2", role: "تصنيف الفئة المصرفية", detail: `${TRAINING_RUN.baseModel} — مضبوط على 1253 رسالة بفئات النظام الـ14 (دقة تحقق 89.9%)`, icon: Brain },
           { name: "CAMeL-BERT DA", role: "تحليل المشاعر", detail: "مخصص للهجات العربية — يفهم الفلسطينية", icon: Sparkles },
           { name: "Gemini 2.0", role: "الوسائط والتوليد", detail: "تفريغ صوتي، OCR، ردود مقترحة، تقييم آلي", icon: Info },
         ].map(mdl => (
@@ -124,13 +153,13 @@ export function ModelMetricsPage() {
       <div className="card-elevated rounded-2xl p-5">
         <div className="mb-4 flex items-start justify-between gap-3 flex-wrap">
           <div>
-            <h3 className="font-bold">منحنى خسارة تدريب AraBERT</h3>
+            <h3 className="font-bold">منحنى خسارة تدريب AraBERT v2</h3>
             <p className="text-xs text-muted-foreground mt-0.5" data-numeric>
               من سجل التدريب الفعلي — {TRAINING_RUN.steps.toLocaleString("ar-EG")} خطوة عبر {TRAINING_RUN.epochs} حقب
             </p>
           </div>
           <span className="rounded-full bg-positive/10 text-positive px-3 py-1 text-xs font-bold">
-            خسارة التحقق تنخفض: 1.797 ← 1.792
+            خسارة التحقق: 1.76 ← 0.46 | دقة 89.9% | F1 ‏0.90
           </span>
         </div>
         <div className="h-64" dir="ltr">
@@ -151,6 +180,69 @@ export function ModelMetricsPage() {
             </LineChart>
           </ResponsiveContainer>
         </div>
+      </div>
+
+      {/* ── التقييم الشامل على المجموعة الذهبية ── */}
+      <div className="card-elevated rounded-2xl p-5">
+        <div className="mb-4">
+          <h3 className="font-bold">التقييم الشامل — المجموعة الذهبية</h3>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            {evalData
+              ? <span data-numeric>{evalData.gold_set_size} رسالة مصنَّفة يدوياً مُرِّرت على سلسلة الإنتاج كاملة (المصنّف المحلي ← بوابة ثقة {Math.round(evalData.confidence_gate * 100)}% ← LLM)</span>
+              : "شغّل run_evaluation.cjs لتوليد النتائج — ستظهر هنا تلقائياً"}
+          </p>
+        </div>
+
+        {evalData ? (
+          <>
+            <div className="grid gap-3 sm:grid-cols-4" data-numeric>
+              {[
+                { label: "دقة تصنيف النظام كاملاً", value: evalData.system_category_accuracy, hint: "المصنّف + بوابة الثقة + LLM" },
+                { label: "دقة المصنّف وحده", value: evalData.classifier_accuracy, hint: "AraBERT v2 على كل الرسائل" },
+                { label: "دقة تحليل المشاعر", value: evalData.sentiment_accuracy, hint: "سلبي / محايد / إيجابي" },
+                { label: "تغطية المصنّف المحلي", value: evalData.bert_coverage, hint: `يحسم بثقة ≥ ${Math.round(evalData.confidence_gate * 100)}% بدون LLM` },
+              ].map(t => (
+                <div key={t.label} className="rounded-xl bg-muted/30 p-4 text-center">
+                  <div className={`text-2xl font-black ${t.value >= 85 ? "text-positive" : t.value >= 65 ? "text-secondary-foreground" : "text-negative"}`}>
+                    {t.value}%
+                  </div>
+                  <p className="mt-1 text-xs font-bold">{t.label}</p>
+                  <p className="text-[10px] text-muted-foreground">{t.hint}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-4 overflow-x-auto">
+              <table className="w-full min-w-[420px] text-sm" data-numeric>
+                <thead>
+                  <tr className="text-xs text-muted-foreground">
+                    <th className="p-2 text-right font-bold">الفئة</th>
+                    <th className="p-2 font-bold">عدد الرسائل</th>
+                    <th className="p-2 font-bold">دقة النظام</th>
+                    <th className="p-2 font-bold">دقة المصنّف وحده</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Object.entries(evalData.per_category).map(([cat, s]) => (
+                    <tr key={cat} className="border-t border-border text-center">
+                      <td className="p-2 text-right font-medium">{cat}</td>
+                      <td className="p-2">{s.n}</td>
+                      <td className={`p-2 font-bold ${s.system_accuracy >= 85 ? "text-positive" : s.system_accuracy >= 65 ? "" : "text-negative"}`}>{s.system_accuracy}%</td>
+                      <td className="p-2 text-muted-foreground">{s.bert_accuracy}%</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="mt-2 text-[11px] text-muted-foreground" data-numeric>
+                آخر تقييم: {new Date(evalData.generated_at).toLocaleString("ar")} — عندما يكون المصنّف واثقاً (≥{Math.round(evalData.confidence_gate * 100)}%) تبلغ دقته {evalData.bert_precision_when_confident}%، والرسائل الأقل ثقة تُحال للـ LLM.
+              </p>
+            </div>
+          </>
+        ) : (
+          <div className="rounded-xl border border-dashed border-border bg-muted/20 p-6 text-center">
+            <p className="text-sm font-medium">لا توجد نتائج تقييم بعد</p>
+          </div>
+        )}
       </div>
 
       {/* ── توافق المشاعر المتنبأة مع تقييمات العملاء الحقيقية ── */}

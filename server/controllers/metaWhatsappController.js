@@ -285,6 +285,15 @@ const handleIncomingMessage = async (req, res) => {
                 // فلا نرسل له رداً آلياً ثانياً بشخصية مختلفة.
                 if (convFlags?.bot_escalated || escalatedRecently) {
                     console.log('🛑 [Auto Reply] Skipped — conversation escalated to a human.');
+                    // إشعار استلام واحد (لكل تصعيد) يطمئن العميل أن الموظف مطّلع وقادم —
+                    // حتى لا تقابَل أسئلته بعد التصعيد بالصمت التام
+                    try {
+                        const { sendEscalationAck } = require('../services/botService');
+                        const { detectLang } = require('../utils/textUtils');
+                        await sendEscalationAck(conversation.id, senderPhone, detectLang(textToAnalyze || displayContent));
+                    } catch (e) {
+                        console.warn('⚠️ [Escalation Ack] failed:', e.message);
+                    }
                 } else if ((aiResult?.messageSentiment ?? aiResult?.sentiment) === 'negative') {
                     const { data: settingsData } = await supabase.from('system_settings').select('value').eq('key', 'auto_reply_settings').maybeSingle();
                     

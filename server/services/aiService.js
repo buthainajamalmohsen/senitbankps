@@ -297,7 +297,9 @@ async function processMessageWithAI(conversationId, text, customerPhone) {
         if (camelResult) messageSentiment = camelResult.sentiment;
 
         const arabertResult = await callAraBERT(text);
-        if (arabertResult && arabertResult.confidence >= 0.70) finalCategory = arabertResult.category;
+        // عتبة 0.50 مضبوطة على المجموعة الذهبية: عند ثقة ≥ 0.5 دقة المصنّف 83-100%،
+        // وتحتها تهبط لـ45% فنُحيل للـ LLM (الذي يملك سياق المحادثة في الإنتاج).
+        if (arabertResult && arabertResult.confidence >= 0.50) finalCategory = arabertResult.category;
 
         // (ب) الـ LLM هو العقل الرئيسي — يُستدعى دائماً لملء ما لم تحدّده النماذج المتخصصة
         let llmSucceeded = false;

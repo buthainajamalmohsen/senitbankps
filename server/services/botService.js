@@ -64,6 +64,10 @@ const MSG = {
     error: {
         ar: 'صار في خلل بسيط، حوّلتك لموظف مختص رح يردّ عليك 🙏',
         en: 'A small issue occurred, so I\'ve transferred you to a specialist who will reply 🙏'
+    },
+    escalationAck: {
+        ar: 'وصلتني رسالتك 🙏 محادثتك محوّلة لموظف مختص وهو مطّلع عليها، ورح يرد عليك بأقرب وقت.',
+        en: "I've received your message 🙏 Your chat has been transferred to a specialist who is reviewing it and will reply as soon as possible."
     }
 };
 
@@ -268,8 +272,16 @@ async function sendBotMessage(customerPhone, text, conversationId) {
  * يصعّد المحادثة لموظف بشري: يطفي البوت، يعلّم المحادثة كمصعّدة، يرسل رسالة طمأنة، ويُشعر الموظفين.
  */
 async function escalateToHuman(conversationId, customerPhone, holdingMessage) {
+    // إعادة ضبط علامة «إشعار الاستلام» — كل تصعيد جديد يسمح بإشعار استلام واحد جديد
+    let meta = {};
+    try {
+        const { data: c } = await supabase.from('conversations').select('metadata').eq('id', conversationId).maybeSingle();
+        meta = c?.metadata || {};
+    } catch (_) {}
+    delete meta.escalation_ack_sent;
+
     await supabase.from('conversations')
-        .update({ bot_enabled: false, bot_escalated: true })
+        .update({ bot_enabled: false, bot_escalated: true, metadata: meta })
         .eq('id', conversationId);
 
     if (holdingMessage) {
@@ -282,6 +294,48 @@ async function escalateToHuman(conversationId, customerPhone, holdingMessage) {
     } catch (_) {}
 
     console.log(`🤝 [Bot] Escalated conversation ${conversationId} to human.`);
+}
+
+/**
+ * إشعار استلام ما بعد التصعيد: العميل كتب رسالة والبوت مطفأ والموظف لم يصل بعد →
+ * رد مطمئن واحد فقط لكل تصعيد (حتى لا يحس العميل بالتجاهل بأحرج لحظة).
+ * يُتخطى إذا ردّ موظف بشري خلال آخر 30 دقيقة (الموظف ماسك المحادثة أصلاً).
+ */
+async function sendEscalationAck(conversationId, customerPhone, lang = 'ar') {
+    try {
+        const { data: conv } = await supabase
+            .from('conversations')
+            .select('bot_escalated, metadata')
+            .eq('id', conversationId)
+            .maybeSingle();
+
+        if (!conv?.bot_escalated) return false;
+        const meta = conv.metadata || {};
+        if (meta.escalation_ack_sent) return false;
+
+        // هل ردّ موظف بشري (غير البوت) خلال آخر 30 دقيقة؟ → لا داعي للإشعار
+        const thirtyMinAgo = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+        const { data: agentReply } = await supabase
+            .from('conversation_messages')
+            .select('id')
+            .eq('conversation_id', conversationId)
+            .eq('sender_type', 'employee')
+            .neq('sender_name', BOT_SENDER_NAME)
+            .gte('sent_at', thirtyMinAgo)
+            .limit(1);
+        if (agentReply && agentReply.length > 0) return false;
+
+        await sendBotMessage(customerPhone, pick('escalationAck', lang), conversationId);
+        await supabase.from('conversations')
+            .update({ metadata: { ...meta, escalation_ack_sent: true } })
+            .eq('id', conversationId);
+
+        console.log(`🤝 [Bot] Post-escalation ack sent for ${conversationId}.`);
+        return true;
+    } catch (e) {
+        console.warn('⚠️ [Bot] Escalation ack failed:', e.message);
+        return false;
+    }
 }
 
 /**
@@ -598,4 +652,4 @@ ${truncate(contextText, 1500)}
     }
 }
 
-module.exports = { handleBotTurn, BOT_SENDER_NAME, escalateToHuman, cleanArabicReply, buildDirectKbReply, isSensitiveOp };
+module.exports = { handleBotTurn, BOT_SENDER_NAME, escalateToHuman, cleanArabicReply, buildDirectKbReply, isSensitiveOp, sendEscalationAck };
