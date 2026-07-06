@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   LineChart,
@@ -8,21 +9,35 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from "recharts";
-
-const responseTimeData = [
-  { hour: "8 ص", avgTime: 2.1, target: 3 },
-  { hour: "9 ص", avgTime: 2.8, target: 3 },
-  { hour: "10 ص", avgTime: 3.5, target: 3 },
-  { hour: "11 ص", avgTime: 4.2, target: 3 },
-  { hour: "12 م", avgTime: 5.1, target: 3 },
-  { hour: "1 م", avgTime: 4.8, target: 3 },
-  { hour: "2 م", avgTime: 3.9, target: 3 },
-  { hour: "3 م", avgTime: 3.2, target: 3 },
-  { hour: "4 م", avgTime: 2.9, target: 3 },
-  { hour: "5 م", avgTime: 2.5, target: 3 },
-];
+import { fetchRecentMessages, computeResponseGaps, average, hourLabel } from "@/lib/dashboardData";
+import { ChartEmptyState } from "./ChartEmptyState";
 
 export function ResponseTimeChart() {
+  const [responseTimeData, setResponseTimeData] = useState<{ hour: string; avgTime: number; target: number }[]>([]);
+
+  useEffect(() => {
+    fetchRecentMessages()
+      .then(messages => {
+        // متوسط وقت أول استجابة حسب ساعة وصول رسالة العميل (آخر 30 يوماً)
+        const gaps = computeResponseGaps(messages);
+        const byHour = new Map<number, number[]>();
+        for (const g of gaps) {
+          const h = g.customerAt.getHours();
+          const list = byHour.get(h);
+          if (list) list.push(g.minutes);
+          else byHour.set(h, [g.minutes]);
+        }
+        const rows: { hour: string; avgTime: number; target: number }[] = [];
+        for (let h = 6; h <= 21; h++) {
+          const avg = average(byHour.get(h) || []);
+          if (avg === null) continue;
+          rows.push({ hour: hourLabel(h), avgTime: Number(avg.toFixed(1)), target: 3 });
+        }
+        setResponseTimeData(rows);
+      })
+      .catch(err => console.error("ResponseTimeChart load error:", err));
+  }, []);
+
   return (
     <Card>
       <CardHeader>
@@ -33,6 +48,9 @@ export function ResponseTimeChart() {
       </CardHeader>
       <CardContent>
         <div className="h-[250px] w-full">
+          {responseTimeData.length === 0 ? (
+            <ChartEmptyState message="لا توجد ردود مسجّلة خلال آخر 30 يوماً" />
+          ) : (
           <ResponsiveContainer className="notranslate" width="100%" height="100%">
             <LineChart data={responseTimeData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
@@ -48,7 +66,7 @@ export function ResponseTimeChart() {
                 tickLine={false}
                 axisLine={false}
                 className="fill-muted-foreground"
-                domain={[0, 6]}
+                domain={[0, "auto"]}
                 tickFormatter={(value) => `${value} د`}
               />
               <Tooltip
@@ -83,6 +101,7 @@ export function ResponseTimeChart() {
               />
             </LineChart>
           </ResponsiveContainer>
+          )}
         </div>
         <div className="mt-4 flex items-center justify-center gap-6">
           <div className="flex items-center gap-2">

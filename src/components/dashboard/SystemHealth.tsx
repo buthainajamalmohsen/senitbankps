@@ -1,19 +1,80 @@
-import { Activity, CheckCircle, XCircle, Clock } from "lucide-react";
+import { useState, useEffect } from "react";
+import { Activity, CheckCircle, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { supabase } from "@/integrations/supabase/client";
 
 interface SystemHealthProps {
   className?: string;
 }
 
-const services = [
-  { name: "خدمة تحليل المشاعر", status: "operational", latency: "45ms" },
-  { name: "اتصال واتساب", status: "operational", latency: "120ms" },
-  { name: "اتصال فيسبوك", status: "operational", latency: "89ms" },
-  { name: "قاعدة البيانات", status: "operational", latency: "12ms" },
-];
+interface ServiceStatus {
+  name: string;
+  operational: boolean;
+  latency: string | null;
+}
+
+/** فحص حي كل 60 ثانية: السيرفر الخلفي + قاعدة البيانات + الخدمات المهيأة (AI/واتساب) */
+async function checkHealth(): Promise<ServiceStatus[]> {
+  // قاعدة البيانات: قياس زمن استعلام حقيقي من المتصفح
+  const dbStart = performance.now();
+  let dbOk = false;
+  try {
+    const { error } = await supabase
+      .from("conversations" as any)
+      .select("id", { count: "exact", head: true })
+      .limit(1);
+    dbOk = !error;
+  } catch { /* يبقى false */ }
+  const dbLatency = Math.round(performance.now() - dbStart);
+
+  // السيرفر الخلفي: /health الحقيقي مع قياس زمن الرحلة
+  let backendOk = false;
+  let backendLatency: number | null = null;
+  let aiOk = false;
+  let whatsappOk = false;
+  try {
+    const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+    const t0 = performance.now();
+    const res = await fetch(`${API_URL}/health`, {
+      headers: { "ngrok-skip-browser-warning": "true" },
+      signal: AbortSignal.timeout(5000),
+    });
+    backendLatency = Math.round(performance.now() - t0);
+    if (res.ok) {
+      backendOk = true;
+      const body = await res.json();
+      aiOk = Boolean(body?.services?.ai);
+      whatsappOk = Boolean(body?.services?.whatsapp);
+    }
+  } catch { /* يبقى false */ }
+
+  return [
+    { name: "خدمة تحليل المشاعر", operational: aiOk, latency: null },
+    { name: "اتصال واتساب", operational: whatsappOk, latency: null },
+    { name: "الخادم الخلفي", operational: backendOk, latency: backendLatency === null ? null : `${backendLatency}ms` },
+    { name: "قاعدة البيانات", operational: dbOk, latency: `${dbLatency}ms` },
+  ];
+}
 
 export function SystemHealth({ className }: SystemHealthProps) {
-  const allOperational = services.every((s) => s.status === "operational");
+  const [services, setServices] = useState<ServiceStatus[] | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const run = () => {
+      checkHealth().then(result => {
+        if (!cancelled) setServices(result);
+      });
+    };
+    run();
+    const interval = setInterval(run, 60_000);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, []);
+
+  const allOperational = services !== null && services.every((s) => s.operational);
 
   return (
     <div className={cn("rounded-lg border border-border bg-card p-4 shadow-card", className)}>
@@ -25,12 +86,16 @@ export function SystemHealth({ className }: SystemHealthProps) {
         <div
           className={cn(
             "flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium",
-            allOperational
-              ? "bg-positive/10 text-positive"
-              : "bg-negative/10 text-negative"
+            services === null
+              ? "bg-muted text-muted-foreground"
+              : allOperational
+                ? "bg-positive/10 text-positive"
+                : "bg-negative/10 text-negative"
           )}
         >
-          {allOperational ? (
+          {services === null ? (
+            <>جارٍ الفحص...</>
+          ) : allOperational ? (
             <>
               <CheckCircle className="h-3 w-3" />
               جميع الخدمات تعمل
@@ -45,7 +110,7 @@ export function SystemHealth({ className }: SystemHealthProps) {
       </div>
 
       <div className="mt-3 grid grid-cols-2 gap-2 text-xs md:grid-cols-4">
-        {services.map((service) => (
+        {(services || []).map((service) => (
           <div
             key={service.name}
             className="flex items-center gap-1.5 rounded-md bg-accent/50 px-2 py-1.5"
@@ -53,10 +118,13 @@ export function SystemHealth({ className }: SystemHealthProps) {
             <span
               className={cn(
                 "h-1.5 w-1.5 rounded-full",
-                service.status === "operational" ? "bg-positive" : "bg-negative"
+                service.operational ? "bg-positive" : "bg-negative"
               )}
             />
             <span className="truncate text-muted-foreground">{service.name}</span>
+            {service.latency && (
+              <span className="mr-auto text-[10px] text-muted-foreground/70">{service.latency}</span>
+            )}
           </div>
         ))}
       </div>

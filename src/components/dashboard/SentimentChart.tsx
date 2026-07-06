@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import {
   AreaChart,
   Area,
@@ -7,18 +8,43 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from "recharts";
+import { fetchConversations, sentimentOf } from "@/lib/dashboardData";
+import { ChartEmptyState } from "./ChartEmptyState";
 
-const data = [
-  { day: "السبت", positive: 65, neutral: 25, negative: 10 },
-  { day: "الأحد", positive: 72, neutral: 20, negative: 8 },
-  { day: "الإثنين", positive: 58, neutral: 28, negative: 14 },
-  { day: "الثلاثاء", positive: 68, neutral: 22, negative: 10 },
-  { day: "الأربعاء", positive: 75, neutral: 18, negative: 7 },
-  { day: "الخميس", positive: 70, neutral: 21, negative: 9 },
-  { day: "الجمعة", positive: 78, neutral: 16, negative: 6 },
-];
+/** توزيع مشاعر المحادثات الحقيقية على أيام الأسبوع الأخيرة */
+function buildWeekData(convs: Awaited<ReturnType<typeof fetchConversations>>) {
+  const days: { key: string; day: string; positive: number; neutral: number; negative: number }[] = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() - i);
+    days.push({
+      key: d.toDateString(),
+      day: d.toLocaleDateString("ar-EG", { weekday: "long" }),
+      positive: 0,
+      neutral: 0,
+      negative: 0,
+    });
+  }
+  const byKey = new Map(days.map(d => [d.key, d]));
+  for (const c of convs) {
+    const bucket = byKey.get(new Date(c.created_at).toDateString());
+    if (bucket) bucket[sentimentOf(c)]++;
+  }
+  return days;
+}
 
 export function SentimentChart() {
+  const [data, setData] = useState<ReturnType<typeof buildWeekData>>([]);
+
+  useEffect(() => {
+    fetchConversations()
+      .then(convs => setData(buildWeekData(convs)))
+      .catch(err => console.error("SentimentChart load error:", err));
+  }, []);
+
+  const hasData = data.some(d => d.positive + d.neutral + d.negative > 0);
+
   return (
     <div className="rounded-2xl border border-border bg-card shadow-card overflow-hidden">
       <div className="px-5 py-4 border-b border-border bg-gradient-to-l from-primary/8 to-transparent">
@@ -30,6 +56,9 @@ export function SentimentChart() {
       <div className="p-5">
 
       <div className="h-[280px] w-full">
+        {!hasData ? (
+          <ChartEmptyState message="لا توجد محادثات خلال الأيام السبعة الماضية" />
+        ) : (
         <ResponsiveContainer className="notranslate" width="100%" height="100%">
           <AreaChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
             <defs>
@@ -95,6 +124,7 @@ export function SentimentChart() {
             />
           </AreaChart>
         </ResponsiveContainer>
+        )}
       </div>
 
       <div className="mt-4 flex items-center justify-center gap-6">

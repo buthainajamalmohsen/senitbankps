@@ -1,15 +1,52 @@
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
-import { CheckCircle, Clock, XCircle, RotateCcw } from "lucide-react";
+import { CheckCircle, Clock, XCircle } from "lucide-react";
+import { fetchConversations } from "@/lib/dashboardData";
+import { ChartEmptyState } from "./ChartEmptyState";
 
-const resolutionData = [
-  { name: "تم الحل من أول تواصل", value: 68, color: "hsl(145, 65%, 42%)", icon: CheckCircle },
-  { name: "تم الحل بعد متابعة", value: 18, color: "hsl(200, 65%, 50%)", icon: RotateCcw },
-  { name: "قيد المعالجة", value: 10, color: "hsl(45, 85%, 55%)", icon: Clock },
-  { name: "لم يتم الحل", value: 4, color: "hsl(0, 75%, 55%)", icon: XCircle },
-];
+interface Slice {
+  name: string;
+  value: number; // نسبة مئوية حقيقية
+  count: number;
+  color: string;
+  icon: typeof CheckCircle;
+  filter: string; // قيمة فلتر صفحة المحادثات
+}
 
 export function ResolutionRateChart() {
+  const [resolutionData, setResolutionData] = useState<Slice[]>([]);
+
+  useEffect(() => {
+    fetchConversations()
+      .then(convs => {
+        const total = convs.length;
+        if (total === 0) {
+          setResolutionData([]);
+          return;
+        }
+        const resolved = convs.filter(c => c.status === "resolved").length;
+        const open = convs.filter(c => c.status === "open").length;
+        const other = total - resolved - open; // مغلقة أو حالات أخرى
+
+        const pct = (n: number) => Math.round((n / total) * 100);
+        setResolutionData(
+          [
+            { name: "تم الحل", value: pct(resolved), count: resolved, color: "hsl(145, 65%, 42%)", icon: CheckCircle, filter: "resolved" },
+            { name: "قيد المعالجة", value: pct(open), count: open, color: "hsl(45, 85%, 55%)", icon: Clock, filter: "active" },
+            { name: "مغلقة بدون حل", value: pct(other), count: other, color: "hsl(0, 75%, 55%)", icon: XCircle, filter: "all" },
+          ].filter(s => s.count > 0)
+        );
+      })
+      .catch(err => console.error("ResolutionRateChart load error:", err));
+  }, []);
+
+  const navigateWithFilter = (filter: string) => {
+    sessionStorage.setItem("pendingFilterType", "status");
+    sessionStorage.setItem("pendingFilterValue", filter);
+    window.dispatchEvent(new CustomEvent("navigate", { detail: { tab: "conversations" } }));
+  };
+
   return (
     <Card>
       <CardHeader>
@@ -19,6 +56,11 @@ export function ResolutionRateChart() {
         </p>
       </CardHeader>
       <CardContent>
+        {resolutionData.length === 0 ? (
+          <div className="h-[180px]">
+            <ChartEmptyState message="لا توجد محادثات بعد" />
+          </div>
+        ) : (
         <div className="flex items-center gap-6">
           <div className="h-[180px] w-[180px]">
             <ResponsiveContainer className="notranslate" width="100%" height="100%">
@@ -31,16 +73,7 @@ export function ResolutionRateChart() {
                   outerRadius={80}
                   paddingAngle={3}
                   dataKey="value"
-                  onClick={(data) => {
-                    let st = 'all';
-                    if (data.name.includes("تم الحل")) st = 'resolved';
-                    else if (data.name.includes("قيد المعالجة")) st = 'pending';
-                    else if (data.name.includes("لم يتم الحل")) st = 'active';
-
-                    sessionStorage.setItem('pendingFilterType', 'status');
-                    sessionStorage.setItem('pendingFilterValue', st);
-                    window.dispatchEvent(new CustomEvent('navigate', { detail: { tab: 'conversations' } }));
-                  }}
+                  onClick={(data) => navigateWithFilter((data as any).filter)}
                   className="cursor-pointer hover:opacity-80 transition-opacity"
                 >
                   {resolutionData.map((entry, index) => (
@@ -54,7 +87,8 @@ export function ResolutionRateChart() {
                     borderRadius: "8px",
                     direction: "rtl",
                   }}
-                  formatter={(value: number) => [`${value}%`, ""]}
+                  formatter={(value: number, _name, entry: any) =>
+                    [`${value}% (${entry?.payload?.count ?? 0} محادثة)`, ""]}
                 />
               </PieChart>
             </ResponsiveContainer>
@@ -66,16 +100,7 @@ export function ResolutionRateChart() {
                 <div
                   key={index}
                   className="flex items-center justify-between cursor-pointer hover:bg-muted/50 p-1.5 rounded-lg transition-colors"
-                  onClick={() => {
-                    let st = 'all';
-                    if (item.name.includes("تم الحل")) st = 'resolved';
-                    else if (item.name.includes("قيد المعالجة")) st = 'pending';
-                    else if (item.name.includes("لم يتم الحل")) st = 'active';
-
-                    sessionStorage.setItem('pendingFilterType', 'status');
-                    sessionStorage.setItem('pendingFilterValue', st);
-                    window.dispatchEvent(new CustomEvent('navigate', { detail: { tab: 'conversations' } }));
-                  }}
+                  onClick={() => navigateWithFilter(item.filter)}
                 >
                   <div className="flex items-center gap-2">
                     <Icon className="h-4 w-4" style={{ color: item.color }} />
@@ -87,6 +112,7 @@ export function ResolutionRateChart() {
             })}
           </div>
         </div>
+        )}
       </CardContent>
     </Card>
   );

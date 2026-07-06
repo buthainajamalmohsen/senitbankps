@@ -1,10 +1,7 @@
+import { useState, useEffect } from "react";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
-
-const defaultData = [
-  { name: "إيجابي", value: 68, color: "hsl(145, 65%, 42%)" },
-  { name: "محايد", value: 22, color: "hsl(45, 85%, 55%)" },
-  { name: "سلبي", value: 10, color: "hsl(0, 75%, 55%)" },
-];
+import { fetchConversations, sentimentOf } from "@/lib/dashboardData";
+import { ChartEmptyState } from "./ChartEmptyState";
 
 // Color map for when real data arrives without a color property
 const SENTIMENT_COLORS: Record<string, string> = {
@@ -36,9 +33,26 @@ interface SentimentPieChartProps {
   data?: any[];
 }
 
-export function SentimentPieChart({ data = defaultData }: SentimentPieChartProps) {
-  const total = data.reduce((sum, entry) => sum + (entry.value || 0), 0);
-  const displayData = total > 0 ? data : defaultData;
+export function SentimentPieChart({ data }: SentimentPieChartProps) {
+  // عند عدم تمرير بيانات من الأب، يجلب المكوّن التوزيع الحقيقي بنفسه
+  const [fetched, setFetched] = useState<any[]>([]);
+
+  useEffect(() => {
+    if (data) return;
+    fetchConversations()
+      .then(convs => {
+        const counts = { positive: 0, neutral: 0, negative: 0 };
+        for (const c of convs) counts[sentimentOf(c)]++;
+        setFetched([
+          { name: "إيجابي", value: counts.positive, color: "hsl(145, 65%, 42%)" },
+          { name: "محايد", value: counts.neutral, color: "hsl(45, 85%, 55%)" },
+          { name: "سلبي", value: counts.negative, color: "hsl(0, 75%, 55%)" },
+        ]);
+      })
+      .catch(err => console.error("SentimentPieChart load error:", err));
+  }, [data]);
+
+  const displayData = data ?? fetched;
   const currentTotal = displayData.reduce((sum, entry) => sum + (entry.value || 0), 0);
 
   return (
@@ -50,6 +64,9 @@ export function SentimentPieChart({ data = defaultData }: SentimentPieChartProps
 
       <div className="p-5">
       <div className="h-[200px] w-full">
+        {currentTotal === 0 ? (
+          <ChartEmptyState message="لا توجد محادثات مصنّفة بعد" />
+        ) : (
         <ResponsiveContainer className="notranslate" width="100%" height="100%">
           <PieChart>
             <Pie
@@ -79,6 +96,7 @@ export function SentimentPieChart({ data = defaultData }: SentimentPieChartProps
             />
           </PieChart>
         </ResponsiveContainer>
+        )}
       </div>
 
       <div className="mt-4 space-y-2">

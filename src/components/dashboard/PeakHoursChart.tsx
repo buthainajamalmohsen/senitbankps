@@ -1,50 +1,62 @@
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { fetchRecentMessages, hourLabel } from "@/lib/dashboardData";
+import { ChartEmptyState } from "./ChartEmptyState";
 
-const hoursData = [
-  { hour: "6 ص", value: 12 },
-  { hour: "7 ص", value: 18 },
-  { hour: "8 ص", value: 35 },
-  { hour: "9 ص", value: 65 },
-  { hour: "10 ص", value: 88 },
-  { hour: "11 ص", value: 95 },
-  { hour: "12 م", value: 72 },
-  { hour: "1 م", value: 58 },
-  { hour: "2 م", value: 78 },
-  { hour: "3 م", value: 85 },
-  { hour: "4 م", value: 68 },
-  { hour: "5 م", value: 45 },
-  { hour: "6 م", value: 32 },
-  { hour: "7 م", value: 25 },
-  { hour: "8 م", value: 18 },
-  { hour: "9 م", value: 12 },
-];
-
-const getColorClass = (value: number) => {
-  if (value >= 80) return "bg-negative";
-  if (value >= 60) return "bg-warning";
-  if (value >= 40) return "bg-secondary";
+// التلوين نسبةً إلى ساعة الذروة الفعلية
+const getColorClass = (value: number, max: number) => {
+  const ratio = max > 0 ? value / max : 0;
+  if (ratio >= 0.8) return "bg-negative";
+  if (ratio >= 0.6) return "bg-warning";
+  if (ratio >= 0.4) return "bg-secondary";
   return "bg-positive/50";
 };
 
 export function PeakHoursChart() {
-  const maxValue = Math.max(...hoursData.map((d) => d.value));
+  const [hoursData, setHoursData] = useState<{ hour: string; value: number }[]>([]);
+
+  useEffect(() => {
+    fetchRecentMessages()
+      .then(messages => {
+        // رسائل العملاء آخر 30 يوماً موزعة على ساعات اليوم (6 ص → 9 م)
+        const counts = new Array(24).fill(0);
+        for (const m of messages) {
+          if (m.sender_type !== "customer") continue;
+          counts[new Date(m.sent_at).getHours()]++;
+        }
+        const hours: { hour: string; value: number }[] = [];
+        for (let h = 6; h <= 21; h++) {
+          hours.push({ hour: hourLabel(h), value: counts[h] });
+        }
+        setHoursData(hours);
+      })
+      .catch(err => console.error("PeakHoursChart load error:", err));
+  }, []);
+
+  const maxValue = Math.max(1, ...hoursData.map((d) => d.value));
+  const hasData = hoursData.some(d => d.value > 0);
 
   return (
     <Card>
       <CardHeader>
         <CardTitle className="text-lg">ساعات الذروة</CardTitle>
         <p className="text-sm text-muted-foreground">
-          توزيع حجم المحادثات خلال ساعات اليوم
+          توزيع رسائل العملاء على ساعات اليوم (آخر 30 يوماً)
         </p>
       </CardHeader>
       <CardContent>
+        {!hasData ? (
+          <div className="h-[200px]">
+            <ChartEmptyState message="لا توجد رسائل خلال آخر 30 يوماً" />
+          </div>
+        ) : (
         <div className="flex items-end justify-between gap-1 h-[200px]">
           {hoursData.map((item, index) => (
             <div key={index} className="flex flex-col items-center flex-1">
               <div
-                className={`w-full rounded-t-sm transition-all ${getColorClass(item.value)}`}
+                className={`w-full rounded-t-sm transition-all ${getColorClass(item.value, maxValue)}`}
                 style={{ height: `${(item.value / maxValue) * 160}px` }}
-                title={`${item.hour}: ${item.value} محادثة`}
+                title={`${item.hour}: ${item.value} رسالة`}
               />
               <span className="mt-2 text-[10px] text-muted-foreground rotate-[-45deg] origin-top-left">
                 {item.hour}
@@ -52,6 +64,7 @@ export function PeakHoursChart() {
             </div>
           ))}
         </div>
+        )}
         <div className="mt-8 flex items-center justify-center gap-4 text-xs">
           <div className="flex items-center gap-1.5">
             <span className="h-3 w-3 rounded-sm bg-positive/50" />

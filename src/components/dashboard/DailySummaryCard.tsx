@@ -7,6 +7,8 @@ import { toast } from "sonner";
 
 interface DailySummary {
   date: string;
+  // "today" = ملخص فوري لليوم الجاري (زر تحديث)، غيابها/"yesterday" = توليدة منتصف الليل
+  period?: "today" | "yesterday";
   narrative: string;
   total_conversations: number;
   negative_count: number;
@@ -90,10 +92,10 @@ export function DailySummaryCard() {
     );
   }
 
-  const recommendation = summary.narrative.match(/التوصية:.*/)?.[0];
-  const body = recommendation
-    ? summary.narrative.replace(recommendation, "").trim()
-    : summary.narrative;
+  // ملخصات قديمة (قبل ترقية الخدمة) قد تكون بلا narrative — نتعامل معها بأمان
+  const narrative = typeof summary.narrative === "string" ? summary.narrative : "";
+  const recommendation = narrative.match(/التوصية:.*/)?.[0];
+  const body = recommendation ? narrative.replace(recommendation, "").trim() : narrative;
 
   return (
     <div className="card-elevated overflow-hidden rounded-2xl">
@@ -105,7 +107,9 @@ export function DailySummaryCard() {
           </div>
           <div>
             <h3 className="text-sm font-bold">الملخص اليومي الذكي</h3>
-            <p className="text-[11px] text-muted-foreground" data-numeric>عن يوم {summary.date}</p>
+            <p className="text-[11px] text-muted-foreground" data-numeric>
+              {summary.period === "today" ? `اليوم حتى الآن (${summary.date})` : `عن يوم ${summary.date}`}
+            </p>
           </div>
         </div>
         <Button size="sm" variant="ghost" onClick={handleGenerate} disabled={generating}
@@ -116,8 +120,13 @@ export function DailySummaryCard() {
       </div>
 
       <div className="space-y-4 p-5">
-        {/* AI narrative */}
-        <p className="text-sm leading-relaxed whitespace-pre-wrap">{body}</p>
+        {/* AI narrative — قد يغيب في السجلات القديمة */}
+        {body && <p className="text-sm leading-relaxed whitespace-pre-wrap">{body}</p>}
+        {!body && (
+          <p className="text-xs text-muted-foreground">
+            ملخص قديم بالأرقام فقط — اضغط «تحديث» لتوليد السرد الذكي.
+          </p>
+        )}
 
         {recommendation && (
           <p className="rounded-xl border border-secondary/30 bg-secondary/10 px-4 py-2.5 text-sm font-medium leading-relaxed">
@@ -139,7 +148,7 @@ export function DailySummaryCard() {
             <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
             {summary.resolved_count} محلولة
           </span>
-          {summary.csat_avg !== null && (
+          {typeof summary.csat_avg === "number" && (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary/15 px-3 py-1 text-xs font-bold">
               <Star className="h-3 w-3 fill-current text-secondary" aria-hidden="true" />
               {summary.csat_avg}/5 رضا العملاء

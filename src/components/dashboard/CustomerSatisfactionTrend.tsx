@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { TrendingUp, TrendingDown, Minus } from "lucide-react";
 import {
@@ -10,21 +11,60 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from "recharts";
+import { fetchConversations, satisfactionPercent, average } from "@/lib/dashboardData";
+import { ChartEmptyState } from "./ChartEmptyState";
 
-const satisfactionData = [
-  { month: "يناير", score: 78, responses: 320 },
-  { month: "فبراير", score: 80, responses: 345 },
-  { month: "مارس", score: 82, responses: 380 },
-  { month: "أبريل", score: 79, responses: 355 },
-  { month: "مايو", score: 85, responses: 410 },
-  { month: "يونيو", score: 87, responses: 445 },
-];
-
-const currentScore = 87;
-const previousScore = 85;
-const change = currentScore - previousScore;
+interface MonthPoint {
+  month: string;
+  score: number | null;
+  responses: number;
+}
 
 export function CustomerSatisfactionTrend() {
+  const [satisfactionData, setSatisfactionData] = useState<MonthPoint[]>([]);
+
+  useEffect(() => {
+    fetchConversations()
+      .then(convs => {
+        // آخر 6 أشهر: متوسط الرضا الحقيقي وعدد المحادثات المقيَّمة لكل شهر
+        const months: { key: string; label: string; values: number[] }[] = [];
+        for (let i = 5; i >= 0; i--) {
+          const d = new Date();
+          d.setDate(1);
+          d.setMonth(d.getMonth() - i);
+          months.push({
+            key: `${d.getFullYear()}-${d.getMonth()}`,
+            label: d.toLocaleDateString("ar-EG", { month: "long" }),
+            values: [],
+          });
+        }
+        const byKey = new Map(months.map(m => [m.key, m]));
+        for (const c of convs) {
+          const sat = satisfactionPercent(c);
+          if (sat === null) continue;
+          const d = new Date(c.created_at);
+          const bucket = byKey.get(`${d.getFullYear()}-${d.getMonth()}`);
+          if (bucket) bucket.values.push(sat);
+        }
+        setSatisfactionData(
+          months.map(m => {
+            const avg = average(m.values);
+            return {
+              month: m.label,
+              score: avg === null ? null : Math.round(avg),
+              responses: m.values.length,
+            };
+          })
+        );
+      })
+      .catch(err => console.error("CustomerSatisfactionTrend load error:", err));
+  }, []);
+
+  const rated = satisfactionData.filter(m => m.score !== null);
+  const currentScore = rated.length > 0 ? rated[rated.length - 1].score! : null;
+  const previousScore = rated.length > 1 ? rated[rated.length - 2].score! : null;
+  const change = currentScore !== null && previousScore !== null ? currentScore - previousScore : 0;
+
   const getTrendIcon = () => {
     if (change > 0) return <TrendingUp className="h-5 w-5 text-positive" />;
     if (change < 0) return <TrendingDown className="h-5 w-5 text-negative" />;
@@ -44,9 +84,11 @@ export function CustomerSatisfactionTrend() {
           <div className="flex items-center gap-2 rounded-lg bg-muted/50 px-3 py-2">
             {getTrendIcon()}
             <div className="text-left">
-              <div className="text-2xl font-bold">{currentScore}%</div>
+              <div className="text-2xl font-bold">{currentScore === null ? "—" : `${currentScore}%`}</div>
               <div className={`text-xs ${change >= 0 ? "text-positive" : "text-negative"}`}>
-                {change >= 0 ? "+" : ""}{change}% عن الشهر السابق
+                {previousScore === null
+                  ? "لا توجد بيانات سابقة للمقارنة"
+                  : `${change >= 0 ? "+" : ""}${change}% عن الشهر السابق`}
               </div>
             </div>
           </div>
@@ -54,6 +96,9 @@ export function CustomerSatisfactionTrend() {
       </CardHeader>
       <CardContent>
         <div className="h-[250px] w-full">
+          {rated.length === 0 ? (
+            <ChartEmptyState message="لا توجد تقييمات عملاء خلال آخر 6 أشهر" />
+          ) : (
           <ResponsiveContainer className="notranslate" width="100%" height="100%">
             <ComposedChart data={satisfactionData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
               <defs>
@@ -76,7 +121,7 @@ export function CustomerSatisfactionTrend() {
                 tickLine={false}
                 axisLine={false}
                 className="fill-muted-foreground"
-                domain={[70, 100]}
+                domain={[0, 100]}
                 tickFormatter={(value) => `${value}%`}
               />
               <YAxis
@@ -118,6 +163,7 @@ export function CustomerSatisfactionTrend() {
               />
             </ComposedChart>
           </ResponsiveContainer>
+          )}
         </div>
       </CardContent>
     </Card>

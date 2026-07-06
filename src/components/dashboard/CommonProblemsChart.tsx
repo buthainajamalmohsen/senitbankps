@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   BarChart,
@@ -9,18 +10,47 @@ import {
   ResponsiveContainer,
   Cell,
 } from "recharts";
+import { fetchConversations } from "@/lib/dashboardData";
+import { ChartEmptyState } from "./ChartEmptyState";
 
-const problemsData = [
-  { name: "مشاكل التطبيق", count: 145, color: "hsl(0, 75%, 55%)" },
-  { name: "تأخر التحويلات", count: 112, color: "hsl(25, 85%, 55%)" },
-  { name: "استفسارات الرصيد", count: 98, color: "hsl(45, 85%, 55%)" },
-  { name: "إعادة تعيين كلمة المرور", count: 87, color: "hsl(200, 65%, 50%)" },
-  { name: "مشاكل البطاقة", count: 76, color: "hsl(280, 65%, 55%)" },
-  { name: "رسوم غير متوقعة", count: 65, color: "hsl(145, 65%, 42%)" },
-  { name: "تحديث البيانات", count: 54, color: "hsl(180, 55%, 45%)" },
+const PALETTE = [
+  "hsl(0, 75%, 55%)",
+  "hsl(25, 85%, 55%)",
+  "hsl(45, 85%, 55%)",
+  "hsl(200, 65%, 50%)",
+  "hsl(280, 65%, 55%)",
+  "hsl(145, 65%, 42%)",
+  "hsl(180, 55%, 45%)",
 ];
 
 export function CommonProblemsChart() {
+  const [problemsData, setProblemsData] = useState<{ name: string; count: number; color: string }[]>([]);
+
+  useEffect(() => {
+    fetchConversations()
+      .then(convs => {
+        // تصنيفات الشهر الحالي فقط
+        const monthStart = new Date();
+        monthStart.setDate(1);
+        monthStart.setHours(0, 0, 0, 0);
+
+        const counts: Record<string, number> = {};
+        for (const c of convs) {
+          if (!c.category) continue;
+          if (new Date(c.created_at) < monthStart) continue;
+          counts[c.category] = (counts[c.category] || 0) + 1;
+        }
+
+        setProblemsData(
+          Object.entries(counts)
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 7)
+            .map(([name, count], i) => ({ name, count, color: PALETTE[i % PALETTE.length] }))
+        );
+      })
+      .catch(err => console.error("CommonProblemsChart load error:", err));
+  }, []);
+
   return (
     <Card>
       <CardHeader>
@@ -31,6 +61,9 @@ export function CommonProblemsChart() {
       </CardHeader>
       <CardContent>
         <div className="h-[300px] w-full">
+          {problemsData.length === 0 ? (
+            <ChartEmptyState message="لا توجد مشاكل مصنّفة هذا الشهر" />
+          ) : (
           <ResponsiveContainer className="notranslate" width="100%" height="100%">
             <BarChart
               data={problemsData}
@@ -79,6 +112,7 @@ export function CommonProblemsChart() {
               </Bar>
             </BarChart>
           </ResponsiveContainer>
+          )}
         </div>
       </CardContent>
     </Card>

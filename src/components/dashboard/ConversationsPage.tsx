@@ -90,6 +90,7 @@ const isBotMessage = (m: Message) => m.sender === "agent" && m.senderName === BO
 interface Conversation {
   id: string;
   customerName: string;
+  customerPhone?: string;
   customerEmail?: string;
   lastMessage: string;
   time: string;
@@ -154,6 +155,18 @@ export function ConversationsPage() {
   const [isEvaluating, setIsEvaluating] = useState(false);
   const [evaluationResult, setEvaluationResult] = useState<any>(null);
   const [botVotes, setBotVotes] = useState<Record<string, 'up' | 'down'>>({});
+
+  // ملف العميل الموحّد (Customer 360)
+  interface CustomerHistory {
+    totalConversations: number;
+    negativeCount: number;
+    complaintsCount: number;
+    csatAvg: number | null;
+    csatCount: number;
+    firstContact: string | null;
+    isRepeatComplainer: boolean;
+  }
+  const [customerHistory, setCustomerHistory] = useState<CustomerHistory | null>(null);
 
   // قوالب الردود الجاهزة
   interface CannedTemplate { id: string; title: string; text: string }
@@ -653,6 +666,7 @@ export function ConversationsPage() {
           return {
             id: conv.id,
             customerName: conv.customer_name || conv.customer_phone || "عميل غير معروف",
+            customerPhone: conv.customer_phone || "",
             customerEmail: "",
             lastMessage: lastMsg,
             time: displayTime,
@@ -726,12 +740,44 @@ export function ConversationsPage() {
     });
   }, [filteredConversations, currentTime]);
 
-  const stats = useMemo(() => ({
+  // عدّادات محلية من القائمة المجلوبة (محدودة بـ 100) — تُستخدم كاحتياط فقط
+  const listStats = useMemo(() => ({
     total: conversations.length,
     active: conversations.filter((c) => c.status === "active").length,
     pending: conversations.filter((c) => c.status === "pending").length,
     resolved: conversations.filter((c) => c.status === "resolved").length,
   }), [conversations]);
+
+  // عدّادات حقيقية من قاعدة البيانات كاملة (القائمة مقصوصة على 100 للأداء،
+  // فالعدّ منها يسمّر «الإجمالي» على 100 مهما زادت المحادثات)
+  const [globalStats, setGlobalStats] = useState<{ total: number; active: number; pending: number; resolved: number } | null>(null);
+
+  const fetchGlobalStats = async () => {
+    try {
+      const base = () => supabase.from('conversations' as any).select('*', { count: 'exact', head: true }).neq('status', 'archived');
+      const [{ count: total }, { count: open }, { count: resolved }] = await Promise.all([
+        base(),
+        base().eq('status', 'open'),
+        base().eq('status', 'resolved'),
+      ]);
+      if (total !== null) {
+        setGlobalStats({
+          total: total || 0,
+          active: open || 0,
+          resolved: resolved || 0,
+          pending: Math.max(0, (total || 0) - (open || 0) - (resolved || 0)),
+        });
+      }
+    } catch { /* silent — نبقى على عدّادات القائمة */ }
+  };
+
+  useEffect(() => {
+    fetchGlobalStats();
+    const t = setInterval(fetchGlobalStats, 30000); // تحديث كل 30 ثانية
+    return () => clearInterval(t);
+  }, []);
+
+  const stats = globalStats ?? listStats;
 
   const handleViewConversation = (conv: Conversation) => {
     setSelectedConversation(conv);
@@ -744,6 +790,7 @@ export function ConversationsPage() {
       if (fb?.vote === 'up' || fb?.vote === 'down') votes[msgId] = fb.vote;
     });
     setBotVotes(votes);
+    fetchCustomerHistory(conv.customerPhone || ""); // ملف العميل — غير معطِّل للفتح
     setIsViewDialogOpen(true);
     // Mark as read
     setConversations(prev =>
@@ -879,6 +926,37 @@ export function ConversationsPage() {
       } catch { /* silent */ }
     })();
   }, [sessionToken]);
+
+  // جلب تاريخ العميل الكامل (كل محادثاته السابقة برقم هاتفه)
+  const fetchCustomerHistory = async (phone: string) => {
+    setCustomerHistory(null);
+    if (!phone) return;
+    try {
+      const { data } = await supabase
+        .from('conversations' as any)
+        .select('sentiment, category, metadata, created_at')
+        .eq('customer_phone', phone)
+        .order('created_at', { ascending: true })
+        .limit(200);
+
+      const list = (data as any[]) || [];
+      if (!list.length) return;
+
+      const negativeCount = list.filter(c => c.sentiment?.toLowerCase() === 'negative').length;
+      const complaintsCount = list.filter(c => c.category === 'شكاوى' || c.category === 'رسوم غير متوقعة').length;
+      const csat = list.map(c => c.metadata?.csat_score).filter((s: any) => typeof s === 'number');
+
+      setCustomerHistory({
+        totalConversations: list.length,
+        negativeCount,
+        complaintsCount,
+        csatAvg: csat.length ? Number((csat.reduce((a: number, b: number) => a + b, 0) / csat.length).toFixed(1)) : null,
+        csatCount: csat.length,
+        firstContact: list[0]?.created_at || null,
+        isRepeatComplainer: negativeCount >= 3 || complaintsCount >= 2,
+      });
+    } catch { /* silent */ }
+  };
 
   // تعبئة القالب في حقل الرد مع استبدال اسم العميل
   const applyTemplate = (tpl: { text: string }) => {
@@ -1054,6 +1132,7 @@ export function ConversationsPage() {
     "شكاوى",
     "احتيال",
     "استفسارات عامة",
+    "عبث",
   ];
 
   const handleChangeCategory = async (conv: Conversation, category: string) => {
@@ -1215,7 +1294,8 @@ export function ConversationsPage() {
                   { val: "طلبات", label: "طلبات" },
                   { val: "شكاوى", label: "شكاوى" },
                   { val: "احتيال", label: "احتيال" },
-                  { val: "استفسارات عامة", label: "استفسارات عامة" }
+                  { val: "استفسارات عامة", label: "استفسارات عامة" },
+                  { val: "عبث", label: "عبث / تلاعب" }
                 ]
               }
             ].map((filter, i) => (
@@ -1517,6 +1597,39 @@ export function ConversationsPage() {
               المسؤول: {selectedConversation?.assignedTo} • {selectedConversation?.time}
             </DialogDescription>
           </DialogHeader>
+
+          {/* ملف العميل الموحّد — تاريخه عبر كل المحادثات */}
+          {customerHistory && customerHistory.totalConversations > 1 && (
+            <div className="shrink-0 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-muted/30 px-3 py-2 text-xs">
+              <span className="font-bold text-muted-foreground">تاريخ العميل:</span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-card border border-border px-2 py-0.5 font-bold" data-numeric>
+                <MessageSquare className="h-3 w-3 text-primary" aria-hidden="true" />
+                {customerHistory.totalConversations} محادثة
+              </span>
+              {customerHistory.negativeCount > 0 && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-negative/10 text-negative px-2 py-0.5 font-bold" data-numeric>
+                  {customerHistory.negativeCount} سلبية
+                </span>
+              )}
+              {customerHistory.csatAvg !== null && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-secondary/15 px-2 py-0.5 font-bold" data-numeric>
+                  <Star className="h-3 w-3 fill-current text-secondary" aria-hidden="true" />
+                  {customerHistory.csatAvg}/5
+                </span>
+              )}
+              {customerHistory.firstContact && (
+                <span className="text-muted-foreground">
+                  عميل منذ {new Date(customerHistory.firstContact).toLocaleDateString('ar-EG', { month: 'long', year: 'numeric' })}
+                </span>
+              )}
+              {customerHistory.isRepeatComplainer && (
+                <Badge className="h-5 px-2 bg-negative text-negative-foreground text-[10px] font-bold border-none">
+                  <AlertTriangle className="h-2.5 w-2.5 me-1" aria-hidden="true" />
+                  متكرر الشكوى — تعامل بعناية
+                </Badge>
+              )}
+            </div>
+          )}
 
           {/* Messages */}
           <div className={`relative ${isChatFullscreen ? "flex-1 min-h-0 flex flex-col" : ""}`}>

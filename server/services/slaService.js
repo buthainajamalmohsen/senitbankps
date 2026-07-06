@@ -12,6 +12,13 @@ const { supabase } = require('../config');
 const CHECK_INTERVAL_MS = 60 * 1000;
 const DEFAULTS = { warn_minutes: 5, critical_minutes: 15 };
 
+// حماية من عاصفة التنبيهات:
+//  - المحادثات الراكدة (عميل ينتظر منذ أكثر من STALE_HOURS) تُعلَّم بصمت بلا إشعار
+//    (تراكمات قديمة من قبل تفعيل المراقب — إشعارها دفعة واحدة يغرق اللوحة).
+//  - حد أقصى للإشعارات في كل جولة فحص.
+const STALE_HOURS = 24;
+const MAX_ALERTS_PER_SWEEP = 5;
+
 async function getThresholds() {
     try {
         const { data } = await supabase
@@ -43,6 +50,8 @@ async function checkSla() {
 
         if (error || !convs) return;
 
+        let alertsSent = 0;
+
         for (const conv of convs) {
             const msgs = (conv.conversation_messages || [])
                 .filter(m => m.sent_at)
@@ -58,6 +67,19 @@ async function checkSla() {
             const meta = conv.metadata || {};
             const level = waitedMin >= critical_minutes ? 'critical' : 'warn';
             const marker = `${lastMsg.sent_at}|${level}`;
+
+            // محادثة راكدة (تراكم قديم) → علّمها بصمت بلا إشعار
+            if (waitedMin > STALE_HOURS * 60) {
+                if (meta.sla_notified_for !== marker) {
+                    await supabase.from('conversations')
+                        .update({ metadata: { ...meta, sla_notified_for: marker } })
+                        .eq('id', conv.id);
+                }
+                continue;
+            }
+
+            // بلغنا سقف الإشعارات لهذه الجولة → الباقي بالجولة القادمة
+            if (alertsSent >= MAX_ALERTS_PER_SWEEP) continue;
 
             // نُبّه على هذه الرسالة بنفس المستوى سابقاً → تخطَّ
             if (meta.sla_notified_for === marker) continue;
@@ -94,6 +116,7 @@ async function checkSla() {
                 .update({ metadata: { ...meta, sla_notified_for: marker } })
                 .eq('id', conv.id);
 
+            alertsSent++;
             console.log(`⏳ [SLA] ${level} alert for conversation ${conv.id} (${minutes} min waiting).`);
         }
     } catch (err) {

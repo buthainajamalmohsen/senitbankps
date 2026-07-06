@@ -443,15 +443,38 @@ router.get('/api/daily-summary', requireAuth, requireRole('manager'), async (_re
     } catch (error) { res.status(500).json({ error: error.message }); }
 });
 
-// توليد فوري عند الطلب (مفيد للعرض التجريبي)
+// توليد فوري عند الطلب: يلخّص اليوم الحالي حتى اللحظة (توليدة منتصف الليل المجدولة تلخّص اليوم المنتهي)
 router.post('/api/daily-summary/generate', requireAuth, requireRole('manager'), async (_req, res) => {
     try {
         const { generateDailySummary } = require('../services/dailySummaryService');
-        const summary = await generateDailySummary({ notifyAdmin: false });
+        const summary = await generateDailySummary({ notifyAdmin: false, forToday: true });
         res.json({ summary });
     } catch (error) { res.status(500).json({ error: error.message }); }
 });
 
-router.get('/health', (_req, res) => res.json({ status: 'healthy' }));
+// فحص صحة حقيقي: حالة تهيئة كل خدمة + زمن استجابة قاعدة البيانات الفعلي
+router.get('/health', async (_req, res) => {
+    let dbOk = false;
+    let dbLatencyMs = null;
+    try {
+        const { supabase } = require('../config');
+        const t0 = Date.now();
+        const { error } = await supabase.from('conversations').select('id', { count: 'exact', head: true }).limit(1);
+        dbLatencyMs = Date.now() - t0;
+        dbOk = !error;
+    } catch { /* dbOk يبقى false */ }
+
+    const services = {
+        ai: Boolean(process.env.OPENROUTER_API_KEY || process.env.GROQ_API_KEY),
+        whatsapp: Boolean(process.env.WHATSAPP_ACCESS_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID),
+        database: dbOk,
+    };
+
+    res.json({
+        status: dbOk ? 'healthy' : 'degraded',
+        services,
+        dbLatencyMs,
+    });
+});
 
 module.exports = router;

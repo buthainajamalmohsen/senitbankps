@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -10,51 +10,79 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from "recharts";
+import { fetchConversations, sentimentOf, hourLabel, type ConvRow } from "@/lib/dashboardData";
+import { ChartEmptyState } from "./ChartEmptyState";
 
 type TimeRange = "day" | "week" | "month" | "sixMonths" | "year";
 
-const generateData = (range: TimeRange) => {
-  const dataMap = {
-    day: [
-      { label: "6 ص", positive: 45, neutral: 35, negative: 20 },
-      { label: "9 ص", positive: 52, neutral: 30, negative: 18 },
-      { label: "12 م", positive: 68, neutral: 22, negative: 10 },
-      { label: "3 م", positive: 55, neutral: 28, negative: 17 },
-      { label: "6 م", positive: 72, neutral: 20, negative: 8 },
-      { label: "9 م", positive: 60, neutral: 25, negative: 15 },
-    ],
-    week: [
-      { label: "السبت", positive: 65, neutral: 25, negative: 10 },
-      { label: "الأحد", positive: 72, neutral: 20, negative: 8 },
-      { label: "الإثنين", positive: 58, neutral: 28, negative: 14 },
-      { label: "الثلاثاء", positive: 68, neutral: 22, negative: 10 },
-      { label: "الأربعاء", positive: 75, neutral: 18, negative: 7 },
-      { label: "الخميس", positive: 70, neutral: 21, negative: 9 },
-      { label: "الجمعة", positive: 78, neutral: 16, negative: 6 },
-    ],
-    month: [
-      { label: "الأسبوع 1", positive: 62, neutral: 26, negative: 12 },
-      { label: "الأسبوع 2", positive: 68, neutral: 22, negative: 10 },
-      { label: "الأسبوع 3", positive: 71, neutral: 20, negative: 9 },
-      { label: "الأسبوع 4", positive: 75, neutral: 18, negative: 7 },
-    ],
-    sixMonths: [
-      { label: "يناير", positive: 58, neutral: 28, negative: 14 },
-      { label: "فبراير", positive: 62, neutral: 25, negative: 13 },
-      { label: "مارس", positive: 67, neutral: 23, negative: 10 },
-      { label: "أبريل", positive: 70, neutral: 21, negative: 9 },
-      { label: "مايو", positive: 73, neutral: 19, negative: 8 },
-      { label: "يونيو", positive: 76, neutral: 17, negative: 7 },
-    ],
-    year: [
-      { label: "ق1", positive: 60, neutral: 27, negative: 13 },
-      { label: "ق2", positive: 66, neutral: 24, negative: 10 },
-      { label: "ق3", positive: 72, neutral: 20, negative: 8 },
-      { label: "ق4", positive: 78, neutral: 16, negative: 6 },
-    ],
-  };
-  return dataMap[range];
-};
+interface Point {
+  label: string;
+  positive: number;
+  neutral: number;
+  negative: number;
+}
+
+/** تجميع المحادثات الحقيقية في نقاط زمنية حسب الفترة المختارة */
+function buildBuckets(range: TimeRange, convs: ConvRow[]): Point[] {
+  const now = new Date();
+  const points: { from: Date; to: Date; label: string }[] = [];
+
+  const addPoint = (from: Date, to: Date, label: string) => points.push({ from, to, label });
+
+  if (range === "day") {
+    // اليوم الحالي بفترات 3 ساعات
+    const start = new Date(now);
+    start.setHours(0, 0, 0, 0);
+    for (let h = 0; h < 24; h += 3) {
+      const from = new Date(start);
+      from.setHours(h);
+      const to = new Date(start);
+      to.setHours(h + 3);
+      addPoint(from, to, hourLabel(h));
+    }
+  } else if (range === "week") {
+    for (let i = 6; i >= 0; i--) {
+      const from = new Date(now);
+      from.setHours(0, 0, 0, 0);
+      from.setDate(from.getDate() - i);
+      const to = new Date(from);
+      to.setDate(to.getDate() + 1);
+      addPoint(from, to, from.toLocaleDateString("ar-EG", { weekday: "long" }));
+    }
+  } else if (range === "month") {
+    for (let i = 3; i >= 0; i--) {
+      const to = new Date(now);
+      to.setHours(23, 59, 59, 999);
+      to.setDate(to.getDate() - i * 7);
+      const from = new Date(to);
+      from.setDate(from.getDate() - 7);
+      addPoint(from, to, `الأسبوع ${4 - i}`);
+    }
+  } else if (range === "sixMonths") {
+    for (let i = 5; i >= 0; i--) {
+      const from = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const to = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
+      addPoint(from, to, from.toLocaleDateString("ar-EG", { month: "long" }));
+    }
+  } else {
+    // سنة: آخر 4 أرباع
+    for (let i = 3; i >= 0; i--) {
+      const qStartMonth = Math.floor(now.getMonth() / 3) * 3 - i * 3;
+      const from = new Date(now.getFullYear(), qStartMonth, 1);
+      const to = new Date(now.getFullYear(), qStartMonth + 3, 1);
+      addPoint(from, to, `ق${Math.floor(((qStartMonth % 12) + 12) % 12 / 3) + 1}`);
+    }
+  }
+
+  return points.map(p => {
+    const point: Point = { label: p.label, positive: 0, neutral: 0, negative: 0 };
+    for (const c of convs) {
+      const d = new Date(c.created_at);
+      if (d >= p.from && d < p.to) point[sentimentOf(c)]++;
+    }
+    return point;
+  });
+}
 
 const timeLabels: Record<TimeRange, string> = {
   day: "اليوم",
@@ -66,7 +94,16 @@ const timeLabels: Record<TimeRange, string> = {
 
 export function SentimentTimeFilter() {
   const [timeRange, setTimeRange] = useState<TimeRange>("week");
-  const data = generateData(timeRange);
+  const [convs, setConvs] = useState<ConvRow[]>([]);
+
+  useEffect(() => {
+    fetchConversations()
+      .then(setConvs)
+      .catch(err => console.error("SentimentTimeFilter load error:", err));
+  }, []);
+
+  const data = buildBuckets(timeRange, convs);
+  const hasData = data.some(d => d.positive + d.neutral + d.negative > 0);
 
   return (
     <Card>
@@ -86,6 +123,9 @@ export function SentimentTimeFilter() {
       </CardHeader>
       <CardContent>
         <div className="h-[280px] w-full">
+          {!hasData ? (
+            <ChartEmptyState message="لا توجد محادثات في هذه الفترة" />
+          ) : (
           <ResponsiveContainer className="notranslate" width="100%" height="100%">
             <AreaChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
               <defs>
@@ -151,6 +191,7 @@ export function SentimentTimeFilter() {
               />
             </AreaChart>
           </ResponsiveContainer>
+          )}
         </div>
 
         <div className="mt-4 flex items-center justify-center gap-6">

@@ -8,16 +8,32 @@ const { supabase } = require('../config');
  * ويرسله واتساب لرقم المسؤول (ADMIN_WHATSAPP_NUMBER) إن وُجد.
  */
 
-function dayRange(offsetDays = 1) {
-    const end = new Date();
-    end.setHours(0, 0, 0, 0);
-    const start = new Date(end);
-    start.setDate(start.getDate() - offsetDays);
-    return { start, end, dateKey: start.toISOString().split('T')[0] };
+// مفتاح التاريخ بالتوقيت المحلي — toISOString() ترجع UTC فتُرجع منتصف الليل المحلي يوماً للوراء
+function localDateKey(d) {
+    const pad = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-async function collectStats() {
-    const { start, end, dateKey } = dayRange(1);
+/**
+ * نطاق اليوم المطلوب:
+ *  forToday=false → أمس كاملاً (من 00:00 أمس حتى 00:00 اليوم) — توليدة منتصف الليل المجدولة.
+ *  forToday=true  → اليوم حتى اللحظة (من 00:00 اليوم حتى الآن) — زر «تحديث» في لوحة التحكم.
+ */
+function dayRange(forToday = false) {
+    const midnight = new Date();
+    midnight.setHours(0, 0, 0, 0);
+
+    if (forToday) {
+        return { start: midnight, end: new Date(), dateKey: localDateKey(midnight) };
+    }
+
+    const start = new Date(midnight);
+    start.setDate(start.getDate() - 1);
+    return { start, end: midnight, dateKey: localDateKey(start) };
+}
+
+async function collectStats(forToday = false) {
+    const { start, end, dateKey } = dayRange(forToday);
 
     const { data: convs, error } = await supabase
         .from('conversations')
@@ -48,6 +64,7 @@ async function collectStats() {
 
     return {
         date: dateKey,
+        period: forToday ? 'today' : 'yesterday',
         total_conversations: total,
         negative_count: bySentiment.negative,
         positive_count: bySentiment.positive,
@@ -61,39 +78,44 @@ async function collectStats() {
 }
 
 async function buildNarrative(stats) {
+    const label = stats.period === 'today' ? 'اليوم حتى الآن' : 'أمس';
+
     // بلا محادثات → سرد ثابت بلا استدعاء AI
     if (stats.total_conversations === 0) {
-        return 'لم تصل أي محادثات جديدة أمس. النظام يعمل بشكل طبيعي.';
+        return `لم تصل أي محادثات جديدة ${label}. النظام يعمل بشكل طبيعي.`;
     }
 
     const catsLine = stats.top_categories.map(c => `${c.name} (${c.count})`).join('، ') || 'لا يوجد';
     const prompt = `أنت محلل بيانات في البنك الإسلامي الفلسطيني. اكتب ملخصاً يومياً موجزاً لمدير خدمة العملاء بالعربية الفصحى البسيطة.
 
-بيانات أمس (${stats.date}) — المصدر الوحيد المسموح، ممنوع اختراع أي رقم:
+بيانات ${label} (${stats.date}) — المصدر الوحيد المسموح، ممنوع اختراع أي رقم:
 - إجمالي المحادثات: ${stats.total_conversations}
 - سلبية: ${stats.negative_count} (${stats.negative_rate}%) | إيجابية: ${stats.positive_count} | محايدة: ${stats.neutral_count}
 - تم حلها: ${stats.resolved_count}
 - أكثر التصنيفات: ${catsLine}
-${stats.csat_avg !== null ? `- متوسط تقييم العملاء: ${stats.csat_avg}/5 من ${stats.csat_count} تقييم` : '- لا توجد تقييمات عملاء أمس'}
+${stats.csat_avg !== null ? `- متوسط تقييم العملاء: ${stats.csat_avg}/5 من ${stats.csat_count} تقييم` : `- لا توجد تقييمات عملاء ${label}`}
 
 المطلوب بالضبط:
 - 3 إلى 4 جمل قصيرة تلخّص الوضع وأبرز ملاحظة.
 - ثم سطر أخير يبدأ بـ«التوصية:» يقترح إجراءً عملياً واحداً مبنياً على الأرقام أعلاه.
-- نص عادي فقط: بلا عناوين، بلا رموز تنسيق، بلا تحية.`;
+- نص عادي فقط: بلا عناوين، بلا رموز تنسيق، بلا تحية.
+- عربية فصحى سليمة إملائياً 100%. ممنوع منعاً باتاً خلط أي حرف لاتيني داخل الكلمات العربية أو استخدام كلمات إنجليزية.`;
 
     try {
         const aiService = require('./aiService');
         const raw = (await aiService.generateRawCompletion(prompt) || '').trim();
         if (raw && raw.length > 20) {
-            // إزالة رموز التنسيق إن تسرّبت من النموذج
-            return raw.replace(/[*#`~|_]{1,}/g, ' ').replace(/[ \t]{2,}/g, ' ').trim();
+            // نفس منظّف ردود البوت: يزيل الأحرف اللاتينية الملتصقة بالعربي ورموز التنسيق
+            const { cleanArabicReply } = require('./botService');
+            const cleaned = cleanArabicReply(raw);
+            if (cleaned && cleaned.length > 20) return cleaned;
         }
     } catch (e) {
         console.warn('⚠️ [Daily Summary] AI narrative failed:', e.message);
     }
 
     // Fallback رقمي بلا AI
-    return `استقبل الفريق ${stats.total_conversations} محادثة أمس، منها ${stats.negative_count} سلبية (${stats.negative_rate}%). ` +
+    return `استقبل الفريق ${stats.total_conversations} محادثة ${label}، منها ${stats.negative_count} سلبية (${stats.negative_rate}%). ` +
         `تم حل ${stats.resolved_count} محادثة. أكثر التصنيفات: ${catsLine}.` +
         (stats.csat_avg !== null ? ` متوسط تقييم العملاء ${stats.csat_avg}/5.` : '');
 }
@@ -118,8 +140,8 @@ async function sendToAdmin(text) {
     }
 }
 
-async function generateDailySummary({ notifyAdmin = true } = {}) {
-    const stats = await collectStats();
+async function generateDailySummary({ notifyAdmin = true, forToday = false } = {}) {
+    const stats = await collectStats(forToday);
     const narrative = await buildNarrative(stats);
 
     const summary = { ...stats, narrative, generated_at: new Date().toISOString() };

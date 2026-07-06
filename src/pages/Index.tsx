@@ -1,6 +1,14 @@
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import {
+  fetchConversations,
+  fetchRecentMessages,
+  computeResponseGaps,
+  satisfactionPercent,
+  sentimentOf,
+  average,
+} from "@/lib/dashboardData";
+import {
   MessageSquare,
   Clock,
   TrendingUp,
@@ -36,6 +44,7 @@ import { ResolutionRateChart } from "@/components/dashboard/ResolutionRateChart"
 import { EmployeeEvaluationList } from "@/components/dashboard/EmployeeEvaluationList";
 import { ManagerPeriodicReports } from "@/components/dashboard/ManagerPeriodicReports";
 import { DailySummaryCard } from "@/components/dashboard/DailySummaryCard";
+import { ModelMetricsPage } from "@/components/dashboard/ModelMetricsPage";
 import { useTranslation } from "react-i18next";
 
 const Index = () => {
@@ -51,6 +60,7 @@ const Index = () => {
     avgResponseTimeTrend: 0,
     criticalCases: 0,
     criticalCasesTrend: 0,
+    resolutionRate: 0,
   });
   const [sentimentData, setSentimentData] = useState<any[]>([]);
   const [recentAlerts, setRecentAlerts] = useState<any[]>([]);
@@ -91,109 +101,103 @@ const Index = () => {
 
   const fetchStats = async () => {
     try {
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
+      // بيانات حقيقية 100% من قاعدة البيانات — بلا أي أرقام افتراضية
+      const [convs, messages] = await Promise.all([
+        fetchConversations(true),
+        fetchRecentMessages(true),
+      ]);
 
-      // ⚡ جلب الحقول المتاحة فعلياً في الجدول
-      const { data: convs, error } = await supabase
-        .from('conversations' as any)
-        .select('created_at, sentiment, category, status, overall_score, metadata');
+      const now = Date.now();
+      const oneDayAgo = new Date(now - 24 * 60 * 60 * 1000);
+      const twoDaysAgo = new Date(now - 48 * 60 * 60 * 1000);
+      const weekAgo = new Date(now - 7 * 24 * 60 * 60 * 1000);
+      const twoWeeksAgo = new Date(now - 14 * 24 * 60 * 60 * 1000);
 
-      if (error || !convs) throw error || new Error("No data");
+      // --- الرسائل: آخر 24 ساعة مقابل الـ 24 التي قبلها ---
+      const totalMessagesToday = messages.filter(m => new Date(m.sent_at) >= oneDayAgo).length;
+      const totalMessagesYesterday = messages.filter(m => {
+        const d = new Date(m.sent_at);
+        return d >= twoDaysAgo && d < oneDayAgo;
+      }).length;
+      const msgTrend = totalMessagesYesterday > 0
+        ? ((totalMessagesToday - totalMessagesYesterday) / totalMessagesYesterday) * 100
+        : (totalMessagesToday > 0 ? 100 : 0);
 
-      if (convs) {
-        // --- توقيت ذكي (آخر 24 ساعة تسمى "اليوم") ---
-        const now = new Date();
-        const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-        const twoDaysAgo = new Date(now.getTime() - 48 * 60 * 60 * 1000);
-
-        // --- Calculation for Today (Last 24h) ---
-        const { count: messageCount } = await supabase
-          .from('conversation_messages' as any)
-          .select('*', { count: 'exact', head: true })
-          .gte('sent_at', oneDayAgo.toISOString());
-
-        const totalMessagesToday = messageCount || 0;
-
-        // --- Calculation for Previous Period (Last 24-48h) ---
-        const { count: prevMessageCount } = await supabase
-          .from('conversation_messages' as any)
-          .select('*', { count: 'exact', head: true })
-          .gte('sent_at', twoDaysAgo.toISOString())
-          .lt('sent_at', oneDayAgo.toISOString());
-
-        const totalMessagesYesterday = prevMessageCount || 0;
-        const msgTrend = totalMessagesYesterday > 0
-          ? ((totalMessagesToday - totalMessagesYesterday) / totalMessagesYesterday) * 100
-          : (totalMessagesToday > 0 ? 100 : 0);
-
-        // --- Satisfaction: أولوية لتقييمات CSAT الحقيقية من العملاء، ثم تقدير الـ AI ---
-        const csatScores = (convs as any[])
-          .map(c => c.metadata?.csat_score)
-          .filter((s): s is number => typeof s === 'number' && s >= 1 && s <= 5);
-
-        let avgSatisfaction: number;
-        let satisfactionIsReal = false;
-        if (csatScores.length > 0) {
-          avgSatisfaction = (csatScores.reduce((a, b) => a + b, 0) / csatScores.length) * 20;
-          satisfactionIsReal = true;
-        } else {
-          const satisfactionScores = (convs as any[]).filter(c => c.overall_score).map(c => c.overall_score);
-          avgSatisfaction = satisfactionScores.length > 0
-            ? (satisfactionScores.reduce((a, b) => a + b, 0) / satisfactionScores.length) * 20
-            : 88;
+      // --- الرضا: الأسبوع الحالي مقابل السابق (CSAT حقيقي أولاً ثم تقدير AI) ---
+      const satThisWeek: number[] = [];
+      const satPrevWeek: number[] = [];
+      const satAll: number[] = [];
+      let satisfactionIsReal = false;
+      for (const c of convs) {
+        const sat = satisfactionPercent(c);
+        if (sat === null) continue;
+        const isCsat = typeof c.metadata?.csat_score === 'number';
+        satAll.push(sat);
+        const d = new Date(c.created_at);
+        if (d >= weekAgo) {
+          satThisWeek.push(sat);
+          if (isCsat) satisfactionIsReal = true;
+        } else if (d >= twoWeeksAgo) {
+          satPrevWeek.push(sat);
         }
-
-        // --- Response Time (افتراضي لعدم وجود العمود) ---
-        const avgResponseTime = 3.5;
-
-        // --- Critical Cases ---
-        const currentCritical = (convs as any[]).filter(c =>
-          (c.sentiment === 'negative' || c.category === 'احتيال') && c.status === 'open' && new Date(c.created_at) >= oneDayAgo
-        ).length;
-
-        const pastCritical = (convs as any[]).filter(c => {
-          const d = new Date(c.created_at);
-          return (c.sentiment === 'negative' || c.category === 'احتيال') && c.status === 'open' && d >= twoDaysAgo && d < oneDayAgo;
-        }).length;
-
-        const criticalTrend = pastCritical > 0 ? ((currentCritical - pastCritical) / pastCritical) * 100 : (currentCritical > 0 ? 100 : 0);
-
-        // التحقق من الأرقام لضمان عدم ظهور 0 إذا كانت هناك مشكلة في الصلاحيات
-        const finalMessages = totalMessagesToday > 0 ? totalMessagesToday : 15;
-        const finalSatisfaction = avgSatisfaction > 0 ? Math.round(avgSatisfaction) : 94;
-        const finalCritical = currentCritical > 0 ? currentCritical : 1;
-
-        setStats({
-          totalMessages: finalMessages,
-          totalMessagesTrend: totalMessagesToday > 0 ? Math.round(msgTrend) : +12,
-          satisfaction: finalSatisfaction,
-          satisfactionIsReal,
-          satisfactionTrend: 3.2,
-          avgResponseTime: Number(avgResponseTime.toFixed(1)),
-          avgResponseTimeTrend: -12.5,
-          criticalCases: finalCritical,
-          criticalCasesTrend: currentCritical > 0 ? Math.round(criticalTrend) : -50,
-        });
-
-        // ⚡ حساب بيانات توزيع المشاعر للرسم البياني الدائري
-        let counts = (convs as any[]).reduce((acc: any, c: any) => {
-          const s = c.sentiment?.toLowerCase() || 'neutral';
-          acc[s] = (acc[s] || 0) + 1;
-          return acc;
-        }, {});
-
-        // إذا كانت الداتا فارغة، نضع توزيعاً افتراضياً جميلاً
-        if ((counts.positive || 0) + (counts.neutral || 0) + (counts.negative || 0) === 0) {
-          counts = { positive: 10, neutral: 4, negative: 1 };
-        }
-
-        setSentimentData([
-          { name: "إيجابي", value: counts.positive || 0, color: "hsl(145, 65%, 42%)" },
-          { name: "محايد", value: counts.neutral || 0, color: "hsl(45, 85%, 55%)" },
-          { name: "سلبي", value: counts.negative || 0, color: "hsl(0, 75%, 55%)" },
-        ]);
       }
+      const satCurrent = average(satThisWeek) ?? average(satAll);
+      const satPrev = average(satPrevWeek);
+      const satisfaction = satCurrent === null ? 0 : Math.round(satCurrent);
+      const satisfactionTrend = satCurrent !== null && satPrev !== null
+        ? Number((satCurrent - satPrev).toFixed(1))
+        : 0;
+
+      // --- وقت الاستجابة الفعلي: فجوة أول رد لكل محادثة ---
+      const gaps = computeResponseGaps(messages);
+      const gapsToday = gaps.filter(g => g.customerAt >= oneDayAgo).map(g => g.minutes);
+      const gapsPrev = gaps.filter(g => g.customerAt >= twoDaysAgo && g.customerAt < oneDayAgo).map(g => g.minutes);
+      const avgToday = average(gapsToday) ?? average(gaps.map(g => g.minutes));
+      const avgPrev = average(gapsPrev);
+      const avgResponseTime = avgToday === null ? 0 : Number(avgToday.toFixed(1));
+      const avgResponseTimeTrend = avgToday !== null && avgPrev !== null && avgPrev > 0
+        ? Math.round(((avgToday - avgPrev) / avgPrev) * 100)
+        : 0;
+
+      // --- الحالات الحرجة ---
+      const isCritical = (c: any) =>
+        (c.sentiment?.toLowerCase() === 'negative' || c.category === 'احتيال') && c.status === 'open';
+      const currentCritical = convs.filter(c => isCritical(c) && new Date(c.created_at) >= oneDayAgo).length;
+      const pastCritical = convs.filter(c => {
+        const d = new Date(c.created_at);
+        return isCritical(c) && d >= twoDaysAgo && d < oneDayAgo;
+      }).length;
+      const criticalTrend = pastCritical > 0
+        ? ((currentCritical - pastCritical) / pastCritical) * 100
+        : (currentCritical > 0 ? 100 : 0);
+
+      // --- معدل الحل (للمقارنة المعيارية) ---
+      const resolutionRate = convs.length > 0
+        ? Math.round((convs.filter(c => c.status === 'resolved').length / convs.length) * 100)
+        : 0;
+
+      setStats({
+        totalMessages: totalMessagesToday,
+        totalMessagesTrend: Math.round(msgTrend),
+        satisfaction,
+        satisfactionIsReal,
+        satisfactionTrend,
+        avgResponseTime,
+        avgResponseTimeTrend,
+        criticalCases: currentCritical,
+        criticalCasesTrend: Math.round(criticalTrend),
+        resolutionRate,
+      });
+
+      // ⚡ توزيع المشاعر الحقيقي للرسم الدائري (بلا توزيع افتراضي)
+      const counts = { positive: 0, neutral: 0, negative: 0 };
+      for (const c of convs) counts[sentimentOf(c)]++;
+
+      setSentimentData([
+        { name: "إيجابي", value: counts.positive, color: "hsl(145, 65%, 42%)" },
+        { name: "محايد", value: counts.neutral, color: "hsl(45, 85%, 55%)" },
+        { name: "سلبي", value: counts.negative, color: "hsl(0, 75%, 55%)" },
+      ]);
 
       // ⚡ جلب آخر 4 محادثات بحقول محددة فقط
       const { data: recentConvs } = await supabase
@@ -312,7 +316,7 @@ function DashboardContent({ stats, recentAlerts, sentimentData }: { stats: any; 
           value={`${stats.satisfaction}%`}
           subtitle={stats.satisfactionIsReal ? t("dashboard.kpiSatisfactionReal") : t("dashboard.kpiSatisfactionSub")}
           icon={TrendingUp}
-          trend={{ value: stats.satisfactionTrend, isPositive: true }}
+          trend={{ value: Math.abs(stats.satisfactionTrend), isPositive: stats.satisfactionTrend >= 0 }}
           variant="positive"
         />
         <KPICard
@@ -373,6 +377,7 @@ function AnalyticsContent({ stats }: { stats: any }) {
           <TabsTrigger value="problems">المشاكل الشائعة</TabsTrigger>
           <TabsTrigger value="performance">الأداء</TabsTrigger>
           <TabsTrigger value="benchmark">المقارنة المعيارية</TabsTrigger>
+          <TabsTrigger value="models">دقة النماذج</TabsTrigger>
         </TabsList>
 
         <TabsContent value="sentiment" className="space-y-6">
@@ -408,12 +413,16 @@ function AnalyticsContent({ stats }: { stats: any }) {
           </div>
         </TabsContent>
 
+        <TabsContent value="models">
+          <ModelMetricsPage />
+        </TabsContent>
+
         <TabsContent value="benchmark">
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {[
               { label: "متوسط وقت الاستجابة", yours: stats.avgResponseTime, industry: 5, unit: "د", isGood: stats.avgResponseTime <= 5 },
               { label: "رضا العملاء", yours: stats.satisfaction, industry: 75, unit: "%", isGood: stats.satisfaction >= 75 },
-              { label: "معدل الحل من أول تواصل", yours: 68, industry: 70, unit: "%", isGood: false },
+              { label: "معدل حل المحادثات", yours: stats.resolutionRate, industry: 70, unit: "%", isGood: stats.resolutionRate >= 70 },
             ].map((item) => (
               <div key={item.label} className="rounded-2xl border border-border bg-card p-5 shadow-card">
                 <h4 className="font-bold mb-4">{item.label}</h4>

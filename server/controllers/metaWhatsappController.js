@@ -45,6 +45,10 @@ const handleIncomingMessage = async (req, res) => {
         }
 
         const senderPhone = message.from;
+        // طابع الإرسال الأصلي من ميتا (ثانية الإرسال الحقيقية) — يُستخدم للحفظ وللكشف عن إعادة التسليم
+        const originalSentAt = message.timestamp
+            ? new Date(Number(message.timestamp) * 1000)
+            : new Date();
         let displayContent = '';
         let mediaInfo = null;
 
@@ -60,6 +64,24 @@ const handleIncomingMessage = async (req, res) => {
             mediaInfo = { type: 'audio', media_id: mediaId, mime_type: mime };
         } else {
             return res.sendStatus(200); // Ignore other msg types
+        }
+
+        // Dedup طبقة ثانية دائمة عبر قاعدة البيانات: الذاكرة أعلاه تُمسح مع كل إعادة تشغيل
+        // للسيرفر، وميتا تعيد إرسال الـ webhooks غير المؤكدة لساعات — نفس النص بنفس طابع
+        // الإرسال الأصلي لنفس العميل = رسالة عولجت سابقاً، نتجاهلها ولا نرد عليها من جديد.
+        if (message.timestamp && displayContent) {
+            const { data: dupe } = await supabase
+                .from('conversation_messages')
+                .select('id, conversations!inner(customer_phone)')
+                .eq('conversations.customer_phone', senderPhone)
+                .eq('sender_type', 'customer')
+                .eq('content', displayContent)
+                .eq('sent_at', originalSentAt.toISOString())
+                .limit(1);
+            if (dupe && dupe.length > 0) {
+                console.log(`⚠️ [Dedup-DB] Redelivered WhatsApp message from ${senderPhone} — ignored.`);
+                return res.sendStatus(200);
+            }
         }
 
         // 0. استبيان الرضا (CSAT): إذا كانت الرسالة رد تقييم على استبيان معلّق،
@@ -107,6 +129,21 @@ const handleIncomingMessage = async (req, res) => {
             // غير هيك: نترك conversation = null لتُفتح جلسة جديدة بالأسفل
         }
 
+        // التصعيد يبقى سارياً عبر الجلسات: إذا حوّل البوت هذا العميل لموظف خلال آخر 12 ساعة،
+        // يظل البوت مطفياً على الجلسات الجديدة أيضاً (بدل ما يرجع يرحّب كأنه ما صار شي)
+        // ويُحجب عنه كذلك الرد الآلي القديم للرسائل السلبية.
+        const ESCALATION_COOLDOWN_MS = 12 * 60 * 60 * 1000;
+        const { data: lastEscalated } = await supabase
+            .from('conversations')
+            .select('updated_at')
+            .eq('customer_phone', senderPhone)
+            .eq('bot_escalated', true)
+            .order('updated_at', { ascending: false })
+            .limit(1)
+            .maybeSingle();
+        const escalatedRecently = Boolean(lastEscalated &&
+            Date.now() - new Date(lastEscalated.updated_at).getTime() < ESCALATION_COOLDOWN_MS);
+
         if (!conversation) {
             const assignedAgentId = await assignAgent();
 
@@ -115,6 +152,10 @@ const handleIncomingMessage = async (req, res) => {
             const { data: botSettings } = await supabase
                 .from('system_settings').select('value').eq('key', 'bot_settings').maybeSingle();
             if (botSettings?.value?.enabled) autoStartBot = true;
+            if (escalatedRecently) {
+                autoStartBot = false;
+                console.log(`🤝 [Bot] ${senderPhone} escalated recently — bot stays off for the new session.`);
+            }
 
             const { data: newConv, error: insertError } = await supabase.from('conversations').insert({
                 user_id: assignedAgentId,
@@ -136,7 +177,7 @@ const handleIncomingMessage = async (req, res) => {
             sender_name: conversation.customer_name || 'Customer',
             media_type: mediaInfo?.type,
             media_id: mediaInfo?.media_id,
-            sent_at: new Date()
+            sent_at: originalSentAt // طابع الإرسال الحقيقي من ميتا (يغذي أيضاً كشف إعادة التسليم أعلاه)
         }).select().single();
 
         if (msgError) throw msgError;
@@ -213,7 +254,7 @@ const handleIncomingMessage = async (req, res) => {
                 // نقرأ الحالة الحديثة لأن الموظف قد يكون شغّل/طفّى البوت بعد إنشاء المحادثة.
                 const { data: convFlags } = await supabase
                     .from('conversations')
-                    .select('bot_enabled')
+                    .select('bot_enabled, bot_escalated')
                     .eq('id', conversation.id)
                     .maybeSingle();
 
@@ -240,7 +281,11 @@ const handleIncomingMessage = async (req, res) => {
                 }
 
                 // --- ميزة الرد التلقائي للرسائل السلبية (للمحادثات بدون بوت) ---
-                if ((aiResult?.messageSentiment ?? aiResult?.sentiment) === 'negative') {
+                // لا يعمل أبداً بعد تحويل العميل لموظف: وعدنا العميل بإنسان،
+                // فلا نرسل له رداً آلياً ثانياً بشخصية مختلفة.
+                if (convFlags?.bot_escalated || escalatedRecently) {
+                    console.log('🛑 [Auto Reply] Skipped — conversation escalated to a human.');
+                } else if ((aiResult?.messageSentiment ?? aiResult?.sentiment) === 'negative') {
                     const { data: settingsData } = await supabase.from('system_settings').select('value').eq('key', 'auto_reply_settings').maybeSingle();
                     
                     if (settingsData && settingsData.value && settingsData.value.enabled) {

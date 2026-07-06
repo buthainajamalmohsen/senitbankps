@@ -120,6 +120,15 @@ const handleSuggestReplies = async (req, res) => {
 
     try {
         const suggestions = await generateSuggestedReplies(conversation);
+
+        // تنظيف الاقتراحات من التغريب ورموز التنسيق (نفس منظّف ردود البوت)
+        const { cleanArabicReply } = require('../services/botService');
+        if (Array.isArray(suggestions?.suggestions)) {
+            suggestions.suggestions = suggestions.suggestions
+                .map(s => (typeof s === 'string' ? cleanArabicReply(s) : s))
+                .filter(s => s && s.length > 3);
+        }
+
         res.json({ success: true, suggestions });
     } catch (error) {
         console.error('Suggest Replies Controller Error:', error);

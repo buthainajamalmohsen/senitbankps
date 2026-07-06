@@ -63,7 +63,6 @@ export function EmployeePerformance() {
         name: profileMap[id] || 'موظف غير معروف',
         score: Math.round((agentSums[id].sum / agentSums[id].count) * 10), // 0-10 → 0-100%
         messages: agentSums[id].count,
-        responseTime: (Math.random() * 2 + 1).toFixed(1)
       })).sort((a, b) => b.score - a.score);
 
       setData(mapped);
