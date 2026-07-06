@@ -68,6 +68,10 @@ const MSG = {
     escalationAck: {
         ar: 'وصلتني رسالتك 🙏 محادثتك محوّلة لموظف مختص وهو مطّلع عليها، ورح يرد عليك بأقرب وقت.',
         en: "I've received your message 🙏 Your chat has been transferred to a specialist who is reviewing it and will reply as soon as possible."
+    },
+    unclearAudio: {
+        ar: 'ما قدرت أسمع الرسالة الصوتية واضحة 🎧 ممكن تعيد تسجيلها بمكان أهدى، أو تكتبلي طلبك بالكلمات وبساعدك فوراً؟',
+        en: "I couldn't hear the voice message clearly 🎧 Could you re-record it in a quieter place, or type your request and I'll help right away?"
     }
 };
 
@@ -373,7 +377,38 @@ async function registerTrollStrike(conversationId, customerPhone, lang) {
     console.log(`🙄 [Bot] Troll strike #${strikes} on ${conversationId} — ignoring silently.`);
 }
 
-async function handleBotTurn({ conversationId, customerPhone, text, sentiment, category, messageSentAt }) {
+/**
+ * رسالة صوتية غير واضحة (تفريغ محجوب لانخفاض ثقة Whisper):
+ *  المحاولة 1 → نطلب من العميل يعيد التسجيل أوضح أو يكتب (بلا تصعيد، بمشاعر محايدة).
+ *  المحاولة 2+ → نصعّد لموظف (واضح إنه في صعوبة تسجيل مستمرة).
+ * العدّاد محفوظ في metadata.unclear_audio_count ويتصفّر عند أول رسالة مفهومة.
+ */
+async function handleUnclearAudio(conversationId, customerPhone, lang = 'ar') {
+    const { data: conv } = await supabase
+        .from('conversations')
+        .select('metadata')
+        .eq('id', conversationId)
+        .maybeSingle();
+
+    const meta = conv?.metadata || {};
+    const count = (meta.unclear_audio_count || 0) + 1;
+
+    if (count >= 2) {
+        // صعّد وصفّر العدّاد (كل تصعيد يبدأ دورة جديدة)
+        await supabase.from('conversations')
+            .update({ metadata: { ...meta, unclear_audio_count: 0 } })
+            .eq('id', conversationId);
+        return escalateToHuman(conversationId, customerPhone,
+            'واضح إنه في صعوبة بتسجيل الرسالة الصوتية 🙏 حوّلتك لموظف مختص رح يتواصل معك ويساعدك حالاً.');
+    }
+
+    await supabase.from('conversations')
+        .update({ metadata: { ...meta, unclear_audio_count: count } })
+        .eq('id', conversationId);
+    return sendBotMessage(customerPhone, pick('unclearAudio', lang), conversationId);
+}
+
+async function handleBotTurn({ conversationId, customerPhone, text, sentiment, category, messageSentAt, isMedia = false }) {
     const { isLowSignal, isGibberish, truncate, detectLang } = require('../utils/textUtils');
     const { getMemory, formatMemoryForPrompt, updateCustomerMemory } = require('./memoryService');
 
@@ -397,19 +432,22 @@ async function handleBotTurn({ conversationId, customerPhone, text, sentiment, c
             }
         }
 
-        // (0.5) مدخلات غير مفهومة (إيموجي/علامات فقط أو دق عشوائي) → توضيح فوري، بلا ذاكرة ولا تصعيد ولا بحث
-        if (isLowSignal(text)) {
-            // أرقام فقط → رسالة أدق («ما قدرت أقرأ محتواها» تبدو غريبة لما تكون الرسالة أرقاماً واضحة)
-            const digitsOnly = /[0-9٠-٩]/.test(text || '');
-            return sendBotMessage(customerPhone, pick(digitsOnly ? 'numbersOnly' : 'lowSignal', lang), conversationId);
-        }
-        if (isGibberish(text)) {
-            return registerTrollStrike(conversationId, customerPhone, lang);
-        }
-        // التحليل صنّف الرسالة «عبث» (خربشة/سخرية/تهبيل بلا قصد بنكي) → نفس الرد المتدرج.
-        // بدون هذا الفحص كانت الخربشة تتسرب لفئة «شكاوى» فيعتذر البوت للمتهبل ويصعّده لموظف!
-        if (category === 'عبث') {
-            return registerTrollStrike(conversationId, customerPhone, lang);
+        // (0.5) فحوص العبث/الخربشة تُطبَّق على الرسائل النصية فقط.
+        //       نصّ OCR من صورة (إيصال، لقطة شاشة) ليس تلاعباً — قد يكون إنجليزياً أو مشوّشاً
+        //       فيُصنَّف بالغلط «عبث»؛ لذلك نتخطى هذه الفحوص كلياً للوسائط ونحاول الرد الحقيقي.
+        if (!isMedia) {
+            // مدخلات غير مفهومة (إيموجي/علامات فقط أو دق عشوائي) → توضيح فوري، بلا ذاكرة ولا تصعيد ولا بحث
+            if (isLowSignal(text)) {
+                const digitsOnly = /[0-9٠-٩]/.test(text || '');
+                return sendBotMessage(customerPhone, pick(digitsOnly ? 'numbersOnly' : 'lowSignal', lang), conversationId);
+            }
+            if (isGibberish(text)) {
+                return registerTrollStrike(conversationId, customerPhone, lang);
+            }
+            // التحليل صنّف الرسالة «عبث» (خربشة/سخرية/تهبيل بلا قصد بنكي) → نفس الرد المتدرج.
+            if (category === 'عبث') {
+                return registerTrollStrike(conversationId, customerPhone, lang);
+            }
         }
 
         // ذاكرة العميل + استرجاع المعرفة + سياق المحادثة — بالتوازي لتسريع الرد
@@ -436,6 +474,19 @@ async function handleBotTurn({ conversationId, customerPhone, text, sentiment, c
         setTimeout(() => {
             updateCustomerMemory(conversationId, customerPhone, category, lang).catch(() => {});
         }, 5000);
+
+        // وصلت رسالة مفهومة → صفّر عدّاد الصوت غير الواضح (بالخلفية، بلا تأخير الرد)
+        setTimeout(async () => {
+            try {
+                const { data: c } = await supabase.from('conversations')
+                    .select('metadata').eq('id', conversationId).maybeSingle();
+                if (c?.metadata?.unclear_audio_count) {
+                    await supabase.from('conversations')
+                        .update({ metadata: { ...c.metadata, unclear_audio_count: 0 } })
+                        .eq('id', conversationId);
+                }
+            } catch (_) {}
+        }, 0);
 
         // (1) قواعد تصعيد صارمة قبل أي استدعاء AI
         // 🚨 إشارة احتيال (جائزة وهمية، طلب بيانات، رابط مشبوه...) — الأولوية القصوى:
@@ -652,4 +703,4 @@ ${truncate(contextText, 1500)}
     }
 }
 
-module.exports = { handleBotTurn, BOT_SENDER_NAME, escalateToHuman, cleanArabicReply, buildDirectKbReply, isSensitiveOp, sendEscalationAck };
+module.exports = { handleBotTurn, BOT_SENDER_NAME, escalateToHuman, handleUnclearAudio, cleanArabicReply, buildDirectKbReply, isSensitiveOp, sendEscalationAck };

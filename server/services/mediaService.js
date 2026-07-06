@@ -62,7 +62,38 @@ const VISION_PROVIDERS = [
 ];
 
 /**
- * تحويل الصوت لنص عبر Groq Whisper (مجاني، ممتاز للهجة الفلسطينية)
+ * فحص جودة تفريغ Whisper من بيانات المقاطع (verbose_json).
+ * Whisper لما يسمع صوت غير واضح (ضجيج/صمت/تشويش) يرجّع نصاً «مهلوَساً» متماسك اللغة
+ * لكنه غير حقيقي — وهاد النص كان يوصل للمصنّف فيُقرأ كشكوى بالغلط.
+ * بدل التخمين على النص نفسه، نستعمل مؤشرات ثقة Whisper القياسية:
+ *  - avg_logprob: متوسط لوغاريتم الاحتمال. أقل من -1.0 ≈ تفريغ غير موثوق.
+ *  - no_speech_prob: احتمال عدم وجود كلام. أعلى من 0.6 ≈ صمت/ضجيج.
+ *  - compression_ratio: أعلى من 2.4 ≈ تكرار (هلوسة نمطية).
+ * @returns {boolean} true إذا كان التفريغ موثوقاً بما يكفي للتحليل.
+ */
+function isTranscriptionReliable(segments) {
+    if (!Array.isArray(segments) || segments.length === 0) return true; // لا بيانات مقاطع → لا نحجب
+
+    // متوسط avg_logprob مرجّح بطول كل مقطع (المقاطع الطويلة أهم)
+    let weightedLogprob = 0, totalDur = 0, maxNoSpeech = 0, maxCompression = 0;
+    for (const s of segments) {
+        const dur = Math.max(0.1, (s.end ?? 0) - (s.start ?? 0));
+        if (typeof s.avg_logprob === 'number') { weightedLogprob += s.avg_logprob * dur; totalDur += dur; }
+        if (typeof s.no_speech_prob === 'number') maxNoSpeech = Math.max(maxNoSpeech, s.no_speech_prob);
+        if (typeof s.compression_ratio === 'number') maxCompression = Math.max(maxCompression, s.compression_ratio);
+    }
+    const meanLogprob = totalDur > 0 ? weightedLogprob / totalDur : 0;
+
+    const reliable = meanLogprob >= -1.0 && maxNoSpeech <= 0.6 && maxCompression <= 2.4;
+    if (!reliable) {
+        console.warn(`⚠️ [Whisper] Low-confidence transcription rejected — avg_logprob=${meanLogprob.toFixed(2)}, no_speech=${maxNoSpeech.toFixed(2)}, compression=${maxCompression.toFixed(2)}`);
+    }
+    return reliable;
+}
+
+/**
+ * تحويل الصوت لنص عبر Groq Whisper (مجاني، ممتاز للهجة الفلسطينية).
+ * يرجّع نصاً فارغاً إذا كان التفريغ منخفض الثقة (صوت غير واضح) حتى لا يُصنَّف كشكوى بالغلط.
  */
 async function transcribeAudioWithGroq(buffer, mimeType) {
     if (!groq.apiKey) {
@@ -75,6 +106,8 @@ async function transcribeAudioWithGroq(buffer, mimeType) {
         form.append('file', buffer, { filename: `audio.${ext}`, contentType: mimeType.split(';')[0].trim() });
         form.append('model', 'whisper-large-v3');
         form.append('language', 'ar');
+        // verbose_json يرجّع المقاطع مع مؤشرات الثقة (avg_logprob / no_speech_prob)
+        form.append('response_format', 'verbose_json');
 
         console.log('[Groq] 🎤 Transcribing audio with Whisper...');
         const r = await axios.post('https://api.groq.com/openai/v1/audio/transcriptions', form, {
@@ -82,6 +115,13 @@ async function transcribeAudioWithGroq(buffer, mimeType) {
             timeout: 60000
         });
         const text = (r.data?.text || '').trim();
+
+        // بوابة الثقة: صوت غير واضح → نرجّعه فارغاً فيتعامل معه المسار كـ«صوت غير مفهوم»
+        // (يطمئن العميل ويحوّل بلطف، بلا تعليم المحادثة «سلبي» أو «شكوى»)
+        if (!isTranscriptionReliable(r.data?.segments)) {
+            return '';
+        }
+
         console.log(`✅ [Groq Success] Transcribed length: ${text.length}`);
         return text;
     } catch (e) {

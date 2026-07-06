@@ -239,7 +239,7 @@ const handleIncomingMessage = async (req, res) => {
 
                 if (textToAnalyze && !isPlaceholder && !isNoContent) {
                     console.log(`[AI] 🧠 Final Analysis for: ${textToAnalyze.substring(0, 50)}...`);
-                    aiResult = await processMessageWithAI(conversation.id, textToAnalyze, senderPhone);
+                    aiResult = await processMessageWithAI(conversation.id, textToAnalyze, senderPhone, !!mediaInfo);
                 } else if (message.type === 'text') {
                     aiResult = await processMessageWithAI(conversation.id, displayContent, senderPhone);
                 } else {
@@ -259,10 +259,16 @@ const handleIncomingMessage = async (req, res) => {
                     .maybeSingle();
 
                 if (convFlags?.bot_enabled) {
-                    const { handleBotTurn, escalateToHuman } = require('../services/botService');
+                    const { handleBotTurn, escalateToHuman, handleUnclearAudio } = require('../services/botService');
 
-                    // ميديا فشل تفريغها (صوت/صورة بلا نص) → البوت ما بقدر يقراها، يطمئن العميل ويصعّد
+                    // ميديا فشل تفريغها (صوت/صورة بلا نص) → البوت ما بقدر يقراها
                     if (mediaInfo && (isPlaceholder || isNoContent)) {
+                        // صوت غير واضح (تفريغ محجوب لثقة واطية) → اطلب إعادة التسجيل/الكتابة، وبعد محاولتين صعّد
+                        if (mediaInfo.type === 'audio') {
+                            await handleUnclearAudio(conversation.id, senderPhone);
+                            return;
+                        }
+                        // صورة بلا نص واضح → يطمئن العميل ويصعّد لموظف مختص
                         await escalateToHuman(conversation.id, senderPhone,
                             'وصلتني رسالتك، بس للتأكد من التفاصيل رح يطّلع عليها موظف مختص ويردّ عليك 🙏');
                         return;
@@ -275,7 +281,8 @@ const handleIncomingMessage = async (req, res) => {
                         // قرار البوت يعتمد على مشاعر الرسالة الحالية، مش تاريخ المحادثة كله
                         sentiment: aiResult?.messageSentiment ?? aiResult?.sentiment,
                         category: aiResult?.category,
-                        messageSentAt: savedMsg?.sent_at // للـ debounce: نتجاهل الرسالة لو وصلت أحدث منها
+                        messageSentAt: savedMsg?.sent_at, // للـ debounce: نتجاهل الرسالة لو وصلت أحدث منها
+                        isMedia: !!mediaInfo // صورة/صوت مفرّغ → نتخطى فحوص العبث ونعامله كطلب حقيقي
                     });
                     return; // البوت تكفّل بالرد — لا نشغّل الرد الآلي القديم
                 }

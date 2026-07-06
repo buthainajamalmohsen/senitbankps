@@ -238,7 +238,7 @@ async function sendNotification(conversationId, text, type = 'urgent', customTit
     }
 }
 
-async function processMessageWithAI(conversationId, text, customerPhone) {
+async function processMessageWithAI(conversationId, text, customerPhone, isMedia = false) {
     try {
         if (!text) return { sentiment: 'neutral', category: 'غير ذلك', messageSentiment: 'neutral' };
 
@@ -373,6 +373,12 @@ ${contextText}
         if (!finalCategory) {
             if (!llmSucceeded) console.log('⚠️ [Fallback] AI did not return category — using keyword heuristics.');
             finalCategory = detectCategoryLocally(lowerText) || (isCompany ? 'شركات' : 'استفسارات عامة');
+        }
+
+        // رسالة وسائط (إيصال/لقطة شاشة) لا تكون «عبث» أبداً — العميل أرسل مستنداً حقيقياً،
+        // والنص المستخرَج (غالباً إنجليزي) يُصنَّف بالغلط عبث. نعيده لتصنيف منطقي.
+        if (isMedia && finalCategory === 'عبث') {
+            finalCategory = detectCategoryLocally(lowerText) || 'خدمات إلكترونية';
         }
 
         // العبث ليس شكوى: مشاعره محايدة حتى لا يستهلك إشعاراً عاجلاً ولا يلوّث إحصائيات المشاعر

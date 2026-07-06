@@ -43,6 +43,17 @@ function detectCity(text) {
     return null;
 }
 
+// يرجّع كل مفاتيح المدينة المطابقة للنص (للفلترة المرنة على المحافظة/العنوان)
+function cityKeys(cityAr) {
+    const city = CITY_PATTERNS.find(c => c.ar === cityAr);
+    return city ? city.keys.map(k => k.toLowerCase()) : [cityAr.toLowerCase()];
+}
+
+// هل الموقع صراف آلي (ATM) مش فرع/مكتب؟
+function isAtm(name) {
+    return /صراف|atm/i.test(name || '');
+}
+
 async function fetchBranches() {
     if (cache.data && Date.now() - cache.fetchedAt < CACHE_TTL_MS) {
         return cache.data;
@@ -60,15 +71,26 @@ async function fetchBranches() {
 
         const branches = [];
 
-        // محاولة 1: عناصر بطاقات الفروع الشائعة في مواقع البنوك
-        $('[class*="location"], [class*="branch"], [class*="office"], [class*="card"]').each((_, el) => {
-            const name = $(el).find('h2, h3, h4, [class*="title"], [class*="name"]').first().text().trim();
-            const address = $(el).find('[class*="address"], [class*="addr"], p').first().text().trim();
-            const hours = $(el).find('[class*="hour"], [class*="time"], [class*="work"]').first().text().trim();
-            if (name && name.length > 2) {
-                branches.push({ name, address, hours });
-            }
+        // محاولة 1: صفحة الفروع جدول HTML (الاسم | المحافظة | العنوان | دوام السبت)
+        $('tr').each((_, el) => {
+            const cells = $(el).find('td').map((i, c) => $(c).text().replace(/\s+/g, ' ').trim()).get();
+            if (cells.length < 3) return;                 // صف غير مكتمل
+            const [name, governorate, address, hours] = cells;
+            if (!name || name === 'الاسم') return;         // صف الترويسة
+            branches.push({ name, governorate, address, hours: hours || '' });
         });
+
+        // محاولة 2: بطاقات فروع (احتياطي إذا تغيّر شكل الصفحة لبطاقات)
+        if (branches.length === 0) {
+            $('[class*="location"], [class*="branch"], [class*="office"], [class*="card"]').each((_, el) => {
+                const name = $(el).find('h2, h3, h4, [class*="title"], [class*="name"]').first().text().trim();
+                const address = $(el).find('[class*="address"], [class*="addr"], p').first().text().trim();
+                const hours = $(el).find('[class*="hour"], [class*="time"], [class*="work"]').first().text().trim();
+                if (name && name.length > 2) {
+                    branches.push({ name, governorate: '', address, hours });
+                }
+            });
+        }
 
         // محاولة 2: قراءة النص الكامل للصفحة إذا لم تُعطِ البطاقات نتيجة
         if (branches.length === 0) {
