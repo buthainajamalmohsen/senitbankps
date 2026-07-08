@@ -99,4 +99,8 @@ app.listen(port, () => {
   // مراقب SLA: تنبيه المشرفين عند محادثات بلا رد
   const { startSlaMonitor } = require('./services/slaService');
   startSlaMonitor();
+
+  // مراقب التقييم: بعد 7 دقائق من سكوت العميل يرسل استبيان الرضا تلقائياً
+  const { startCsatMonitor } = require('./services/csatService');
+  startCsatMonitor();
 });

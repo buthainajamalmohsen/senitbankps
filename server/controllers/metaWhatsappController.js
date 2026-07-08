@@ -106,7 +106,11 @@ const handleIncomingMessage = async (req, res) => {
             .maybeSingle();
 
         let conversation = null;
-        if (lastConv) {
+        // محادثة انتهت دورة تقييمها (CSAT) = جلسة منتهية: لا نستأنفها أبداً، بل نفتح جلسة/محادثة
+        // جديدة نظيفة على نفس الرقم مهما كانت قريبة زمنياً — سواء قيّم العميل (csat_score)
+        // أو تجاهل الاستبيان حتى أُقفل تلقائياً (csat_no_response).
+        const csatSessionEnded = Boolean(lastConv?.metadata?.csat_score || lastConv?.metadata?.csat_no_response);
+        if (lastConv && !csatSessionEnded) {
             const { data: lastMsg } = await supabase
                 .from('conversation_messages')
                 .select('sent_at')

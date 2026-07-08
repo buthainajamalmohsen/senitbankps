@@ -10,6 +10,19 @@ const { supabase } = require('../config');
 
 const CSAT_WINDOW_MS = 48 * 60 * 60 * 1000; // صلاحية الاستبيان: 48 ساعة
 
+// اسم البوت كما يُحفظ في sender_name (نفس القيمة في botService) — لتمييز رسائل البوت
+const BOT_SENDER_NAME = '🤖 المساعد الآلي';
+
+// مراقب الخمول: بعد كم دقيقة من سكوت العميل نرسل استبيان التقييم تلقائياً
+const INACTIVITY_MINUTES = 7;
+// إذا تجاهل العميل الاستبيان: نصبر دقيقة وحدة بعدها فقط ثم نقفل المحادثة (جلسة جديدة على نفس الرقم)
+const CSAT_NO_RESPONSE_MINUTES = 1;
+const CSAT_CHECK_INTERVAL_MS = 60 * 1000; // فحص كل دقيقة (مثل مراقب الـ SLA)
+// لا نزعج العميل باستبيان متأخر لمحادثة راكدة من ساعات (تراكم قديم من قبل تفعيل المراقب)
+const CSAT_STALE_HOURS = 6;
+// حد أقصى للاستبيانات في كل جولة فحص — يمنع عاصفة إرسال عند أول إقلاع
+const MAX_SURVEYS_PER_SWEEP = 10;
+
 const SURVEY_TEXT =
     'يسعدنا خدمتك في البنك الإسلامي الفلسطيني 🌟\n' +
     'كيف تقيّم تجربتك معنا في هذه المحادثة؟\n\n' +
@@ -107,10 +120,12 @@ async function tryCaptureCsatReply(senderPhone, text) {
             sent_at: new Date()
         });
 
-        // تسجيل التقييم
+        // تسجيل التقييم وإقفال المحادثة (resolved): الجلسة انتهت بالتقييم،
+        // وأي رسالة قادمة من نفس الرقم تفتح جلسة/محادثة جديدة نظيفة (انظر metaWhatsappController).
         await supabase
             .from('conversations')
             .update({
+                status: 'resolved',
                 metadata: {
                     ...meta,
                     csat_pending: false,
@@ -153,4 +168,86 @@ async function tryCaptureCsatReply(senderPhone, text) {
     }
 }
 
-module.exports = { requestCsat, tryCaptureCsatReply, parseRating };
+/**
+ * جولة رصد الخمول: يبحث عن المحادثات المفتوحة التي ردّ فيها البنك (بوت/موظف)
+ * ثم سكت العميل مدة INACTIVITY_MINUTES دقيقة → يرسل لها استبيان التقييم تلقائياً.
+ * تعمل دورياً عبر startCsatMonitor (كل دقيقة).
+ */
+async function sweepInactiveForCsat() {
+    try {
+        const now = Date.now();
+
+        const { data: convs, error } = await supabase
+            .from('conversations')
+            .select('id, customer_phone, bot_escalated, metadata, conversation_messages(sender_type, sender_name, sent_at)')
+            .eq('status', 'open')
+            .limit(200);
+
+        if (error || !convs) return;
+
+        let sent = 0;
+
+        for (const conv of convs) {
+            if (sent >= MAX_SURVEYS_PER_SWEEP) break;
+            if (!conv.customer_phone) continue;
+
+            const meta = conv.metadata || {};
+            if (meta.csat_score) continue; // سبق التقييم → خلص
+
+            // استبيان معلّق بلا رد: نصبر دقيقة وحدة بس بعد إرساله ثم نقفل المحادثة
+            // (csat_no_response) حتى ما تظل معلّقة، وأي رسالة جاية تفتح جلسة جديدة على نفس الرقم.
+            if (meta.csat_pending) {
+                const requestedAt = meta.csat_requested_at ? new Date(meta.csat_requested_at).getTime() : 0;
+                if (requestedAt && (now - requestedAt) / 60000 >= CSAT_NO_RESPONSE_MINUTES) {
+                    await supabase.from('conversations')
+                        .update({ status: 'resolved', metadata: { ...meta, csat_pending: false, csat_no_response: true } })
+                        .eq('id', conv.id);
+                    console.log(`📊 [CSAT] Survey unanswered ${CSAT_NO_RESPONSE_MINUTES}min for ${conv.id} — closed; next message starts a fresh session.`);
+                }
+                continue;
+            }
+
+            const msgs = (conv.conversation_messages || [])
+                .filter(m => m.sent_at)
+                .sort((a, b) => new Date(b.sent_at) - new Date(a.sent_at));
+            const lastMsg = msgs[0];
+            if (!lastMsg) continue;
+
+            // آخر رسالة من العميل → هو ينتظر رداً، مش لحظة تقييم (هذي حالة SLA لا CSAT)
+            if (lastMsg.sender_type === 'customer') continue;
+
+            // محادثة محوّلة لموظف وآخر رسالة رسالة تحويل من البوت (الموظف لسا ما ردّ فعلياً)
+            // → لا نستعجل التقييم قبل ما يخدمه الموظف
+            if (conv.bot_escalated && lastMsg.sender_name === BOT_SENDER_NAME) continue;
+
+            const idleMin = (now - new Date(lastMsg.sent_at).getTime()) / 60000;
+            if (idleMin < INACTIVITY_MINUTES) continue;
+            if (idleMin > CSAT_STALE_HOURS * 60) continue; // متأخر جداً — لا نزعج العميل
+
+            try {
+                const result = await requestCsat(conv.id);
+                if (result?.sent) {
+                    sent++;
+                    console.log(`📊 [CSAT] Auto-survey after ${Math.floor(idleMin)}min idle for ${conv.id}.`);
+                }
+            } catch (e) {
+                console.warn('⚠️ [CSAT] Auto-request failed:', e.message);
+            }
+        }
+    } catch (err) {
+        console.error('❌ [CSAT] Inactivity sweep error:', err.message);
+    }
+}
+
+let csatTimer = null;
+
+/** تشغيل مراقب الخمول (تُستدعى مرة واحدة عند إقلاع السيرفر) */
+function startCsatMonitor() {
+    if (csatTimer) return;
+    csatTimer = setInterval(sweepInactiveForCsat, CSAT_CHECK_INTERVAL_MS);
+    // فحص أول بعد 45 ثانية من الإقلاع (بعد استقرار الخدمات)
+    setTimeout(sweepInactiveForCsat, 45 * 1000);
+    console.log(`📊 [CSAT] Inactivity monitor started (survey after ${INACTIVITY_MINUTES}min of customer silence).`);
+}
+
+module.exports = { requestCsat, tryCaptureCsatReply, parseRating, sweepInactiveForCsat, startCsatMonitor };

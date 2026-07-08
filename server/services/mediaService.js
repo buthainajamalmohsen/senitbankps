@@ -93,9 +93,13 @@ function isTranscriptionReliable(segments) {
 
 /**
  * تحويل الصوت لنص عبر Groq Whisper (مجاني، ممتاز للهجة الفلسطينية).
- * يرجّع نصاً فارغاً إذا كان التفريغ منخفض الثقة (صوت غير واضح) حتى لا يُصنَّف كشكوى بالغلط.
+ * @param {object} options
+ *   - gate (افتراضي true): بوابة ثقة — يرجّع نصاً فارغاً إذا كان التفريغ منخفض الثقة
+ *     (صوت عميل غير واضح) حتى لا يُصنَّف كشكوى بالغلط.
+ *     تُطفأ (gate=false) لإملاء الموظف: نرجّع النص الخام دائماً لأنه يراجعه قبل الإرسال.
  */
-async function transcribeAudioWithGroq(buffer, mimeType) {
+async function transcribeAudioWithGroq(buffer, mimeType, options = {}) {
+    const { gate = true } = options;
     if (!groq.apiKey) {
         console.warn('⚠️ [Groq] Missing GROQ_API_KEY — audio transcription skipped.');
         return '';
@@ -118,7 +122,7 @@ async function transcribeAudioWithGroq(buffer, mimeType) {
 
         // بوابة الثقة: صوت غير واضح → نرجّعه فارغاً فيتعامل معه المسار كـ«صوت غير مفهوم»
         // (يطمئن العميل ويحوّل بلطف، بلا تعليم المحادثة «سلبي» أو «شكوى»)
-        if (!isTranscriptionReliable(r.data?.segments)) {
+        if (gate && !isTranscriptionReliable(r.data?.segments)) {
             return '';
         }
 

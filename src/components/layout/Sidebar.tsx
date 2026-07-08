@@ -57,7 +57,7 @@ export function Sidebar({ activeTab, onTabChange }: SidebarProps) {
   return (
     <aside
       className={cn(
-        "sidebar-gradient relative flex h-screen flex-col transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]",
+        "sidebar-gradient sticky top-0 z-30 shrink-0 self-start flex h-screen flex-col transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]",
         "border-l border-[hsl(148_35%_11%)]",
         collapsed ? "w-[72px]" : "w-[260px]"
       )}

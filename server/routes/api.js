@@ -48,6 +48,29 @@ router.post('/api/evaluate-conversation', requireAuth, requireRole('manager'), h
 // AI Suggest Replies endpoint
 router.post('/api/suggest-replies', requireAuth, handleSuggestReplies);
 
+// إملاء صوتي للموظف: يستقبل التسجيل كـ binary خام ويرجّع نصه ليعدّله الموظف ويرسله.
+// نستقبله خاماً (مش base64/JSON): الـ express.json العام يتجاهل أي Content-Type غير JSON،
+// فنقرأه هنا بـ express.raw بحد أكبر (100kb الافتراضي لا يكفي لتسجيل صوتي).
+router.post('/api/transcribe', requireAuth, express.raw({ type: () => true, limit: '15mb' }), async (req, res) => {
+    try {
+        const buffer = req.body;
+        const mimeType = req.headers['content-type'] || 'audio/webm';
+        if (!Buffer.isBuffer(buffer) || !buffer.length) {
+            return res.status(400).json({ error: 'لا يوجد تسجيل صوتي' });
+        }
+
+        const { transcribeAudioWithGroq } = require('../services/mediaService');
+        // gate:false — الموظف يراجع النص قبل الإرسال، فلا نحجب حتى التفريغ منخفض الثقة
+        const text = await transcribeAudioWithGroq(buffer, mimeType, { gate: false });
+
+        if (!text) return res.status(422).json({ error: 'ما قدرنا نفرّغ التسجيل — جرّب تسجّل بمكان أهدأ' });
+        return res.json({ text });
+    } catch (e) {
+        console.error('❌ [Transcribe Error]:', e.message);
+        return res.status(500).json({ error: 'خطأ في تفريغ الصوت' });
+    }
+});
+
 // Media proxy (authenticated)
 router.get('/api/media/:mediaId', requireAuth, getMedia);
 

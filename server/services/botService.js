@@ -508,8 +508,11 @@ async function handleBotTurn({ conversationId, customerPhone, text, sentiment, c
         if (isSensitiveOp(text)) {
             return escalateToHuman(conversationId, customerPhone, pick('sensitiveOp', lang));
         }
-        // التصنيفات الحساسة دائماً تحتاج موظف بشري (بغض النظر عن المشاعر)
-        if (ALWAYS_ESCALATE_CATEGORIES.includes(category)) {
+        // الاحتيال فقط يُصعَّد فوراً بلا LLM (خطر عالٍ — لا نترك البوت يحاور فيه).
+        // أما «شكاوى/رسوم» فقد تكون تصنيفاً خاطئاً لسؤال خارج النطاق أو استفسار عابر
+        // (مثل كلمة «مشكلة» في سؤال غريب) → نترك الـLLM يقرر: يجاوب، يوضّح أنه مساعد
+        // متخصص بخدمات البنك، يتجاهل العبث، أو يطلب TRANSFER بنفسه إن كانت شكوى حقيقية.
+        if (category === 'احتيال') {
             return escalateToHuman(conversationId, customerPhone, pick('negative', lang));
         }
         // المشاعر السلبية: نحاول نجاوب أولاً — إذا ما في معرفة كافية نصعّد لاحقاً
@@ -653,7 +656,10 @@ ${truncate(contextText, 1500)}
             || (raw.length < 25 && /transfer/i.test(raw));
 
         if (wantsTransfer) {
-            return escalateToHuman(conversationId, customerPhone, pick('transferGeneric', lang));
+            // شكوى حقيقية (تصنيف شكاوى/رسوم أو مشاعر سلبية) → الرد الاعتذاري اللطيف.
+            // غير ذلك (استفسار يحتاج مختص) → رد التحويل العام.
+            const isComplaint = category === 'شكاوى' || category === 'رسوم غير متوقعة' || sentiment === 'negative';
+            return escalateToHuman(conversationId, customerPhone, pick(isComplaint ? 'negative' : 'transferGeneric', lang));
         }
 
         // رمز العبث: النموذج حكم أن الرسالة لغز/نكتة/تلاعب بلا قصد بنكي → رد متدرج بلا تصعيد

@@ -38,6 +38,8 @@ import {
   Trash2,
   Save,
   Pencil,
+  Mic,
+  Square,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -149,6 +151,12 @@ export function ConversationsPage() {
   const [isAssignDialogOpen, setIsAssignDialogOpen] = useState(false);
   const [replyMessage, setReplyMessage] = useState("");
   const [selectedAgent, setSelectedAgent] = useState("");
+
+  // إملاء صوتي للموظف: تسجيل صوت → تفريغ لنص في صندوق الرد
+  const [isRecording, setIsRecording] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
 
   const [currentUserName, setCurrentUserName] = useState("Bank Representative");
   const [teamMembers, setTeamMembers] = useState<string[]>([]);
@@ -463,6 +471,75 @@ export function ConversationsPage() {
       messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
     }
   }, [isViewDialogOpen, selectedConversation?.messages?.length]);
+
+  // إرسال التسجيل للسيرفر وتفريغه، ثم إضافة النص لصندوق الرد ليعدّله الموظف
+  const transcribeBlob = async (blob: Blob) => {
+    setIsTranscribing(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+      // نبعت الصوت binary خام (أوفر من base64 وما يصطدم بحد الـ JSON العام)
+      const response = await fetch(`${API_URL}/api/transcribe`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': blob.type || 'audio/webm',
+          'Authorization': `Bearer ${session?.access_token}`,
+        },
+        body: blob,
+      });
+
+      if (!response.ok) {
+        const err = await response.json().catch(() => ({}));
+        throw new Error(err.error || 'فشل تفريغ التسجيل');
+      }
+      const data = await response.json();
+      const text = (data.text || '').trim();
+      if (text) {
+        // نضيف للنص الموجود بدل ما نمسحه (يسمح بالإملاء على دفعات)
+        setReplyMessage(prev => (prev ? `${prev} ${text}` : text));
+        toast.success('تم تحويل الصوت لنص — راجعه قبل الإرسال');
+      } else {
+        toast.error('ما قدرنا نفرّغ التسجيل');
+      }
+    } catch (error: any) {
+      console.error('Transcription error:', error);
+      toast.error(error.message || 'خطأ في تفريغ الصوت');
+    } finally {
+      setIsTranscribing(false);
+    }
+  };
+
+  const startRecording = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      audioChunksRef.current = [];
+      recorder.ondataavailable = (e) => { if (e.data.size > 0) audioChunksRef.current.push(e.data); };
+      recorder.onstop = () => {
+        stream.getTracks().forEach(t => t.stop()); // إطفاء المايك
+        const blob = new Blob(audioChunksRef.current, { type: recorder.mimeType || 'audio/webm' });
+        if (blob.size > 0) transcribeBlob(blob);
+      };
+      recorder.start();
+      mediaRecorderRef.current = recorder;
+      setIsRecording(true);
+    } catch (error) {
+      console.error('Mic access error:', error);
+      toast.error('ما قدرنا نوصل للمايك — تأكد من إعطاء الإذن');
+    }
+  };
+
+  const stopRecording = () => {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      mediaRecorderRef.current.stop();
+    }
+    setIsRecording(false);
+  };
+
+  const toggleRecording = () => {
+    if (isRecording) stopRecording();
+    else startRecording();
+  };
 
   const fetchSuggestedReplies = async (conv: Conversation) => {
     setIsSuggesting(true);
@@ -1821,12 +1898,29 @@ export function ConversationsPage() {
             </DropdownMenu>
 
             <Input
-              placeholder="اكتب ردك هنا..."
+              placeholder={isRecording ? "🔴 جاري التسجيل... اضغط لإيقاف" : "اكتب ردك هنا..."}
               value={replyMessage}
               onChange={(e) => setReplyMessage(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleSendReply()}
               className="flex-1"
+              disabled={isTranscribing}
             />
+            <Button
+              type="button"
+              onClick={toggleRecording}
+              size="icon"
+              variant={isRecording ? "destructive" : "outline"}
+              disabled={isTranscribing}
+              title={isRecording ? "إيقاف التسجيل وتحويله لنص" : "إملاء صوتي"}
+            >
+              {isTranscribing ? (
+                <RefreshCw className="h-4 w-4 animate-spin" />
+              ) : isRecording ? (
+                <Square className="h-4 w-4" />
+              ) : (
+                <Mic className="h-4 w-4" />
+              )}
+            </Button>
             <Button onClick={handleSendReply} size="icon">
               <Send className="h-4 w-4" />
             </Button>

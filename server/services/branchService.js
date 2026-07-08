@@ -92,7 +92,7 @@ async function fetchBranches() {
             });
         }
 
-        // محاولة 2: قراءة النص الكامل للصفحة إذا لم تُعطِ البطاقات نتيجة
+        // محاولة 3: قراءة النص الكامل للصفحة إذا لم تُعطِ الطرق السابقة نتيجة
         if (branches.length === 0) {
             const rawText = $('main, body').text().replace(/\s+/g, ' ').trim();
             cache = { data: { branches: [], rawText }, fetchedAt: Date.now() };
@@ -115,33 +115,50 @@ async function formatBranchMessage(text, lang = 'ar') {
 
     // إذا عندنا بيانات منظّمة
     if (result.branches && result.branches.length > 0) {
-        let filtered = result.branches;
+        // فلترة حسب المحافظة/العنوان باستخدام كل مفاتيح المدينة
         if (city) {
-            filtered = result.branches.filter(b =>
-                b.name?.includes(city) || b.address?.includes(city)
+            const keys = cityKeys(city);
+            const match = (v) => keys.some(k => (v || '').toLowerCase().includes(k));
+            const filtered = result.branches.filter(b =>
+                // إذا المحافظة متوفرة نطابق عليها حصراً (العنوان بيضلل: "طولكرم - شارع نابلس")
+                b.governorate ? match(b.governorate) : (match(b.address) || match(b.name))
             );
-            if (filtered.length === 0) filtered = result.branches;
+
+            // لا يوجد فروع في هذه المنطقة → لا نعرض فروع مناطق ثانية
+            if (filtered.length === 0) {
+                return `ما لقيت فروع للبنك الإسلامي الفلسطيني في ${city} حسب المعلومات المتوفرة.\n\n` +
+                    `تقدري تشوفي القائمة الكاملة للفروع من هون: https://www.islamicbank.ps/locations`;
+            }
+
+            const offices = filtered.filter(b => !isAtm(b.name));
+            const atms = filtered.filter(b => isAtm(b.name));
+            const display = (offices.length > 0 ? offices : filtered);
+
+            const lines = display.map(b => {
+                let line = `• *${b.name}*`;
+                if (b.address) line += `\n  📍 ${b.address}`;
+                if (b.hours) line += `\n  🕐 ${b.hours}`;
+                return line;
+            }).join('\n\n');
+
+            const countTxt = offices.length > 0
+                ? `في ${city} يوجد ${offices.length} فرع/مكتب` +
+                  (atms.length > 0 ? ` و${atms.length} صراف آلي` : '') + ':'
+                : `فروع ${city}:`;
+
+            return `${countTxt}\n\n${lines}\n\nلقائمة الفروع الكاملة: https://www.islamicbank.ps/locations`;
         }
 
-        const top = filtered.slice(0, 5);
-        const lines = top.map(b => {
-            let line = `• *${b.name}*`;
-            if (b.address) line += `\n  📍 ${b.address}`;
-            if (b.hours) line += `\n  🕐 ${b.hours}`;
-            return line;
-        }).join('\n\n');
-
-        const intro = city
-            ? `إليك الفروع القريبة من ${city}:\n\n`
-            : 'إليك بعض فروع البنك الإسلامي الفلسطيني:\n\n';
-
-        return intro + lines + '\n\nلقائمة الفروع الكاملة: https://www.islamicbank.ps/locations';
+        // ما في مدينة محددة بالسؤال → نطلب تحديد المنطقة بدل دمب كل الفروع
+        return 'للبنك الإسلامي الفلسطيني فروع في معظم المحافظات (جنين، طولكرم، نابلس، رام الله، الخليل، بيت لحم، أريحا، القدس، قلقيلية، سلفيت، طوباس، غزة).\n\n' +
+            'حددي لي المدينة أو المنطقة يلي بدك ياها وأعرضلك فروعها 🙏\n\n' +
+            'أو شوفي القائمة الكاملة: https://www.islamicbank.ps/locations';
     }
 
-    // إذا عندنا نص خام فقط → نرجع رابط الموقع + مقتطف نصي
+    // إذا عندنا نص خام فقط → نرجع رابط الموقع (بدون دمب نص غير مفلتر)
     if (result.rawText) {
-        const snippet = result.rawText.slice(0, 600);
-        return `إليك معلومات الفروع المتاحة:\n\n${snippet}\n\n...\n\nللقائمة الكاملة: https://www.islamicbank.ps/locations`;
+        return 'تقدري تشوفي فروع البنك الإسلامي الفلسطيني وعناوينها من القائمة الرسمية هون:\n' +
+            'https://www.islamicbank.ps/locations';
     }
 
     return null;

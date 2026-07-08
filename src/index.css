@@ -13,15 +13,15 @@
 
 @layer base {
   :root {
-    /* ── PIB Forest Green + Gold Palette ── */
-    --background:          148 22% 94%;
-    --foreground:          148 30% 8%;
+    /* ── PIB Green accent on a CLEAN neutral base ── */
+    --background:          150 20% 98%;
+    --foreground:          210 20% 12%;
 
-    --card:                148 18% 99%;
-    --card-foreground:     148 30% 8%;
+    --card:                0 0% 100%;
+    --card-foreground:     210 20% 12%;
 
-    --popover:             148 18% 99%;
-    --popover-foreground:  148 30% 8%;
+    --popover:             0 0% 100%;
+    --popover-foreground:  210 20% 12%;
 
     /* PIB Deep Green — Primary */
     --primary:             148 100% 18%;
@@ -31,11 +31,11 @@
     --secondary:           38 68% 44%;
     --secondary-foreground: 38 80% 8%;
 
-    --muted:               148 20% 88%;
-    --muted-foreground:    148 14% 40%;
+    --muted:               210 16% 94%;
+    --muted-foreground:    210 10% 42%;
 
-    --accent:              148 28% 86%;
-    --accent-foreground:   148 35% 10%;
+    --accent:              150 24% 92%;
+    --accent-foreground:   148 35% 12%;
 
     --destructive:         0 72% 50%;
     --destructive-foreground: 0 0% 100%;
@@ -48,8 +48,8 @@
     --negative:            0 72% 50%;
     --negative-foreground: 0 0% 100%;
 
-    --border:              148 22% 80%;
-    --input:               148 22% 80%;
+    --border:              210 18% 88%;
+    --input:               210 18% 88%;
     --ring:                148 100% 18%;
     --radius:              0.625rem;
 
@@ -84,60 +84,61 @@
   }
 
   .dark {
-    --background:          148 30% 5%;
-    --foreground:          148 12% 94%;
+    /* ── Clean, unified neutral SLATE base — green stays as accent only ── */
+    --background:          220 18% 9%;
+    --foreground:          210 16% 92%;
 
-    --card:                148 25% 8%;
-    --card-foreground:     148 12% 94%;
+    --card:                220 16% 12%;
+    --card-foreground:     210 16% 92%;
 
-    --popover:             148 25% 8%;
-    --popover-foreground:  148 12% 94%;
+    --popover:             220 16% 12%;
+    --popover-foreground:  210 16% 92%;
 
-    --primary:             148 70% 48%;
-    --primary-foreground:  0 0% 100%;
+    --primary:             148 62% 50%;
+    --primary-foreground:  148 40% 6%;
 
     --secondary:           38 68% 56%;
     --secondary-foreground: 38 80% 10%;
 
-    --muted:               148 20% 13%;
-    --muted-foreground:    148 12% 62%;
+    --muted:               220 14% 17%;
+    --muted-foreground:    215 12% 64%;
 
-    --accent:              148 22% 12%;
-    --accent-foreground:   148 12% 90%;
+    --accent:              220 14% 18%;
+    --accent-foreground:   210 16% 90%;
 
-    --destructive:         0 68% 50%;
+    --destructive:         0 68% 55%;
     --destructive-foreground: 0 0% 100%;
 
-    --positive:            142 62% 48%;
-    --positive-foreground: 0 0% 100%;
+    --positive:            142 60% 50%;
+    --positive-foreground: 142 40% 8%;
     --neutral:             38 68% 56%;
     --neutral-foreground:  38 80% 10%;
-    --negative:            0 68% 55%;
+    --negative:            0 68% 58%;
     --negative-foreground: 0 0% 100%;
 
-    --border:              148 20% 15%;
-    --input:               148 20% 15%;
-    --ring:                148 70% 48%;
+    --border:              220 14% 20%;
+    --input:               220 14% 20%;
+    --ring:                148 62% 50%;
 
-    --sidebar-background:           148 55% 5%;
-    --sidebar-foreground:           148 15% 90%;
+    --sidebar-background:           220 20% 11%;
+    --sidebar-foreground:           210 14% 88%;
     --sidebar-primary:              38 68% 56%;
     --sidebar-primary-foreground:   38 80% 8%;
-    --sidebar-accent:               148 40% 10%;
-    --sidebar-accent-foreground:    148 15% 86%;
-    --sidebar-border:               148 35% 10%;
+    --sidebar-accent:               220 16% 16%;
+    --sidebar-accent-foreground:    210 14% 86%;
+    --sidebar-border:               220 14% 18%;
     --sidebar-ring:                 38 68% 56%;
 
-    --chart-1:  148 70%  48%;
+    --chart-1:  148 62%  50%;
     --chart-2:  38  68%  56%;
-    --chart-3:  142 62%  48%;
-    --chart-4:  0   68%  55%;
+    --chart-3:  142 60%  50%;
+    --chart-4:  0   68%  58%;
     --chart-5:  198 68%  56%;
 
-    --shadow-card:       0 2px 16px -2px hsl(0 0% 0% / 0.5), 0 0 0 1px hsl(148 40% 30% / 0.06);
-    --shadow-card-hover: 0 12px 40px -6px hsl(0 0% 0% / 0.65), 0 0 0 1px hsl(148 60% 40% / 0.12);
+    --shadow-card:       0 2px 16px -2px hsl(0 0% 0% / 0.5), 0 0 0 1px hsl(220 14% 40% / 0.08);
+    --shadow-card-hover: 0 12px 40px -6px hsl(0 0% 0% / 0.65), 0 0 0 1px hsl(220 14% 50% / 0.14);
     --shadow-elevated:   0 20px 50px -10px hsl(0 0% 0% / 0.75);
-    --shadow-glow-green: 0 0 36px hsl(148 70% 48% / 0.55);
+    --shadow-glow-green: 0 0 36px hsl(148 62% 50% / 0.45);
     --shadow-glow-gold:  0 0 36px hsl(38 70% 60% / 0.5);
   }
 }
@@ -219,19 +220,18 @@
   }
   .gradient-mesh {
     background:
-      radial-gradient(ellipse at 2% 2%,    hsl(148 90% 18% / 0.22) 0%, transparent 55%),
-      radial-gradient(ellipse at 98% 2%,   hsl(38  75% 45% / 0.15) 0%, transparent 50%),
-      radial-gradient(ellipse at 50% 98%,  hsl(148 70% 15% / 0.18) 0%, transparent 60%),
-      radial-gradient(ellipse at 60% 40%,  hsl(142 60% 20% / 0.10) 0%, transparent 50%),
+      radial-gradient(ellipse at 2% 2%,    hsl(148 60% 40% / 0.05) 0%, transparent 50%),
+      radial-gradient(ellipse at 98% 2%,   hsl(38  70% 50% / 0.04) 0%, transparent 45%),
+      radial-gradient(ellipse at 50% 98%,  hsl(148 50% 40% / 0.04) 0%, transparent 55%),
       hsl(var(--background));
   }
 
   .dark .gradient-mesh {
     background:
-      radial-gradient(ellipse at 5% 5%,    hsl(148 90% 30% / 0.22) 0%, transparent 55%),
-      radial-gradient(ellipse at 95% 5%,   hsl(38  80% 55% / 0.12) 0%, transparent 50%),
-      radial-gradient(ellipse at 50% 95%,  hsl(148 70% 25% / 0.18) 0%, transparent 60%),
-      radial-gradient(ellipse at 70% 40%,  hsl(160 60% 20% / 0.10) 0%, transparent 45%),
+      radial-gradient(ellipse at 5% 5%,    hsl(148 60% 45% / 0.10) 0%, transparent 55%),
+      radial-gradient(ellipse at 95% 5%,   hsl(38  70% 55% / 0.08) 0%, transparent 50%),
+      radial-gradient(ellipse at 50% 95%,  hsl(220 20% 40% / 0.14) 0%, transparent 60%),
+      radial-gradient(ellipse at 70% 40%,  hsl(148 50% 40% / 0.06) 0%, transparent 45%),
       hsl(var(--background));
   }
 
@@ -262,7 +262,7 @@
     border: 1px solid hsla(148,60%,28%,0.4);
   }
   .dark .hero-banner {
-    background: linear-gradient(135deg, hsl(148,100%,8%) 0%, hsl(148,85%,12%) 45%, hsl(38,55%,16%) 100%);
+    background: linear-gradient(135deg, hsl(220,20%,13%) 0%, hsl(148,45%,14%) 55%, hsl(38,40%,16%) 100%);
     border: 1px solid rgba(255,255,255,0.08);
   }
 
@@ -271,7 +271,7 @@
     background: linear-gradient(175deg, hsl(148,82%,11%) 0%, hsl(148,72%,14%) 50%, hsl(148,65%,17%) 100%);
   }
   .dark .sidebar-gradient {
-    background: linear-gradient(175deg, #061309 0%, #081a0d 50%, #0a1f10 100%);
+    background: linear-gradient(175deg, hsl(220,22%,10%) 0%, hsl(220,20%,12%) 50%, hsl(220,18%,13%) 100%);
   }
 
   /* ── KPI card gradient tints (light mode only, overridden to flat in dark) ── */
