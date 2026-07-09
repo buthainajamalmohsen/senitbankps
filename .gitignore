@@ -59,3 +59,6 @@ test.txt
 eslint.log
 vite.config.ts.timestamp-*.mjs
 scratch_*.txt
+
+# نسخة احتياطية لتاريخ Git قبل التنظيف (لا تُرفع)
+.git_backup_precleanup/
