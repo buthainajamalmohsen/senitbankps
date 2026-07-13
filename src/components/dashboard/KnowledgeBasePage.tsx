@@ -518,14 +518,22 @@ function BotFeedbackReview() {
             {expanded && (
               <div className="space-y-2 max-h-72 overflow-y-auto">
                 {downvoted.map(d => (
-                  <div key={d.messageId} className="rounded-lg border border-negative/20 bg-negative/5 p-3">
+                  <button
+                    key={d.messageId}
+                    type="button"
+                    onClick={() => window.dispatchEvent(new CustomEvent('navigate', {
+                      detail: { tab: 'conversations', conversationId: d.conversationId },
+                    }))}
+                    className="w-full text-right rounded-lg border border-negative/20 bg-negative/5 p-3 transition-colors hover:bg-negative/10 hover:border-negative/40 cursor-pointer"
+                    title="افتح المحادثة"
+                  >
                     <p className="text-sm leading-relaxed line-clamp-3">{d.content}</p>
                     <p className="mt-1.5 text-[11px] text-muted-foreground">
                       محادثة مع {d.customerName}
                       {d.at && ` · ${new Date(d.at).toLocaleDateString('ar-EG')}`}
-                      {" — "}أضِف مُدخلاً معتمداً يغطي هذا السؤال لتحسين الرد.
+                      {" — "}اضغط لفتح المحادثة، أو أضِف مُدخلاً معتمداً يغطي هذا السؤال لتحسين الرد.
                     </p>
-                  </div>
+                  </button>
                 ))}
               </div>
             )}

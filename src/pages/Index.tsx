@@ -50,6 +50,7 @@ import { useTranslation } from "react-i18next";
 const Index = () => {
   const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState("dashboard");
+  const [openConversationId, setOpenConversationId] = useState<string | null>(null);
   const [stats, setStats] = useState({
     totalMessages: 0,
     totalMessagesTrend: 0,
@@ -93,6 +94,9 @@ const Index = () => {
     const handleNavigation = (e: any) => {
       if (e.detail?.tab) {
         setActiveTab(e.detail.tab);
+      }
+      if (e.detail?.conversationId) {
+        setOpenConversationId(e.detail.conversationId);
       }
     };
     window.addEventListener('navigate', handleNavigation);
@@ -252,7 +256,12 @@ const Index = () => {
           {activeTab === "evaluation" && <EmployeeEvaluationList />}
           {activeTab === "performance" && <EmployeePerformance />}
           {activeTab === "alerts" && <SmartAlerts />}
-          {activeTab === "conversations" && <ConversationsPage />}
+          {activeTab === "conversations" && (
+            <ConversationsPage
+              openConversationId={openConversationId}
+              onConversationOpened={() => setOpenConversationId(null)}
+            />
+          )}
           {activeTab === "knowledge" && <KnowledgeBasePage />}
           {activeTab === "team" && <TeamManagement />}
           {activeTab === "settings" && <SettingsPage />}

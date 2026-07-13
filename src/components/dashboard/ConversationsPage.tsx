@@ -128,7 +128,12 @@ const statusColors: Record<string, string> = {
 const sanitizeMessage = (text?: string) =>
   (text || "").replace(/\bTRANSFER\b/g, "").replace(/\s{2,}/g, " ").trim();
 
-export function ConversationsPage() {
+interface ConversationsPageProps {
+  openConversationId?: string | null;
+  onConversationOpened?: () => void;
+}
+
+export function ConversationsPage({ openConversationId, onConversationOpened }: ConversationsPageProps = {}) {
   const { user, role } = useAuth();
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [profilesMap, setProfilesMap] = useState<Record<string, string>>({});
@@ -876,6 +881,17 @@ export function ConversationsPage() {
     // Fetch suggestions for the selected conversation
     fetchSuggestedReplies(conv);
   };
+
+  // فتح محادثة معيّنة قادمة من قسم "الردود المرفوضة" في قاعدة المعرفة
+  useEffect(() => {
+    if (!openConversationId || loading) return;
+    const conv = conversations.find(c => c.id === openConversationId);
+    if (conv) {
+      handleViewConversation(conv);
+    }
+    // نُصفّر الطلب سواء وُجدت المحادثة أو لا حتى لا يتكرر الفتح
+    onConversationOpened?.();
+  }, [openConversationId, loading, conversations]);
 
   const handleSendReply = async () => {
     if (!replyMessage.trim() || !selectedConversation) return;

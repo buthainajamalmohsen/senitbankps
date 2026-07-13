@@ -35,12 +35,14 @@ async function callCamelBERT(text) {
     }
 }
 
-// ── AraBERT: تصنيف الفئة البنكية (FastAPI محلي port 8000) ──
+// ── AraBERT: تصنيف الفئة البنكية عبر خدمة Python ──
+// CLASSIFY_URL: رابط الخدمة السحابية (HF Space). يرجع محلياً إن لم يُضبط.
+const CLASSIFY_URL = process.env.CLASSIFY_URL || 'http://localhost:8001/classify';
 async function callAraBERT(text) {
     try {
-        const response = await axios.post('http://localhost:8001/classify',
+        const response = await axios.post(CLASSIFY_URL,
             { text },
-            { timeout: 8000 }
+            { timeout: 15000 }
         );
         const { category, confidence } = response.data;
         console.log(`✅ [AraBERT] Category: ${category} (${(confidence * 100).toFixed(1)}%)`);
