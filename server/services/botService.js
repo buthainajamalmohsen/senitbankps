@@ -72,6 +72,10 @@ const MSG = {
     unclearAudio: {
         ar: 'ما قدرت أسمع الرسالة الصوتية واضحة 🎧 ممكن تعيد تسجيلها بمكان أهدى، أو تكتبلي طلبك بالكلمات وبساعدك فوراً؟',
         en: "I couldn't hear the voice message clearly 🎧 Could you re-record it in a quieter place, or type your request and I'll help right away?"
+    },
+    sticker: {
+        ar: 'وصلني ملصقك 😊 أنا المساعد الآلي للبنك الإسلامي الفلسطيني، إذا عندك استفسار أو خدمة بنكية اكتبها بالكلمات وبساعدك فوراً.',
+        en: "Got your sticker 😊 I'm the automated assistant for Palestine Islamic Bank — if you have a banking question, just type it and I'll help right away."
     }
 };
 
@@ -408,6 +412,14 @@ async function handleUnclearAudio(conversationId, customerPhone, lang = 'ar') {
     return sendBotMessage(customerPhone, pick('unclearAudio', lang), conversationId);
 }
 
+/**
+ * ملصق (sticker): ما فيه نص نقرأه، والبوت يرد ردّاً ودياً يوجّه العميل لكتابة طلبه.
+ * بلا تصعيد ولا تسجيل «عبث» — الملصق عادةً تفاعل ودّي مش تلاعب.
+ */
+async function handleSticker(conversationId, customerPhone, lang = 'ar') {
+    return sendBotMessage(customerPhone, pick('sticker', lang), conversationId);
+}
+
 async function handleBotTurn({ conversationId, customerPhone, text, sentiment, category, messageSentAt, isMedia = false }) {
     const { isLowSignal, isGibberish, truncate, detectLang } = require('../utils/textUtils');
     const { getMemory, formatMemoryForPrompt, updateCustomerMemory } = require('./memoryService');
@@ -709,4 +721,4 @@ ${truncate(contextText, 1500)}
     }
 }
 
-module.exports = { handleBotTurn, BOT_SENDER_NAME, escalateToHuman, handleUnclearAudio, cleanArabicReply, buildDirectKbReply, isSensitiveOp, sendEscalationAck };
+module.exports = { handleBotTurn, BOT_SENDER_NAME, escalateToHuman, handleUnclearAudio, handleSticker, cleanArabicReply, buildDirectKbReply, isSensitiveOp, sendEscalationAck };

@@ -62,6 +62,10 @@ const handleIncomingMessage = async (req, res) => {
             const mediaId = message.audio ? message.audio.id : message.voice.id;
             const mime = (message.audio || message.voice).mime_type;
             mediaInfo = { type: 'audio', media_id: mediaId, mime_type: mime };
+        } else if (message.type === 'sticker') {
+            // الملصق (webp) يُحفظ ويُعرض في اللوحة كباقي الوسائط، والبوت يرد عليه ردّاً ودياً (بلا تفريغ نص)
+            displayContent = '[ملصق]';
+            mediaInfo = { type: 'sticker', media_id: message.sticker.id, mime_type: message.sticker.mime_type };
         } else {
             return res.sendStatus(200); // Ignore other msg types
         }
@@ -217,16 +221,19 @@ const handleIncomingMessage = async (req, res) => {
                                 .update({ media_url: mediaUrl })
                                 .eq('id', savedMsg.id);
 
-                            // OCR or Transcription with Gemini
-                            textToAnalyze = await processMediaWithGemini(media.buffer, media.mimeType, mediaInfo.type);
+                            // الملصق ما فيه نص نفرّغه — نكتفي بعرضه. الصورة/الصوت نفرّغهما بـ Gemini.
+                            if (mediaInfo.type !== 'sticker') {
+                                // OCR or Transcription with Gemini
+                                textToAnalyze = await processMediaWithGemini(media.buffer, media.mimeType, mediaInfo.type);
 
-                            if (textToAnalyze && textToAnalyze.trim()) {
-                                console.log(`✅ [AI Gemini] Transcribed: ${textToAnalyze.substring(0, 50)}...`);
-                                await supabase.from('conversation_messages')
-                                    .update({ transcription: textToAnalyze })
-                                    .eq('id', savedMsg.id);
-                            } else {
-                                console.warn('⚠️ [AI Gemini] No text found in media.');
+                                if (textToAnalyze && textToAnalyze.trim()) {
+                                    console.log(`✅ [AI Gemini] Transcribed: ${textToAnalyze.substring(0, 50)}...`);
+                                    await supabase.from('conversation_messages')
+                                        .update({ transcription: textToAnalyze })
+                                        .eq('id', savedMsg.id);
+                                } else {
+                                    console.warn('⚠️ [AI Gemini] No text found in media.');
+                                }
                             }
                         } else {
                             console.error('❌ [Storage Error] Failed to upload media:', uploadError.message);
@@ -238,7 +245,7 @@ const handleIncomingMessage = async (req, res) => {
 
                 // Final Step: AI Sentiment/Category Analysis
                 let aiResult = null;
-                const isPlaceholder = textToAnalyze === '[رسالة صوتية]' || textToAnalyze === '[صورة]';
+                const isPlaceholder = textToAnalyze === '[رسالة صوتية]' || textToAnalyze === '[صورة]' || textToAnalyze === '[ملصق]';
                 const isNoContent = !textToAnalyze || textToAnalyze === '[صمت]' || textToAnalyze === '[لا يوجد نص]';
 
                 if (textToAnalyze && !isPlaceholder && !isNoContent) {
@@ -263,13 +270,18 @@ const handleIncomingMessage = async (req, res) => {
                     .maybeSingle();
 
                 if (convFlags?.bot_enabled) {
-                    const { handleBotTurn, escalateToHuman, handleUnclearAudio } = require('../services/botService');
+                    const { handleBotTurn, escalateToHuman, handleUnclearAudio, handleSticker } = require('../services/botService');
 
                     // ميديا فشل تفريغها (صوت/صورة بلا نص) → البوت ما بقدر يقراها
                     if (mediaInfo && (isPlaceholder || isNoContent)) {
                         // صوت غير واضح (تفريغ محجوب لثقة واطية) → اطلب إعادة التسجيل/الكتابة، وبعد محاولتين صعّد
                         if (mediaInfo.type === 'audio') {
                             await handleUnclearAudio(conversation.id, senderPhone);
+                            return;
+                        }
+                        // ملصق → رد ودّي يطلب رسالة نصية، بلا تصعيد (الملصق عادةً مزحة مش طلب حقيقي)
+                        if (mediaInfo.type === 'sticker') {
+                            await handleSticker(conversation.id, senderPhone);
                             return;
                         }
                         // صورة بلا نص واضح → يطمئن العميل ويصعّد لموظف مختص
