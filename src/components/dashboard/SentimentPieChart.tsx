@@ -5,11 +5,11 @@ import { ChartEmptyState } from "./ChartEmptyState";
 
 // Color map for when real data arrives without a color property
 const SENTIMENT_COLORS: Record<string, string> = {
-  "إيجابي": "hsl(145, 65%, 42%)",
+  "Positive": "hsl(145, 65%, 42%)",
   "positive": "hsl(145, 65%, 42%)",
-  "محايد": "hsl(45, 85%, 55%)",
+  "Neutral": "hsl(45, 85%, 55%)",
   "neutral": "hsl(45, 85%, 55%)",
-  "سلبي": "hsl(0, 75%, 55%)",
+  "Negative": "hsl(0, 75%, 55%)",
   "negative": "hsl(0, 75%, 55%)",
 };
 
@@ -44,9 +44,9 @@ export function SentimentPieChart({ data }: SentimentPieChartProps) {
         const counts = { positive: 0, neutral: 0, negative: 0 };
         for (const c of convs) counts[sentimentOf(c)]++;
         setFetched([
-          { name: "إيجابي", value: counts.positive, color: "hsl(145, 65%, 42%)" },
-          { name: "محايد", value: counts.neutral, color: "hsl(45, 85%, 55%)" },
-          { name: "سلبي", value: counts.negative, color: "hsl(0, 75%, 55%)" },
+          { name: "Positive", value: counts.positive, color: "hsl(145, 65%, 42%)" },
+          { name: "Neutral", value: counts.neutral, color: "hsl(45, 85%, 55%)" },
+          { name: "Negative", value: counts.negative, color: "hsl(0, 75%, 55%)" },
         ]);
       })
       .catch(err => console.error("SentimentPieChart load error:", err));
@@ -58,14 +58,14 @@ export function SentimentPieChart({ data }: SentimentPieChartProps) {
   return (
     <div className="rounded-2xl border border-border bg-card shadow-card overflow-hidden">
       <div className="px-5 py-4 border-b border-border bg-gradient-to-l from-secondary/10 to-transparent text-right">
-        <h3 className="text-lg font-bold">توزيع المشاعر</h3>
-        <p className="text-sm text-muted-foreground">النسب المئوية لكل فئة</p>
+        <h3 className="text-lg font-bold">Sentiment distribution</h3>
+        <p className="text-sm text-muted-foreground">Percentages per category</p>
       </div>
 
       <div className="p-5">
       <div className="h-[200px] w-full">
         {currentTotal === 0 ? (
-          <ChartEmptyState message="لا توجد محادثات مصنّفة بعد" />
+          <ChartEmptyState message="No categorized conversations yet" />
         ) : (
         <ResponsiveContainer className="notranslate" width="100%" height="100%">
           <PieChart>
@@ -91,7 +91,7 @@ export function SentimentPieChart({ data }: SentimentPieChartProps) {
               }}
               formatter={(value: number) => {
                 const perc = currentTotal > 0 ? Math.round((value / currentTotal) * 100) : 0;
-                return [`${value} محادثة (${perc}%)`, ""];
+                return [`${value} conversations (${perc}%)`, ""];
               }}
             />
           </PieChart>

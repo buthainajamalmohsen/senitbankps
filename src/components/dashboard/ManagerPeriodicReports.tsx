@@ -24,12 +24,12 @@ import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 
 const periods = [
-    { id: 'daily', label: 'يومي' },
-    { id: 'weekly', label: 'أسبوعي' },
-    { id: 'monthly', label: 'شهري' },
-    { id: 'quarterly', label: 'ربع سنوي (3 أشهر)' },
-    { id: 'yearly', label: 'سنوي' },
-    { id: 'custom', label: 'تخصيص (من - إلى)' },
+    { id: 'daily', label: 'Daily' },
+    { id: 'weekly', label: 'Weekly' },
+    { id: 'monthly', label: 'Monthly' },
+    { id: 'quarterly', label: 'Quarterly (3 months)' },
+    { id: 'yearly', label: 'Yearly' },
+    { id: 'custom', label: 'Custom (from - to)' },
 ];
 
 // Format YYYY-MM-DD to short Arabic readable label
@@ -37,7 +37,7 @@ const formatLabel = (label: string): string => {
     // If it's an ISO date (e.g 2026-02-28)
     if (/^\d{4}-\d{2}-\d{2}$/.test(label)) {
         const d = new Date(label);
-        return d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' });
+        return d.toLocaleDateString('en-US', { day: 'numeric', month: 'short' });
     }
     return label;
 };
@@ -119,7 +119,7 @@ export function ManagerPeriodicReports() {
         if (data.length === 0) return;
 
         let csvContent = "\uFEFF"; // BOM for Excel Arabic support
-        csvContent += "الفترة,الإجمالي,إيجابي,محايد,سلبي\n";
+        csvContent += "Period,Total,Positive,Neutral,Negative\n";
 
         data.forEach(row => {
             csvContent += `${row.label},${row.total},${row.positive},${row.neutral},${row.negative}\n`;
@@ -129,7 +129,7 @@ export function ManagerPeriodicReports() {
         const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
         link.setAttribute("href", url);
-        link.setAttribute("download", `تقرير_سينت_بنك_${selectedPeriod}_${new Date().toLocaleDateString('ar-EG')}.csv`);
+        link.setAttribute("download", `SentiBank_Report_${selectedPeriod}_${new Date().toLocaleDateString('en-US')}.csv`);
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
@@ -140,10 +140,10 @@ export function ManagerPeriodicReports() {
             <div className="flex items-center justify-between border-b border-border p-5">
                 <div className="text-right">
                     <h3 className="text-lg font-bold flex items-center gap-2 justify-end">
-                        التقارير التحليلية الدورية <FileBox className="h-5 w-5 text-primary" />
+                        Periodic analytical reports <FileBox className="h-5 w-5 text-primary" />
                     </h3>
                     <p className="text-sm text-muted-foreground">
-                        عرض الاتجاهات وتصنيفات المحادثات خلال فترات زمنية محددة
+                        View trends and conversation classifications over specific time periods
                     </p>
                 </div>
 
@@ -156,7 +156,7 @@ export function ManagerPeriodicReports() {
                                 value={startDate}
                                 onChange={(e) => setStartDate(e.target.value)}
                             />
-                            <span className="text-sm">إلى</span>
+                            <span className="text-sm">To</span>
                             <input
                                 type="date"
                                 className="rounded-md border border-border bg-background p-2 text-sm"
@@ -179,7 +179,7 @@ export function ManagerPeriodicReports() {
 
             <div className="grid gap-4 p-5 md:grid-cols-3">
                 <div className="rounded-lg bg-primary/5 p-4 border border-primary/10">
-                    <p className="text-xs text-muted-foreground">إجمالي المحادثات للفترة</p>
+                    <p className="text-xs text-muted-foreground">Total conversations for the period</p>
                     <div className="flex items-center justify-between mt-1">
                         <h4 className="text-2xl font-bold">{totalConvs}</h4>
                         <BarChart3 className="h-8 w-8 text-primary opacity-50" />
@@ -187,7 +187,7 @@ export function ManagerPeriodicReports() {
                 </div>
 
                 <div className="rounded-lg bg-orange-500/5 p-4 border border-orange-500/10">
-                    <p className="text-xs text-muted-foreground">التغيير عن الفترة السابقة</p>
+                    <p className="text-xs text-muted-foreground">Change vs. the previous period</p>
                     <div className="flex items-center justify-between mt-1">
                         <h4 className={cn("text-2xl font-bold", trendValue >= 0 ? "text-green-600" : "text-orange-600")}>
                             {trendValue >= 0 ? "+" : ""}{trendValue.toFixed(1)}%
@@ -197,7 +197,7 @@ export function ManagerPeriodicReports() {
                 </div>
 
                 <div className="rounded-lg bg-green-500/5 p-4 border border-green-500/10">
-                    <p className="text-xs text-muted-foreground">معدل الإيجابية العام</p>
+                    <p className="text-xs text-muted-foreground">Overall positivity rate</p>
                     <div className="flex items-center justify-between mt-1">
                         <h4 className="text-2xl font-bold text-green-600">{positivityRate}%</h4>
                         <TrendingUp className="h-8 w-8 text-green-600 opacity-50" />
@@ -213,7 +213,7 @@ export function ManagerPeriodicReports() {
                 ) : (
                     <div className="space-y-8">
                         <div className="h-[300px] w-full">
-                            <h5 className="text-sm font-bold mb-4 text-right">اتجاه حجم الخدمة والمشاعر</h5>
+                            <h5 className="text-sm font-bold mb-4 text-right">Service volume and sentiment trend</h5>
                             <ResponsiveContainer className="notranslate" width="100%" height="100%">
                                 <AreaChart data={data}>
                                     <defs>
@@ -235,15 +235,15 @@ export function ManagerPeriodicReports() {
                                         labelFormatter={formatLabel}
                                     />
                                     <Legend />
-                                    <Area type="monotone" dataKey="total" name="إجمالي المحادثات" stroke="hsl(var(--primary))" fillOpacity={1} fill="url(#colorTotal)" />
-                                    <Area type="monotone" dataKey="positive" name="إيجابي" stroke="hsl(158, 64%, 35%)" fill="transparent" />
-                                    <Area type="monotone" dataKey="negative" name="سلبي" stroke="hsl(0, 84%, 60%)" fill="transparent" />
+                                    <Area type="monotone" dataKey="total" name="Total conversations" stroke="hsl(var(--primary))" fillOpacity={1} fill="url(#colorTotal)" />
+                                    <Area type="monotone" dataKey="positive" name="Positive" stroke="hsl(158, 64%, 35%)" fill="transparent" />
+                                    <Area type="monotone" dataKey="negative" name="Negative" stroke="hsl(0, 84%, 60%)" fill="transparent" />
                                 </AreaChart>
                             </ResponsiveContainer>
                         </div>
 
                         <div className="h-[350px] w-full">
-                            <h5 className="text-sm font-bold mb-4 text-right">تحليل المشاكل مقارنة بالفترة</h5>
+                            <h5 className="text-sm font-bold mb-4 text-right">Analyzing problems compared to the period</h5>
                             <ResponsiveContainer className="notranslate" width="100%" height="100%">
                                 <BarChart data={data}>
                                     <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
@@ -259,14 +259,14 @@ export function ManagerPeriodicReports() {
                                         labelFormatter={formatLabel}
                                     />
                                     <Legend />
-                                    <Bar dataKey="total" name="الإجمالي" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
-                                    <Bar dataKey="negative" name="سلبي" fill="hsl(0, 84%, 60%)" radius={[4, 4, 0, 0]} />
+                                    <Bar dataKey="total" name="Total" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
+                                    <Bar dataKey="negative" name="Negative" fill="hsl(0, 84%, 60%)" radius={[4, 4, 0, 0]} />
                                 </BarChart>
                             </ResponsiveContainer>
                         </div>
 
                         <div className="w-full">
-                            <h5 className="text-sm font-bold mb-4 text-right">توزيع المحادثات حسب الفئة خلال الفترة</h5>
+                            <h5 className="text-sm font-bold mb-4 text-right">Distribution of conversations by category over the period</h5>
                             <div className="space-y-3">
                                 {(() => {
                                     const catTotals: Record<string, number> = {};
@@ -305,7 +305,7 @@ export function ManagerPeriodicReports() {
                     className="flex items-center gap-2 rounded-md bg-secondary px-4 py-2 text-sm font-bold text-secondary-foreground hover:opacity-90 transition-all"
                     onClick={handleExportCSV}
                 >
-                    تنزيل البيانات (CSV) <Download className="h-4 w-4" />
+                    Download data (CSV) <Download className="h-4 w-4" />
                 </button>
             </div>
         </div >

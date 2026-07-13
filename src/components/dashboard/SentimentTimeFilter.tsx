@@ -47,7 +47,7 @@ function buildBuckets(range: TimeRange, convs: ConvRow[]): Point[] {
       from.setDate(from.getDate() - i);
       const to = new Date(from);
       to.setDate(to.getDate() + 1);
-      addPoint(from, to, from.toLocaleDateString("ar-EG", { weekday: "long" }));
+      addPoint(from, to, from.toLocaleDateString("en-US", { weekday: "long" }));
     }
   } else if (range === "month") {
     for (let i = 3; i >= 0; i--) {
@@ -56,13 +56,13 @@ function buildBuckets(range: TimeRange, convs: ConvRow[]): Point[] {
       to.setDate(to.getDate() - i * 7);
       const from = new Date(to);
       from.setDate(from.getDate() - 7);
-      addPoint(from, to, `الأسبوع ${4 - i}`);
+      addPoint(from, to, `Week ${4 - i}`);
     }
   } else if (range === "sixMonths") {
     for (let i = 5; i >= 0; i--) {
       const from = new Date(now.getFullYear(), now.getMonth() - i, 1);
       const to = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
-      addPoint(from, to, from.toLocaleDateString("ar-EG", { month: "long" }));
+      addPoint(from, to, from.toLocaleDateString("en-US", { month: "long" }));
     }
   } else {
     // سنة: آخر 4 أرباع
@@ -70,7 +70,7 @@ function buildBuckets(range: TimeRange, convs: ConvRow[]): Point[] {
       const qStartMonth = Math.floor(now.getMonth() / 3) * 3 - i * 3;
       const from = new Date(now.getFullYear(), qStartMonth, 1);
       const to = new Date(now.getFullYear(), qStartMonth + 3, 1);
-      addPoint(from, to, `ق${Math.floor(((qStartMonth % 12) + 12) % 12 / 3) + 1}`);
+      addPoint(from, to, `Q${Math.floor(((qStartMonth % 12) + 12) % 12 / 3) + 1}`);
     }
   }
 
@@ -85,11 +85,11 @@ function buildBuckets(range: TimeRange, convs: ConvRow[]): Point[] {
 }
 
 const timeLabels: Record<TimeRange, string> = {
-  day: "اليوم",
-  week: "أسبوع",
-  month: "شهر",
-  sixMonths: "6 أشهر",
-  year: "سنة",
+  day: "Today",
+  week: "Week",
+  month: "Month",
+  sixMonths: "6 months",
+  year: "Year",
 };
 
 export function SentimentTimeFilter() {
@@ -109,7 +109,7 @@ export function SentimentTimeFilter() {
     <Card>
       <CardHeader className="pb-2">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <CardTitle className="text-lg">توزيع المشاعر عبر الزمن</CardTitle>
+          <CardTitle className="text-lg">Sentiment distribution over time</CardTitle>
           <Tabs value={timeRange} onValueChange={(v) => setTimeRange(v as TimeRange)}>
             <TabsList className="h-8">
               {Object.entries(timeLabels).map(([key, label]) => (
@@ -124,7 +124,7 @@ export function SentimentTimeFilter() {
       <CardContent>
         <div className="h-[280px] w-full">
           {!hasData ? (
-            <ChartEmptyState message="لا توجد محادثات في هذه الفترة" />
+            <ChartEmptyState message="No conversations in this period" />
           ) : (
           <ResponsiveContainer className="notranslate" width="100%" height="100%">
             <AreaChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
@@ -168,7 +168,7 @@ export function SentimentTimeFilter() {
               <Area
                 type="monotone"
                 dataKey="positive"
-                name="إيجابي"
+                name="Positive"
                 stroke="hsl(145, 65%, 42%)"
                 fill="url(#positiveGradientTime)"
                 strokeWidth={2}
@@ -176,7 +176,7 @@ export function SentimentTimeFilter() {
               <Area
                 type="monotone"
                 dataKey="neutral"
-                name="محايد"
+                name="Neutral"
                 stroke="hsl(45, 85%, 55%)"
                 fill="url(#neutralGradientTime)"
                 strokeWidth={2}
@@ -184,7 +184,7 @@ export function SentimentTimeFilter() {
               <Area
                 type="monotone"
                 dataKey="negative"
-                name="سلبي"
+                name="Negative"
                 stroke="hsl(0, 75%, 55%)"
                 fill="url(#negativeGradientTime)"
                 strokeWidth={2}
@@ -197,15 +197,15 @@ export function SentimentTimeFilter() {
         <div className="mt-4 flex items-center justify-center gap-6">
           <div className="flex items-center gap-2">
             <span className="h-3 w-3 rounded-full bg-positive" />
-            <span className="text-sm">إيجابي</span>
+            <span className="text-sm">Positive</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="h-3 w-3 rounded-full bg-secondary" />
-            <span className="text-sm">محايد</span>
+            <span className="text-sm">Neutral</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="h-3 w-3 rounded-full bg-negative" />
-            <span className="text-sm">سلبي</span>
+            <span className="text-sm">Negative</span>
           </div>
         </div>
       </CardContent>

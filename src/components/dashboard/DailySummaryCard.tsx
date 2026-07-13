@@ -61,9 +61,9 @@ export function DailySummaryCard() {
       if (!res.ok) throw new Error();
       const data = await res.json();
       setSummary(data.summary);
-      toast.success("تم توليد الملخص اليومي");
+      toast.success("Daily summary generated");
     } catch {
-      toast.error("فشل توليد الملخص");
+      toast.error("Failed to generate the summary");
     } finally {
       setGenerating(false);
     }
@@ -80,8 +80,8 @@ export function DailySummaryCard() {
             <Sparkles className="h-5 w-5 text-primary" aria-hidden="true" />
           </div>
           <div>
-            <h3 className="text-sm font-bold">الملخص اليومي الذكي</h3>
-            <p className="text-xs text-muted-foreground">لم يُولَّد ملخص بعد — يتولّد تلقائياً كل منتصف ليل</p>
+            <h3 className="text-sm font-bold">Smart daily summary</h3>
+            <p className="text-xs text-muted-foreground">No summary generated yet — it is generated automatically every midnight</p>
           </div>
         </div>
         <Button size="sm" variant="outline" onClick={handleGenerate} disabled={generating} className="gap-2">
@@ -106,16 +106,16 @@ export function DailySummaryCard() {
             <Sparkles className="h-4.5 w-4.5 text-primary" aria-hidden="true" />
           </div>
           <div>
-            <h3 className="text-sm font-bold">الملخص اليومي الذكي</h3>
+            <h3 className="text-sm font-bold">Smart daily summary</h3>
             <p className="text-[11px] text-muted-foreground" data-numeric>
-              {summary.period === "today" ? `اليوم حتى الآن (${summary.date})` : `عن يوم ${summary.date}`}
+              {summary.period === "today" ? `Today so far (${summary.date})` : `For day ${summary.date}`}
             </p>
           </div>
         </div>
         <Button size="sm" variant="ghost" onClick={handleGenerate} disabled={generating}
-          className="gap-1.5 text-xs text-muted-foreground hover:text-primary" title="إعادة التوليد">
+          className="gap-1.5 text-xs text-muted-foreground hover:text-primary" title="Regenerate">
           <RefreshCw className={`h-3.5 w-3.5 ${generating ? "animate-spin" : ""}`} />
-          تحديث
+          Refresh
         </Button>
       </div>
 
@@ -124,7 +124,7 @@ export function DailySummaryCard() {
         {body && <p className="text-sm leading-relaxed whitespace-pre-wrap">{body}</p>}
         {!body && (
           <p className="text-xs text-muted-foreground">
-            ملخص قديم بالأرقام فقط — اضغط «تحديث» لتوليد السرد الذكي.
+            Old summary with numbers only — press «Refresh» to generate the smart narrative.
           </p>
         )}
 

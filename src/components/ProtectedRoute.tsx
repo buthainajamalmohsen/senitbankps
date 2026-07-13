@@ -29,9 +29,9 @@ export function ProtectedRoute({ children, requiredRole }: ProtectedRouteProps) 
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-background p-4 text-center">
         <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-8">
-          <h1 className="text-2xl font-bold text-destructive">غير مصرح</h1>
+          <h1 className="text-2xl font-bold text-destructive">Unauthorized</h1>
           <p className="mt-2 text-muted-foreground">
-            ليس لديك صلاحية للوصول إلى هذه الصفحة
+            You don't have permission to access this page
           </p>
         </div>
       </div>

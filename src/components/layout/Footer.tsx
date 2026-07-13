@@ -7,7 +7,7 @@ export function Footer() {
         {/* Copyright */}
         <div className="text-center md:text-right">
           <p className="text-sm text-foreground">
-            © 2024 البنك الإسلامي الفلسطيني - جميع الحقوق محفوظة
+            © 2024 Palestine Islamic Bank - All rights reserved
           </p>
           <p className="text-xs text-muted-foreground">
             مدعوم بتقنية الذكاء الاصطناعي من{" "}
@@ -21,21 +21,21 @@ export function Footer() {
             href="#"
             className="text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
           >
-            سياسة الخصوصية
+            Privacy policy
           </a>
           <Separator orientation="vertical" className="h-4" />
           <a
             href="#"
             className="text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
           >
-            الشروط والأحكام
+            Terms and conditions
           </a>
           <Separator orientation="vertical" className="h-4" />
           <a
             href="#"
             className="text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
           >
-            الدعم الفني
+            Technical support
           </a>
         </div>
       </div>

@@ -48,7 +48,7 @@ interface EvalResults {
 }
 
 type SentimentKey = "positive" | "neutral" | "negative";
-const SENT_LABELS: Record<SentimentKey, string> = { positive: "إيجابي", neutral: "محايد", negative: "سلبي" };
+const SENT_LABELS: Record<SentimentKey, string> = { positive: "Positive", neutral: "Neutral", negative: "Negative" };
 
 /** تحويل تقييم CSAT إلى فئة مشاعر فعلية: 1–2 سلبي، 3 محايد، 4–5 إيجابي */
 const csatToSentiment = (score: number): SentimentKey =>
@@ -134,9 +134,9 @@ export function ModelMetricsPage() {
       {/* ── معلومات النماذج الثلاثة ── */}
       <div className="grid gap-4 sm:grid-cols-3">
         {[
-          { name: "AraBERT v2", role: "تصنيف الفئة المصرفية", detail: `${TRAINING_RUN.baseModel} — مضبوط على 1253 رسالة بفئات النظام الـ14 (دقة تحقق 89.9%)`, icon: Brain },
-          { name: "CAMeL-BERT DA", role: "تحليل المشاعر", detail: "مخصص للهجات العربية — يفهم الفلسطينية", icon: Sparkles },
-          { name: "Gemini 2.0", role: "الوسائط والتوليد", detail: "تفريغ صوتي، OCR، ردود مقترحة، تقييم آلي", icon: Info },
+          { name: "AraBERT v2", role: "Banking category classification", detail: `${TRAINING_RUN.baseModel} — fine-tuned on 1253 messages across the 14 system categories (validation accuracy 89.9%)`, icon: Brain },
+          { name: "CAMeL-BERT DA", role: "Sentiment analysis", detail: "Tailored for Arabic dialects — understands Palestinian", icon: Sparkles },
+          { name: "Gemini 2.0", role: "Media and generation", detail: "Voice transcription, OCR, suggested replies, automatic evaluation", icon: Info },
         ].map(mdl => (
           <div key={mdl.name} className="card-elevated rounded-2xl p-5">
             <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
@@ -153,13 +153,13 @@ export function ModelMetricsPage() {
       <div className="card-elevated rounded-2xl p-5">
         <div className="mb-4 flex items-start justify-between gap-3 flex-wrap">
           <div>
-            <h3 className="font-bold">منحنى خسارة تدريب AraBERT v2</h3>
+            <h3 className="font-bold">AraBERT v2 training loss curve</h3>
             <p className="text-xs text-muted-foreground mt-0.5" data-numeric>
-              من سجل التدريب الفعلي — {TRAINING_RUN.steps.toLocaleString("ar-EG")} خطوة عبر {TRAINING_RUN.epochs} حقب
+              من سجل التدريب الفعلي — {TRAINING_RUN.steps.toLocaleString("en-US")} خطوة عبر {TRAINING_RUN.epochs} حقب
             </p>
           </div>
           <span className="rounded-full bg-positive/10 text-positive px-3 py-1 text-xs font-bold">
-            خسارة التحقق: 1.76 ← 0.46 | دقة 89.9% | F1 ‏0.90
+            Validation loss: 1.76 ← 0.46 | accuracy 89.9% | F1 0.90
           </span>
         </div>
         <div className="h-64" dir="ltr">
@@ -185,11 +185,11 @@ export function ModelMetricsPage() {
       {/* ── التقييم الشامل على المجموعة الذهبية ── */}
       <div className="card-elevated rounded-2xl p-5">
         <div className="mb-4">
-          <h3 className="font-bold">التقييم الشامل — المجموعة الذهبية</h3>
+          <h3 className="font-bold">Comprehensive evaluation — the golden set</h3>
           <p className="text-xs text-muted-foreground mt-0.5">
             {evalData
               ? <span data-numeric>{evalData.gold_set_size} رسالة مصنَّفة يدوياً مُرِّرت على سلسلة الإنتاج كاملة (المصنّف المحلي ← بوابة ثقة {Math.round(evalData.confidence_gate * 100)}% ← LLM)</span>
-              : "شغّل run_evaluation.cjs لتوليد النتائج — ستظهر هنا تلقائياً"}
+              : "Run run_evaluation.cjs to generate results — they will appear here automatically"}
           </p>
         </div>
 
@@ -197,10 +197,10 @@ export function ModelMetricsPage() {
           <>
             <div className="grid gap-3 sm:grid-cols-4" data-numeric>
               {[
-                { label: "دقة تصنيف النظام كاملاً", value: evalData.system_category_accuracy, hint: "المصنّف + بوابة الثقة + LLM" },
-                { label: "دقة المصنّف وحده", value: evalData.classifier_accuracy, hint: "AraBERT v2 على كل الرسائل" },
-                { label: "دقة تحليل المشاعر", value: evalData.sentiment_accuracy, hint: "سلبي / محايد / إيجابي" },
-                { label: "تغطية المصنّف المحلي", value: evalData.bert_coverage, hint: `يحسم بثقة ≥ ${Math.round(evalData.confidence_gate * 100)}% بدون LLM` },
+                { label: "Full system classification accuracy", value: evalData.system_category_accuracy, hint: "Classifier + confidence gate + LLM" },
+                { label: "Classifier accuracy alone", value: evalData.classifier_accuracy, hint: "AraBERT v2 on all messages" },
+                { label: "Sentiment analysis accuracy", value: evalData.sentiment_accuracy, hint: "Negative / Neutral / Positive" },
+                { label: "Local classifier coverage", value: evalData.bert_coverage, hint: `Resolves with confidence ≥ ${Math.round(evalData.confidence_gate * 100)}% without an LLM` },
               ].map(t => (
                 <div key={t.label} className="rounded-xl bg-muted/30 p-4 text-center">
                   <div className={`text-2xl font-black ${t.value >= 85 ? "text-positive" : t.value >= 65 ? "text-secondary-foreground" : "text-negative"}`}>
@@ -216,10 +216,10 @@ export function ModelMetricsPage() {
               <table className="w-full min-w-[420px] text-sm" data-numeric>
                 <thead>
                   <tr className="text-xs text-muted-foreground">
-                    <th className="p-2 text-right font-bold">الفئة</th>
-                    <th className="p-2 font-bold">عدد الرسائل</th>
-                    <th className="p-2 font-bold">دقة النظام</th>
-                    <th className="p-2 font-bold">دقة المصنّف وحده</th>
+                    <th className="p-2 text-right font-bold">Category</th>
+                    <th className="p-2 font-bold">Number of messages</th>
+                    <th className="p-2 font-bold">System accuracy</th>
+                    <th className="p-2 font-bold">Classifier accuracy alone</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -240,7 +240,7 @@ export function ModelMetricsPage() {
           </>
         ) : (
           <div className="rounded-xl border border-dashed border-border bg-muted/20 p-6 text-center">
-            <p className="text-sm font-medium">لا توجد نتائج تقييم بعد</p>
+            <p className="text-sm font-medium">No evaluation results yet</p>
           </div>
         )}
       </div>
@@ -249,9 +249,9 @@ export function ModelMetricsPage() {
       <div className="card-elevated rounded-2xl p-5">
         <div className="mb-1 flex items-start justify-between gap-3 flex-wrap">
           <div>
-            <h3 className="font-bold">توافق النموذج مع تقييمات العملاء</h3>
+            <h3 className="font-bold">Model agreement with customer ratings</h3>
             <p className="text-xs text-muted-foreground mt-0.5">
-              مقارنة مشاعر CAMeL-BERT المتنبأة بتقييم العميل الفعلي بعد الحل (1–2 = سلبي، 3 = محايد، 4–5 = إيجابي)
+              Comparing CAMeL-BERT predicted sentiment with the actual customer rating after resolution (1–2 = negative, 3 = neutral, 4–5 = positive)
             </p>
           </div>
           {agreement !== null && (
@@ -269,7 +269,7 @@ export function ModelMetricsPage() {
             <table className="w-full min-w-[420px] text-center text-sm" data-numeric>
               <thead>
                 <tr>
-                  <th className="p-2 text-xs font-bold text-muted-foreground text-right">تنبؤ النموذج ↓ / تقييم العميل ←</th>
+                  <th className="p-2 text-xs font-bold text-muted-foreground text-right">Model prediction ↓ / customer rating ←</th>
                   {(Object.keys(SENT_LABELS) as SentimentKey[]).map(k => (
                     <th key={k} className="p-2 text-xs font-bold">{SENT_LABELS[k]}</th>
                   ))}
@@ -299,14 +299,14 @@ export function ModelMetricsPage() {
               </tbody>
             </table>
             <p className="mt-2 text-[11px] text-muted-foreground">
-              القطر الأخضر = تنبؤ مطابق لتقييم العميل. كلما زادت التقييمات، صارت الصورة أدق.
+              A green diagonal = a prediction matching the customer's rating. The more ratings, the sharper the picture.
             </p>
           </div>
         ) : (
           <div className="mt-4 rounded-xl border border-dashed border-border bg-muted/20 p-6 text-center">
-            <p className="text-sm font-medium">لا توجد تقييمات عملاء كافية بعد</p>
+            <p className="text-sm font-medium">Not enough customer ratings yet</p>
             <p className="mt-1 text-xs text-muted-foreground">
-              حلّ محادثات وانتظر تقييمات العملاء (CSAT) — ستمتلئ المصفوفة تلقائياً وتُقاس دقة النموذج على أرض الواقع.
+              Resolve conversations and wait for customer ratings (CSAT) — the matrix fills automatically and the model's accuracy is measured in the real world.
             </p>
           </div>
         )}
@@ -316,8 +316,8 @@ export function ModelMetricsPage() {
       <div className="card-elevated rounded-2xl p-5">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div>
-            <h3 className="font-bold">جودة ردود المساعد الآلي</h3>
-            <p className="text-xs text-muted-foreground mt-0.5">من تقييمات الموظفين (👍/👎) على ردود البوت الفعلية</p>
+            <h3 className="font-bold">AI assistant reply quality</h3>
+            <p className="text-xs text-muted-foreground mt-0.5">From staff ratings (👍/👎) on actual bot replies</p>
           </div>
           {botStats ? (
             <div className="flex items-center gap-4" data-numeric>
@@ -330,7 +330,7 @@ export function ModelMetricsPage() {
               </div>
             </div>
           ) : (
-            <p className="text-xs text-muted-foreground">لا تقييمات بعد — قيّم ردود البوت من داخل المحادثات</p>
+            <p className="text-xs text-muted-foreground">No ratings yet — rate the bot's replies from inside conversations</p>
           )}
         </div>
       </div>

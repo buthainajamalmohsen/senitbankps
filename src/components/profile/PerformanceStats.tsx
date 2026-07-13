@@ -79,7 +79,7 @@ export function PerformanceStats({ userId }: PerformanceStatsProps) {
     return (
       <Card className="md:col-span-2">
         <CardHeader>
-          <CardTitle>ملخص الأداء</CardTitle>
+          <CardTitle>Performance summary</CardTitle>
         </CardHeader>
         <CardContent className="flex items-center justify-center py-8">
           <Loader2 className="h-6 w-6 animate-spin text-primary" />
@@ -96,7 +96,7 @@ export function PerformanceStats({ userId }: PerformanceStatsProps) {
   return (
     <Card className="md:col-span-2">
       <CardHeader>
-        <CardTitle>ملخص الأداء - هذا الشهر</CardTitle>
+        <CardTitle>Performance summary - this month</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="grid gap-4 sm:grid-cols-4">
@@ -104,25 +104,25 @@ export function PerformanceStats({ userId }: PerformanceStatsProps) {
             <p className="text-3xl font-bold text-primary">
               {stats?.totalConversations || 0}
             </p>
-            <p className="text-sm text-muted-foreground">محادثة هذا الشهر</p>
+            <p className="text-sm text-muted-foreground">Conversations this month</p>
           </div>
           <div className="rounded-lg bg-muted/50 p-4 text-center">
             <p className="text-3xl font-bold text-primary">
               {formatNumber(stats?.avgSatisfaction ?? null, "/5")}
             </p>
-            <p className="text-sm text-muted-foreground">معدل الرضا</p>
+            <p className="text-sm text-muted-foreground">Satisfaction rate</p>
           </div>
           <div className="rounded-lg bg-muted/50 p-4 text-center">
             <p className="text-3xl font-bold text-primary">
-              {formatNumber(stats?.avgResponseTime ?? null, " د")}
+              {formatNumber(stats?.avgResponseTime ?? null, " min")}
             </p>
-            <p className="text-sm text-muted-foreground">متوسط وقت الاستجابة</p>
+            <p className="text-sm text-muted-foreground">Average response time</p>
           </div>
           <div className="rounded-lg bg-muted/50 p-4 text-center">
             <p className="text-3xl font-bold text-primary">
               {formatNumber(stats?.resolvedPercentage ?? null, "%")}
             </p>
-            <p className="text-sm text-muted-foreground">نسبة الحل</p>
+            <p className="text-sm text-muted-foreground">Resolution rate</p>
           </div>
         </div>
       </CardContent>

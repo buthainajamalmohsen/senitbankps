@@ -11,22 +11,22 @@ interface ChannelIconProps {
 
 const channelConfig: Record<ChannelType, { label: string; icon: typeof MessageCircle; className: string }> = {
   whatsapp: {
-    label: "واتساب",
+    label: "WhatsApp",
     icon: MessageCircle,
     className: "bg-[hsl(145,70%,45%)]/15 text-[hsl(145,70%,40%)]",
   },
   facebook: {
-    label: "ماسنجر",
+    label: "Messenger",
     icon: Send,
     className: "bg-[hsl(280,80%,55%)]/15 text-[hsl(280,80%,50%)]",
   },
   instagram: {
-    label: "إنستغرام",
+    label: "Instagram",
     icon: Instagram,
     className: "bg-[hsl(330,80%,55%)]/15 text-[hsl(330,80%,50%)]",
   },
   livechat: {
-    label: "المحادثة المباشرة",
+    label: "Live conversation",
     icon: MessagesSquare,
     className: "bg-primary/15 text-primary",
   },

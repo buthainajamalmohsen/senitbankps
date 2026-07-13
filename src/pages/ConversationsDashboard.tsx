@@ -61,7 +61,7 @@ export default function ConversationsDashboard() {
                     const messages = conv.conversation_messages || [];
                     const lastMessage = messages.length > 0 ?
                         messages.sort((a: any, b: any) => new Date(b.sent_at).getTime() - new Date(a.sent_at).getTime())[0].content
-                        : "لا توجد رسائل";
+                        : "No messages";
 
                     // Capitalize first letter of sentiment for the UI
                     const rawSentiment = conv.sentiment || 'neutral';
@@ -71,8 +71,8 @@ export default function ConversationsDashboard() {
                         id: conv.id,
                         content: lastMessage,
                         sentiment: capSentiment,
-                        agent_name: conv.profiles?.full_name || conv.assigned_to || 'آلي', // fallback
-                        main_type: conv.category || 'غير مصنف',
+                        agent_name: conv.profiles?.full_name || conv.assigned_to || 'Auto', // fallback
+                        main_type: conv.category || 'Uncategorized',
                         sub_type1: conv.channel || 'whatsapp',
                         language: 'العربية', // Defaulting to Arabic for now
                         created_at: conv.created_at
@@ -103,9 +103,9 @@ export default function ConversationsDashboard() {
     const types = Array.from(new Set(conversations.map(c => c.main_type))).filter(Boolean);
 
     const pieData = [
-        { name: 'إيجابي', value: stats.positive, color: COLORS.Positive },
-        { name: 'سلبي', value: stats.negative, color: COLORS.Negative },
-        { name: 'محايد', value: stats.neutral, color: COLORS.Neutral }
+        { name: 'Positive', value: stats.positive, color: COLORS.Positive },
+        { name: 'Negative', value: stats.negative, color: COLORS.Negative },
+        { name: 'Neutral', value: stats.neutral, color: COLORS.Neutral }
     ];
 
     const filteredConversations = conversations.filter(conv => {
@@ -129,7 +129,7 @@ export default function ConversationsDashboard() {
                 {sentiment === 'Positive' ? <TrendingUp className="h-3 w-3" /> :
                     sentiment === 'Negative' ? <TrendingDown className="h-3 w-3" /> :
                         <Minus className="h-3 w-3" />}
-                {sentiment === 'Positive' ? 'إيجابي' : sentiment === 'Negative' ? 'سلبي' : 'محايد'}
+                {sentiment === 'Positive' ? 'Positive' : sentiment === 'Negative' ? 'Negative' : 'Neutral'}
             </Badge>
         );
     };
@@ -146,8 +146,8 @@ export default function ConversationsDashboard() {
         <div className="container mx-auto p-6 space-y-6" dir="rtl">
             <div className="flex items-center justify-between">
                 <div>
-                    <h1 className="text-3xl font-bold">لوحة تحكم المحادثات (المطورة)</h1>
-                    <p className="text-muted-foreground">تحليل غني بالبيانات: الموظفين، أنواع المشاكل، واللغات</p>
+                    <h1 className="text-3xl font-bold">Conversations dashboard (advanced)</h1>
+                    <p className="text-muted-foreground">Data-rich analysis: staff, problem types, and languages</p>
                 </div>
                 <MessageSquare className="h-12 w-12 text-primary" />
             </div>
@@ -156,7 +156,7 @@ export default function ConversationsDashboard() {
             <div className="grid gap-4 md:grid-cols-4">
                 <Card>
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium">إجمالي المحادثات</CardTitle>
+                        <CardTitle className="text-sm font-medium">Total conversations</CardTitle>
                         <MessageSquare className="h-4 w-4 text-muted-foreground" />
                     </CardHeader>
                     <CardContent>
@@ -165,7 +165,7 @@ export default function ConversationsDashboard() {
                 </Card>
                 <Card className="border-r-4 border-r-positive">
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium">إيجابي</CardTitle>
+                        <CardTitle className="text-sm font-medium">Positive</CardTitle>
                         <TrendingUp className="h-4 w-4 text-positive" />
                     </CardHeader>
                     <CardContent>
@@ -174,7 +174,7 @@ export default function ConversationsDashboard() {
                 </Card>
                 <Card className="border-r-4 border-r-negative">
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium">سلبي</CardTitle>
+                        <CardTitle className="text-sm font-medium">Negative</CardTitle>
                         <TrendingDown className="h-4 w-4 text-negative" />
                     </CardHeader>
                     <CardContent>
@@ -183,7 +183,7 @@ export default function ConversationsDashboard() {
                 </Card>
                 <Card className="border-r-4 border-r-neutral">
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium">محايد</CardTitle>
+                        <CardTitle className="text-sm font-medium">Neutral</CardTitle>
                         <Minus className="h-4 w-4 text-neutral" />
                     </CardHeader>
                     <CardContent>
@@ -196,7 +196,7 @@ export default function ConversationsDashboard() {
             <div className="grid gap-4 md:grid-cols-2">
                 <Card>
                     <CardHeader>
-                        <CardTitle>توزيع المشاعر</CardTitle>
+                        <CardTitle>Sentiment distribution</CardTitle>
                     </CardHeader>
                     <CardContent className="h-[300px]">
                         <ResponsiveContainer width="100%" height="100%">
@@ -230,7 +230,7 @@ export default function ConversationsDashboard() {
 
                 <Card>
                     <CardHeader>
-                        <CardTitle>أكثر أنواع المشاكل تكراراً</CardTitle>
+                        <CardTitle>The most frequent problem types</CardTitle>
                     </CardHeader>
                     <CardContent className="h-[300px]">
                         <ResponsiveContainer width="100%" height="100%">
@@ -260,29 +260,29 @@ export default function ConversationsDashboard() {
             <Card>
                 <CardHeader>
                     <div className="flex flex-col md:flex-row gap-4 justify-between items-start md:items-center">
-                        <CardTitle>سجل المحادثات</CardTitle>
+                        <CardTitle>Conversation log</CardTitle>
                         <div className="flex flex-wrap gap-2 w-full md:w-auto">
                             <Input
-                                placeholder="بحث..."
+                                placeholder="Search..."
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
                                 className="w-full md:w-64"
                             />
                             <Select value={agentFilter} onValueChange={setAgentFilter}>
                                 <SelectTrigger className="w-full md:w-40">
-                                    <SelectValue placeholder="الموظف" />
+                                    <SelectValue placeholder="Employee" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="all">كل الموظفين</SelectItem>
+                                    <SelectItem value="all">All staff</SelectItem>
                                     {agents.map(a => <SelectItem key={a} value={a}>{a}</SelectItem>)}
                                 </SelectContent>
                             </Select>
                             <Select value={typeFilter} onValueChange={setTypeFilter}>
                                 <SelectTrigger className="w-full md:w-40">
-                                    <SelectValue placeholder="النوع" />
+                                    <SelectValue placeholder="Type" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="all">كل الأنواع</SelectItem>
+                                    <SelectItem value="all">All types</SelectItem>
                                     {types.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
                                 </SelectContent>
                             </Select>
@@ -294,11 +294,11 @@ export default function ConversationsDashboard() {
                         <Table>
                             <TableHeader className="bg-muted/50">
                                 <TableRow>
-                                    <TableHead className="text-right">الموظف</TableHead>
-                                    <TableHead className="text-right">نوع المشكلة</TableHead>
-                                    <TableHead className="text-right">المشاعر</TableHead>
-                                    <TableHead className="text-right">اللغة</TableHead>
-                                    <TableHead className="text-right">معاينة النص</TableHead>
+                                    <TableHead className="text-right">Employee</TableHead>
+                                    <TableHead className="text-right">Problem type</TableHead>
+                                    <TableHead className="text-right">Sentiment</TableHead>
+                                    <TableHead className="text-right">Language</TableHead>
+                                    <TableHead className="text-right">Text preview</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -307,7 +307,7 @@ export default function ConversationsDashboard() {
                                         <TableCell>
                                             <div className="flex items-center gap-2">
                                                 <User className="h-4 w-4 text-muted-foreground" />
-                                                <span className="font-medium">{conv.agent_name || 'آلي'}</span>
+                                                <span className="font-medium">{conv.agent_name || 'Auto'}</span>
                                             </div>
                                         </TableCell>
                                         <TableCell>

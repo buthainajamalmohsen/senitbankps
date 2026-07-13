@@ -57,7 +57,7 @@ function AnimatedNumber({ value }: { value: number }) {
     return () => { if (frameRef.current) cancelAnimationFrame(frameRef.current); };
   }, [value]);
 
-  return <>{displayed.toLocaleString('ar-EG')}</>;
+  return <>{displayed.toLocaleString('en-US')}</>;
 }
 
 export function KPICard({ title, value, subtitle, icon: Icon, trend, variant = "default" }: KPICardProps) {

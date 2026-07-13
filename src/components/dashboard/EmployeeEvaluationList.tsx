@@ -53,7 +53,7 @@ export function EmployeeEvaluationList() {
         <p className="text-destructive font-medium">{error}</p>
         <Button variant="outline" className="mt-4" onClick={refetch}>
           <RefreshCw className="h-4 w-4 ml-2" />
-          إعادة المحاولة
+          Retry
         </Button>
       </div>
     );
@@ -68,22 +68,22 @@ export function EmployeeEvaluationList() {
       {/* Header & Filters */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h3 className="text-lg font-bold">تقييم أداء الموظفين</h3>
+          <h3 className="text-lg font-bold">Evaluate staff performance</h3>
           <p className="text-sm text-muted-foreground">
-            تقييم كل موظف مع تلخيص للرسائل بالذكاء الاصطناعي
+            Evaluate each employee with AI-generated message summaries
           </p>
         </div>
 
         <div className="flex items-center gap-3">
           <Button variant="outline" size="sm" onClick={refetch}>
             <RefreshCw className="h-4 w-4 ml-2" />
-            تحديث
+            Refresh
           </Button>
 
           <div className="relative">
             <Search className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
-              placeholder="بحث عن موظف..."
+              placeholder="Search for an employee..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-[200px] pr-9"
@@ -93,12 +93,12 @@ export function EmployeeEvaluationList() {
           <Select value={sortBy} onValueChange={setSortBy}>
             <SelectTrigger className="w-[160px]">
               <Filter className="h-4 w-4 ml-2" />
-              <SelectValue placeholder="ترتيب حسب" />
+              <SelectValue placeholder="Sort by" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="score">التقييم الأعلى</SelectItem>
-              <SelectItem value="conversations">عدد المحادثات</SelectItem>
-              <SelectItem value="trend">التحسن الأكبر</SelectItem>
+              <SelectItem value="score">Top rating</SelectItem>
+              <SelectItem value="conversations">Number of conversations</SelectItem>
+              <SelectItem value="trend">Biggest improvement</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -110,25 +110,25 @@ export function EmployeeEvaluationList() {
           <div className="text-2xl font-bold text-primary">
             {averageScore > 0 ? averageScore.toFixed(1) : "-"}
           </div>
-          <p className="text-sm text-muted-foreground">متوسط التقييم العام</p>
+          <p className="text-sm text-muted-foreground">Overall average rating</p>
         </div>
         <div className="rounded-lg border border-border bg-card p-4 text-center">
           <div className="text-2xl font-bold text-positive">
             {employees.filter((e) => e.overallScore >= 8).length}
           </div>
-          <p className="text-sm text-muted-foreground">أداء ممتاز</p>
+          <p className="text-sm text-muted-foreground">Excellent performance</p>
         </div>
         <div className="rounded-lg border border-border bg-card p-4 text-center">
           <div className="text-2xl font-bold text-warning">
             {employees.filter((e) => e.overallScore >= 6 && e.overallScore < 8).length}
           </div>
-          <p className="text-sm text-muted-foreground">أداء جيد</p>
+          <p className="text-sm text-muted-foreground">Good performance</p>
         </div>
         <div className="rounded-lg border border-border bg-card p-4 text-center">
           <div className="text-2xl font-bold text-negative">
             {employees.filter((e) => e.overallScore < 6 && e.overallScore > 0).length}
           </div>
-          <p className="text-sm text-muted-foreground">يحتاج تحسين</p>
+          <p className="text-sm text-muted-foreground">Needs improvement</p>
         </div>
       </div>
 
@@ -147,8 +147,8 @@ export function EmployeeEvaluationList() {
         <div className="rounded-lg border border-border bg-card p-8 text-center">
           <p className="text-muted-foreground">
             {employees.length === 0
-              ? "لا يوجد موظفين حالياً"
-              : "لا يوجد موظفين مطابقين للبحث"}
+              ? "No staff currently"
+              : "No staff match the search"}
           </p>
         </div>
       )}

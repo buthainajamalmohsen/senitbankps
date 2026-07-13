@@ -49,10 +49,10 @@ async function checkHealth(): Promise<ServiceStatus[]> {
   } catch { /* يبقى false */ }
 
   return [
-    { name: "خدمة تحليل المشاعر", operational: aiOk, latency: null },
-    { name: "اتصال واتساب", operational: whatsappOk, latency: null },
-    { name: "الخادم الخلفي", operational: backendOk, latency: backendLatency === null ? null : `${backendLatency}ms` },
-    { name: "قاعدة البيانات", operational: dbOk, latency: `${dbLatency}ms` },
+    { name: "Sentiment analysis service", operational: aiOk, latency: null },
+    { name: "WhatsApp", operational: whatsappOk, latency: null },
+    { name: "Backend server", operational: backendOk, latency: backendLatency === null ? null : `${backendLatency}ms` },
+    { name: "Database", operational: dbOk, latency: `${dbLatency}ms` },
   ];
 }
 
@@ -81,7 +81,7 @@ export function SystemHealth({ className }: SystemHealthProps) {
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Activity className="h-4 w-4 text-primary" />
-          <span className="text-sm font-medium">حالة النظام</span>
+          <span className="text-sm font-medium">System status</span>
         </div>
         <div
           className={cn(
@@ -94,16 +94,16 @@ export function SystemHealth({ className }: SystemHealthProps) {
           )}
         >
           {services === null ? (
-            <>جارٍ الفحص...</>
+            <>Checking...</>
           ) : allOperational ? (
             <>
               <CheckCircle className="h-3 w-3" />
-              جميع الخدمات تعمل
+              All services operational
             </>
           ) : (
             <>
               <XCircle className="h-3 w-3" />
-              يوجد خلل
+              There is a fault
             </>
           )}
         </div>

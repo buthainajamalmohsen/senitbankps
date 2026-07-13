@@ -73,15 +73,15 @@ export function ChannelPerformance() {
   return (
     <div className="rounded-lg border border-border bg-card p-5 shadow-card">
       <div className="mb-4">
-        <h3 className="text-lg font-bold">أداء القنوات</h3>
+        <h3 className="text-lg font-bold">Channel performance</h3>
         <p className="text-sm text-muted-foreground">
-          مقارنة حجم الرسائل بين القنوات المختلفة (آخر 30 يوماً)
+          Comparing message volume across channels (last 30 days)
         </p>
       </div>
 
       <div className="h-[200px] w-full">
         {data.length === 0 ? (
-          <ChartEmptyState message="لا توجد رسائل بعد" />
+          <ChartEmptyState message="No messages yet" />
         ) : (
           <ResponsiveContainer className="notranslate" width="100%" height="100%">
             <BarChart data={data} layout="vertical" margin={{ top: 0, right: 0, left: 20, bottom: 0 }}>
@@ -102,7 +102,7 @@ export function ChannelPerformance() {
                   borderRadius: "8px",
                   direction: "rtl",
                 }}
-                formatter={(value: number) => [value, "رسالة"]}
+                formatter={(value: number) => [value, "Message"]}
               />
               <Bar
                 dataKey="messages"
@@ -123,7 +123,7 @@ export function ChannelPerformance() {
               <p className="text-lg font-bold text-positive">
                 {item.satisfaction === null ? "—" : `${item.satisfaction}%`}
               </p>
-              <p className="text-xs text-muted-foreground">رضا العملاء</p>
+              <p className="text-xs text-muted-foreground">Customer satisfaction</p>
             </div>
           ))}
         </div>

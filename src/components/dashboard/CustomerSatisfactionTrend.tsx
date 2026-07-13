@@ -34,7 +34,7 @@ export function CustomerSatisfactionTrend() {
           d.setMonth(d.getMonth() - i);
           months.push({
             key: `${d.getFullYear()}-${d.getMonth()}`,
-            label: d.toLocaleDateString("ar-EG", { month: "long" }),
+            label: d.toLocaleDateString("en-US", { month: "long" }),
             values: [],
           });
         }
@@ -76,9 +76,9 @@ export function CustomerSatisfactionTrend() {
       <CardHeader>
         <div className="flex items-center justify-between">
           <div>
-            <CardTitle className="text-lg">اتجاه رضا العملاء</CardTitle>
+            <CardTitle className="text-lg">Customer satisfaction trend</CardTitle>
             <p className="text-sm text-muted-foreground">
-              معدل الرضا مع عدد التقييمات الشهرية
+              Satisfaction rate with the number of monthly ratings
             </p>
           </div>
           <div className="flex items-center gap-2 rounded-lg bg-muted/50 px-3 py-2">
@@ -87,8 +87,8 @@ export function CustomerSatisfactionTrend() {
               <div className="text-2xl font-bold">{currentScore === null ? "—" : `${currentScore}%`}</div>
               <div className={`text-xs ${change >= 0 ? "text-positive" : "text-negative"}`}>
                 {previousScore === null
-                  ? "لا توجد بيانات سابقة للمقارنة"
-                  : `${change >= 0 ? "+" : ""}${change}% عن الشهر السابق`}
+                  ? "No previous data to compare"
+                  : `${change >= 0 ? "+" : ""}${change}% vs. last month`}
               </div>
             </div>
           </div>
@@ -97,7 +97,7 @@ export function CustomerSatisfactionTrend() {
       <CardContent>
         <div className="h-[250px] w-full">
           {rated.length === 0 ? (
-            <ChartEmptyState message="لا توجد تقييمات عملاء خلال آخر 6 أشهر" />
+            <ChartEmptyState message="No customer ratings in the last 6 months" />
           ) : (
           <ResponsiveContainer className="notranslate" width="100%" height="100%">
             <ComposedChart data={satisfactionData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
@@ -140,14 +140,14 @@ export function CustomerSatisfactionTrend() {
                   direction: "rtl",
                 }}
                 formatter={(value: number, name: string) => [
-                  name === "score" ? `${value}%` : `${value} تقييم`,
-                  name === "score" ? "معدل الرضا" : "عدد التقييمات",
+                  name === "score" ? `${value}%` : `${value} ratings`,
+                  name === "score" ? "Satisfaction rate" : "Number of ratings",
                 ]}
               />
               <Bar
                 yAxisId="right"
                 dataKey="responses"
-                name="التقييمات"
+                name="Ratings"
                 fill="hsl(var(--muted-foreground))"
                 opacity={0.3}
                 radius={[4, 4, 0, 0]}
@@ -156,7 +156,7 @@ export function CustomerSatisfactionTrend() {
                 yAxisId="left"
                 type="monotone"
                 dataKey="score"
-                name="الرضا"
+                name="Satisfaction"
                 stroke="hsl(var(--primary))"
                 fill="url(#satisfactionGradient)"
                 strokeWidth={2}

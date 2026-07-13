@@ -198,9 +198,9 @@ const Index = () => {
       for (const c of convs) counts[sentimentOf(c)]++;
 
       setSentimentData([
-        { name: "إيجابي", value: counts.positive, color: "hsl(145, 65%, 42%)" },
-        { name: "محايد", value: counts.neutral, color: "hsl(45, 85%, 55%)" },
-        { name: "سلبي", value: counts.negative, color: "hsl(0, 75%, 55%)" },
+        { name: "Positive", value: counts.positive, color: "hsl(145, 65%, 42%)" },
+        { name: "Neutral", value: counts.neutral, color: "hsl(45, 85%, 55%)" },
+        { name: "Negative", value: counts.negative, color: "hsl(0, 75%, 55%)" },
       ]);
 
       // ⚡ جلب آخر 4 محادثات بحقول محددة فقط
@@ -215,14 +215,14 @@ const Index = () => {
           const msgs = (c.conversation_messages || []).sort(
             (a: any, b: any) => new Date(b.sent_at).getTime() - new Date(a.sent_at).getTime()
           );
-          const lastMsg = msgs[0]?.content || "لا توجد رسائل";
+          const lastMsg = msgs[0]?.content || "No messages";
           const diffMs = Date.now() - new Date(c.created_at).getTime();
           const diffMins = Math.floor(diffMs / 60000);
-          const timeAgo = diffMins < 60 ? `منذ ${diffMins} دقيقة` :
-            diffMins < 1440 ? `منذ ${Math.floor(diffMins / 60)} ساعة` : `منذ ${Math.floor(diffMins / 1440)} يوم`;
+          const timeAgo = diffMins < 60 ? `${diffMins} minutes ago` :
+            diffMins < 1440 ? `${Math.floor(diffMins / 60)} hours ago` : `${Math.floor(diffMins / 1440)} days ago`;
 
           return {
-            customerName: c.customer_name || c.customer_phone || "عميل",
+            customerName: c.customer_name || c.customer_phone || "Customer",
             message: lastMsg,
             time: timeAgo,
             channel: (c.channel || "whatsapp"),
@@ -280,7 +280,7 @@ function DashboardContent({ stats, recentAlerts, sentimentData }: { stats: any; 
   const hour = now.getHours();
   const greeting = hour < 12 ? t("dashboard.greetingMorning") : hour < 18 ? t("dashboard.greetingEvening") : t("dashboard.greetingNight");
   const GreetingIcon = hour < 12 ? Sun : hour < 18 ? Sunset : Moon;
-  const dateStr = now.toLocaleDateString(i18n.language === "en" ? "en-US" : "ar-EG", { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  const dateStr = now.toLocaleDateString(i18n.language === "en" ? "en-US" : "en-US", { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
 
   return (
     <div className="space-y-6">
@@ -382,11 +382,11 @@ function AnalyticsContent({ stats }: { stats: any }) {
       <ManagerPeriodicReports />
       <Tabs defaultValue="sentiment" className="w-full">
         <TabsList className="mb-6 w-full justify-start">
-          <TabsTrigger value="sentiment">تحليل المشاعر</TabsTrigger>
-          <TabsTrigger value="problems">المشاكل الشائعة</TabsTrigger>
-          <TabsTrigger value="performance">الأداء</TabsTrigger>
-          <TabsTrigger value="benchmark">المقارنة المعيارية</TabsTrigger>
-          <TabsTrigger value="models">دقة النماذج</TabsTrigger>
+          <TabsTrigger value="sentiment">Sentiment analysis</TabsTrigger>
+          <TabsTrigger value="problems">Common problems</TabsTrigger>
+          <TabsTrigger value="performance">Performance</TabsTrigger>
+          <TabsTrigger value="benchmark">Benchmark comparison</TabsTrigger>
+          <TabsTrigger value="models">Model accuracy</TabsTrigger>
         </TabsList>
 
         <TabsContent value="sentiment" className="space-y-6">
@@ -429,16 +429,16 @@ function AnalyticsContent({ stats }: { stats: any }) {
         <TabsContent value="benchmark">
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {[
-              { label: "متوسط وقت الاستجابة", yours: stats.avgResponseTime, industry: 5, unit: "د", isGood: stats.avgResponseTime <= 5 },
-              { label: "رضا العملاء", yours: stats.satisfaction, industry: 75, unit: "%", isGood: stats.satisfaction >= 75 },
-              { label: "معدل حل المحادثات", yours: stats.resolutionRate, industry: 70, unit: "%", isGood: stats.resolutionRate >= 70 },
+              { label: "Average response time", yours: stats.avgResponseTime, industry: 5, unit: "min", isGood: stats.avgResponseTime <= 5 },
+              { label: "Customer satisfaction", yours: stats.satisfaction, industry: 75, unit: "%", isGood: stats.satisfaction >= 75 },
+              { label: "Conversation resolution rate", yours: stats.resolutionRate, industry: 70, unit: "%", isGood: stats.resolutionRate >= 70 },
             ].map((item) => (
               <div key={item.label} className="rounded-2xl border border-border bg-card p-5 shadow-card">
                 <h4 className="font-bold mb-4">{item.label}</h4>
                 <div className="space-y-3">
                   <div>
                     <div className="flex justify-between text-sm mb-1">
-                      <span className="text-muted-foreground">أداؤك</span>
+                      <span className="text-muted-foreground">Your performance</span>
                       <span className={`font-bold ${item.isGood ? 'text-positive' : 'text-negative'}`}>
                         {item.yours}{item.unit}
                       </span>
@@ -452,7 +452,7 @@ function AnalyticsContent({ stats }: { stats: any }) {
                   </div>
                   <div>
                     <div className="flex justify-between text-sm mb-1">
-                      <span className="text-muted-foreground">المعيار الصناعي</span>
+                      <span className="text-muted-foreground">Industry standard</span>
                       <span className="font-bold text-muted-foreground">{item.industry}{item.unit}</span>
                     </div>
                     <div className="h-2 rounded-full bg-muted">
@@ -466,7 +466,7 @@ function AnalyticsContent({ stats }: { stats: any }) {
                     {item.isGood
                       ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       : <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-                    {item.isGood ? 'أداء ممتاز - فوق المعيار' : 'يحتاج تحسين'}
+                    {item.isGood ? 'Excellent performance - above standard' : 'Needs improvement'}
                   </p>
                 </div>
               </div>

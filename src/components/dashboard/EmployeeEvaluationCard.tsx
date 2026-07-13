@@ -67,11 +67,11 @@ const getSentimentBadge = (sentiment: "positive" | "neutral" | "negative") => {
     negative: "bg-negative/10 text-negative border-negative/20",
   };
   const labels = {
-    positive: "إيجابي",
-    neutral: "محايد",
-    negative: "سلبي",
+    positive: "Positive",
+    neutral: "Neutral",
+    negative: "Negative",
   };
-  const label = labels[sentiment as keyof typeof labels] || "إيجابي";
+  const label = labels[sentiment as keyof typeof labels] || "Positive";
   const variant = variants[sentiment as keyof typeof variants] || "bg-positive/10 text-positive border-positive/20";
 
   return (
@@ -112,18 +112,18 @@ export function EmployeeEvaluationCard({ employee, onEvaluateWithAI }: EmployeeE
                       : "10.0"}
                     <span className="text-sm text-muted-foreground font-medium">/10</span>
                   </div>
-                  <p className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground mt-1">التقييم العام</p>
+                  <p className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground mt-1">Overall rating</p>
                 </div>
 
                 {/* Stats */}
                 <div className="hidden lg:flex items-center gap-6 text-sm border-x border-border/50 px-8">
                   <div className="text-center">
                     <div className="font-bold text-lg">{employee.totalConversations}</div>
-                    <p className="text-[10px] uppercase font-bold text-muted-foreground">محادثة</p>
+                    <p className="text-[10px] uppercase font-bold text-muted-foreground">Conversation</p>
                   </div>
                   <div className="text-center">
                     <div className="font-bold text-lg">{employee.avgResponseTime}</div>
-                    <p className="text-[10px] uppercase font-bold text-muted-foreground">وقت الرد</p>
+                    <p className="text-[10px] uppercase font-bold text-muted-foreground">Response time</p>
                   </div>
                 </div>
 
@@ -155,7 +155,7 @@ export function EmployeeEvaluationCard({ employee, onEvaluateWithAI }: EmployeeE
                 <div className="flex items-center justify-between pb-4 border-b border-border/50">
                   <div className="flex items-center gap-2">
                     <div className="h-2 w-2 rounded-full bg-primary" />
-                    <span className="text-sm font-bold text-foreground">المحادثات الموثقة والقابلة للتحليل</span>
+                    <span className="text-sm font-bold text-foreground">Documented, analyzable conversations</span>
                   </div>
                   <Button
                     variant="default"
@@ -182,7 +182,7 @@ export function EmployeeEvaluationCard({ employee, onEvaluateWithAI }: EmployeeE
                 <div className="rounded-2xl bg-primary/5 border border-primary/10 overflow-hidden">
                   <div className="bg-primary/10 px-6 py-3 flex items-center gap-3 border-b border-primary/10">
                     <Sparkles className="h-5 w-5 text-primary" />
-                    <span className="font-bold text-primary tracking-tight">رؤى الذكاء الاصطناعي للأداء</span>
+                    <span className="font-bold text-primary tracking-tight">AI performance insights</span>
                   </div>
                   <div className="p-6">
                     <p className="text-sm leading-relaxed text-foreground/90 font-medium mb-6">
@@ -192,7 +192,7 @@ export function EmployeeEvaluationCard({ employee, onEvaluateWithAI }: EmployeeE
                     <div className="grid gap-6 sm:grid-cols-2">
                       {employee?.strengths && employee.strengths?.length > 0 && (
                         <div className="bg-positive/5 rounded-xl p-4 border border-positive/10">
-                          <p className="text-xs font-black text-positive uppercase tracking-widest mb-3">نقاط التميز والأداء:</p>
+                          <p className="text-xs font-black text-positive uppercase tracking-widest mb-3">Excellence and performance highlights:</p>
                           <ul className="space-y-2">
                             {employee.strengths?.map((s, i) => (
                               <li key={i} className="flex items-start gap-2 text-sm">
@@ -205,7 +205,7 @@ export function EmployeeEvaluationCard({ employee, onEvaluateWithAI }: EmployeeE
                       )}
                       {employee?.improvements && employee.improvements?.length > 0 && (
                         <div className="bg-warning/5 rounded-xl p-4 border border-warning/10">
-                          <p className="text-xs font-black text-warning uppercase tracking-widest mb-3">توصيات التطوير:</p>
+                          <p className="text-xs font-black text-warning uppercase tracking-widest mb-3">Development recommendations:</p>
                           <ul className="space-y-2">
                             {employee.improvements?.map((i, idx) => (
                               <li key={idx} className="flex items-start gap-2 text-sm">
@@ -247,7 +247,7 @@ export function EmployeeEvaluationCard({ employee, onEvaluateWithAI }: EmployeeE
                                   >
                                     <div className="flex justify-between items-center mb-1.5 gap-4">
                                       <span className="text-[10px] font-black uppercase tracking-widest opacity-60">
-                                        {chat.sender_type === 'customer' ? 'العميل' : 'قسم الخدمة'}
+                                        {chat.sender_type === 'customer' ? 'Customer' : 'Service department'}
                                       </span>
                                     </div>
                                     <p className="whitespace-pre-wrap leading-relaxed">{chat.content}</p>
@@ -256,11 +256,11 @@ export function EmployeeEvaluationCard({ employee, onEvaluateWithAI }: EmployeeE
                               ) : (
                                 <div className="space-y-3">
                                   <div className="bg-slate-800 text-slate-100 p-4 rounded-2xl rounded-tl-none mr-auto max-w-[85%] border border-slate-700 shadow-sm">
-                                    <span className="text-[10px] font-black uppercase tracking-widest opacity-60 block mb-1">العميل</span>
+                                    <span className="text-[10px] font-black uppercase tracking-widest opacity-60 block mb-1">Customer</span>
                                     <p className="whitespace-pre-wrap text-sm">{msg.customerMessage}</p>
                                   </div>
                                   <div className="bg-primary/10 text-foreground p-4 rounded-2xl rounded-tr-none ml-auto max-w-[85%] border border-primary/20 shadow-sm">
-                                    <span className="text-[10px] font-black uppercase tracking-widest opacity-60 block mb-1">قسم الخدمة</span>
+                                    <span className="text-[10px] font-black uppercase tracking-widest opacity-60 block mb-1">Service department</span>
                                     <p className="whitespace-pre-wrap text-sm">{msg.employeeResponse}</p>
                                   </div>
                                 </div>
@@ -308,8 +308,8 @@ export function EmployeeEvaluationCard({ employee, onEvaluateWithAI }: EmployeeE
               ) : (
                 <div className="text-center py-16 bg-muted/10 rounded-2xl border border-dashed border-border">
                   <MessageSquare className="h-12 w-12 mx-auto mb-4 opacity-20" />
-                  <p className="text-lg font-bold text-muted-foreground">لا توجد سجلات محادثات حقيقية للموظف حالياً</p>
-                  <p className="text-sm text-muted-foreground/60 mt-1">سيتم أرشفة المحادثات هنا فور اكتمالها</p>
+                  <p className="text-lg font-bold text-muted-foreground">No real conversation records for this employee yet</p>
+                  <p className="text-sm text-muted-foreground/60 mt-1">Conversations will be archived here as soon as they are completed</p>
                 </div>
               )}
             </div>

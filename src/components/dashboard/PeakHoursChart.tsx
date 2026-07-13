@@ -39,15 +39,15 @@ export function PeakHoursChart() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-lg">ساعات الذروة</CardTitle>
+        <CardTitle className="text-lg">Peak hours</CardTitle>
         <p className="text-sm text-muted-foreground">
-          توزيع رسائل العملاء على ساعات اليوم (آخر 30 يوماً)
+          Distribution of customer messages across the hours of the day (last 30 days)
         </p>
       </CardHeader>
       <CardContent>
         {!hasData ? (
           <div className="h-[200px]">
-            <ChartEmptyState message="لا توجد رسائل خلال آخر 30 يوماً" />
+            <ChartEmptyState message="No messages in the last 30 days" />
           </div>
         ) : (
         <div className="flex items-end justify-between gap-1 h-[200px]">
@@ -56,7 +56,7 @@ export function PeakHoursChart() {
               <div
                 className={`w-full rounded-t-sm transition-all ${getColorClass(item.value, maxValue)}`}
                 style={{ height: `${(item.value / maxValue) * 160}px` }}
-                title={`${item.hour}: ${item.value} رسالة`}
+                title={`${item.hour}: ${item.value} messages`}
               />
               <span className="mt-2 text-[10px] text-muted-foreground rotate-[-45deg] origin-top-left">
                 {item.hour}
@@ -68,19 +68,19 @@ export function PeakHoursChart() {
         <div className="mt-8 flex items-center justify-center gap-4 text-xs">
           <div className="flex items-center gap-1.5">
             <span className="h-3 w-3 rounded-sm bg-positive/50" />
-            <span>منخفض</span>
+            <span>Low</span>
           </div>
           <div className="flex items-center gap-1.5">
             <span className="h-3 w-3 rounded-sm bg-secondary" />
-            <span>متوسط</span>
+            <span>Medium</span>
           </div>
           <div className="flex items-center gap-1.5">
             <span className="h-3 w-3 rounded-sm bg-warning" />
-            <span>مرتفع</span>
+            <span>High</span>
           </div>
           <div className="flex items-center gap-1.5">
             <span className="h-3 w-3 rounded-sm bg-negative" />
-            <span>ذروة</span>
+            <span>Peak</span>
           </div>
         </div>
       </CardContent>

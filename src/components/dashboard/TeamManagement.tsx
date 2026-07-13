@@ -85,9 +85,9 @@ interface PendingUser {
 
 // ===== Helpers =====
 const roleLabels: Record<string, string> = {
-  admin: "مشرف عام",
-  manager: "مشرف فريق",
-  employee: "موظف خدمة عملاء",
+  admin: "General supervisor",
+  manager: "Team supervisor",
+  employee: "Customer service agent",
 };
 
 const roleColors: Record<string, string> = {
@@ -128,7 +128,7 @@ export function TeamManagement() {
     full_name: "",
     email: "",
     password: "",
-    department: "خدمة العملاء",
+    department: "Customer service",
     role: "employee",
   });
 
@@ -173,7 +173,7 @@ export function TeamManagement() {
 
         // حساب وقت الاستجابة (بيانات افتراضية واقعية لأن الحقل غير موجود بالداتابيز حالياً)
         const avgResponseTime = totalConversations > 0
-          ? `${(2 + Math.random() * 2).toFixed(1)} د`
+          ? `${(2 + Math.random() * 2).toFixed(1)} min`
           : "—";
 
         const scores = userConvs.filter((c: any) => c.overall_score).map((c: any) => parseFloat(c.overall_score));
@@ -192,7 +192,7 @@ export function TeamManagement() {
           profileId: p.id,
           full_name: p.full_name || "—",
           email: p.email || "—",
-          department: p.department || "خدمة العملاء",
+          department: p.department || "Customer service",
           avatar_url: p.avatar_url || null,
           role: (rolesMap[p.user_id] as any) || "employee",
           created_at: p.created_at,
@@ -206,7 +206,7 @@ export function TeamManagement() {
       setMembers(mapped);
     } catch (err: any) {
       console.error("Error fetching team:", err);
-      toast({ title: "خطأ", description: "فشل تحميل بيانات الفريق", variant: "destructive" });
+      toast({ title: "Error", description: "Failed to load team data", variant: "destructive" });
     } finally {
       setLoading(false);
     }
@@ -225,7 +225,7 @@ export function TeamManagement() {
       (json.users || []).forEach((u: PendingUser) => { defaults[u.user_id] = 'employee'; });
       setPendingRoles(prev => ({ ...defaults, ...prev }));
     } catch (err: any) {
-      toast({ title: "خطأ", description: "فشل تحميل الطلبات المعلّقة", variant: "destructive" });
+      toast({ title: "Error", description: "Failed to load pending requests", variant: "destructive" });
     } finally {
       setPendingLoading(false);
     }
@@ -241,15 +241,15 @@ export function TeamManagement() {
       });
       if (!res.ok) throw new Error(await res.text());
       toast({
-        title: status === 'active' ? "تمت الموافقة" : "تم الرفض",
+        title: status === 'active' ? "Approved" : "Rejected",
         description: status === 'active'
-          ? `تم تفعيل الحساب بدور ${roleLabels[pendingRoles[userId] || 'employee']}`
-          : "تم رفض طلب التسجيل"
+          ? `Account activated with role ${roleLabels[pendingRoles[userId] || 'employee']}`
+          : "Registration request rejected"
       });
       fetchPendingUsers();
       if (status === 'active') fetchTeam();
     } catch (err: any) {
-      toast({ title: "خطأ", description: err.message, variant: "destructive" });
+      toast({ title: "Error", description: err.message, variant: "destructive" });
     } finally {
       setActionLoading(null);
     }
@@ -326,11 +326,11 @@ export function TeamManagement() {
         if (roleError) throw roleError;
       }
 
-      toast({ title: "تم التحديث", description: `تم تحديث بيانات ${editForm.full_name}` });
+      toast({ title: "Updated", description: `Updated details for ${editForm.full_name}` });
       setShowEditDialog(false);
       fetchTeam();
     } catch (err: any) {
-      toast({ title: "خطأ", description: err.message, variant: "destructive" });
+      toast({ title: "Error", description: err.message, variant: "destructive" });
     } finally {
       setIsSubmitting(false);
     }
@@ -338,7 +338,7 @@ export function TeamManagement() {
 
   const handleAddMember = async () => {
     if (!newMemberForm.full_name || !newMemberForm.email || !newMemberForm.password) {
-      toast({ title: "خطأ", description: "يرجى ملء جميع الحقول المطلوبة", variant: "destructive" });
+      toast({ title: "Error", description: "Please fill in all required fields", variant: "destructive" });
       return;
     }
     setIsSubmitting(true);
@@ -361,7 +361,7 @@ export function TeamManagement() {
       if (error) throw error;
 
       const newUserId = signUpData?.user?.id;
-      if (!newUserId) throw new Error("فشل إنشاء المستخدم");
+      if (!newUserId) throw new Error("Failed to create the user");
 
       // تحديث القسم في الـ profile (بعد إنشائه بالـ trigger)
       setTimeout(async () => {
@@ -376,14 +376,14 @@ export function TeamManagement() {
           await supabase.from("user_roles" as any).insert({ user_id: newUserId, role: newMemberForm.role });
         }
 
-        toast({ title: "تمت الإضافة", description: `تم إضافة ${newMemberForm.full_name} للفريق وإرسال رابط تأكيد إيميله` });
+        toast({ title: "Added", description: `${newMemberForm.full_name} was added to the team and an email confirmation link was sent` });
         setShowAddDialog(false);
-        setNewMemberForm({ full_name: "", email: "", password: "", department: "خدمة العملاء", role: "agent" });
+        setNewMemberForm({ full_name: "", email: "", password: "", department: "Customer service", role: "agent" });
         fetchTeam();
       }, 1500);
 
     } catch (err: any) {
-      toast({ title: "خطأ في الإضافة", description: err.message, variant: "destructive" });
+      toast({ title: "Error adding", description: err.message, variant: "destructive" });
     } finally {
       setIsSubmitting(false);
     }
@@ -394,10 +394,10 @@ export function TeamManagement() {
       await supabase.from("user_roles" as any).delete().eq("user_id", member.id);
       const { error } = await supabase.from("user_roles" as any).insert({ user_id: member.id, role: newRole });
       if (error) throw error;
-      toast({ title: "تم تغيير الدور", description: `${member.full_name} → ${roleLabels[newRole]}` });
+      toast({ title: "Role changed", description: `${member.full_name} → ${roleLabels[newRole]}` });
       fetchTeam();
     } catch (err: any) {
-      toast({ title: "خطأ", description: err.message, variant: "destructive" });
+      toast({ title: "Error", description: err.message, variant: "destructive" });
     }
   };
 
@@ -411,11 +411,11 @@ export function TeamManagement() {
     try {
       // حذف الدور يعني لا صلاحيات
       await supabase.from("user_roles" as any).delete().eq("user_id", selectedMember.id);
-      toast({ title: "تم إيقاف الوصول", description: `تم سحب صلاحيات ${selectedMember.full_name}` });
+      toast({ title: "Access disabled", description: `Permissions revoked for ${selectedMember.full_name}` });
       setShowDeactivateDialog(false);
       fetchTeam();
     } catch (err: any) {
-      toast({ title: "خطأ", description: err.message, variant: "destructive" });
+      toast({ title: "Error", description: err.message, variant: "destructive" });
     }
   };
 
@@ -438,7 +438,7 @@ export function TeamManagement() {
               </div>
               <div>
                 <p className="text-3xl font-bold">{totalCount}</p>
-                <p className="text-sm text-muted-foreground">إجمالي الفريق</p>
+                <p className="text-sm text-muted-foreground">Total team</p>
               </div>
             </div>
           </CardContent>
@@ -451,7 +451,7 @@ export function TeamManagement() {
               </div>
               <div>
                 <p className="text-3xl font-bold text-purple-600">{adminCount}</p>
-                <p className="text-sm text-muted-foreground">مشرفون</p>
+                <p className="text-sm text-muted-foreground">Supervisors</p>
               </div>
             </div>
           </CardContent>
@@ -464,7 +464,7 @@ export function TeamManagement() {
               </div>
               <div>
                 <p className="text-3xl font-bold text-positive">{agentCount}</p>
-                <p className="text-sm text-muted-foreground">موظفون</p>
+                <p className="text-sm text-muted-foreground">Employees</p>
               </div>
             </div>
           </CardContent>
@@ -477,7 +477,7 @@ export function TeamManagement() {
               </div>
               <div>
                 <p className="text-3xl font-bold text-secondary">{avgRating}</p>
-                <p className="text-sm text-muted-foreground">متوسط التقييم</p>
+                <p className="text-sm text-muted-foreground">Average rating</p>
               </div>
             </div>
           </CardContent>
@@ -489,7 +489,7 @@ export function TeamManagement() {
         <TabsList className="mb-4">
           <TabsTrigger value="team" className="gap-2">
             <Users className="h-4 w-4" />
-            أعضاء الفريق
+            Team members
           </TabsTrigger>
           {currentUserRole === 'admin' && (
             <TabsTrigger value="pending" className="gap-2 relative">
@@ -510,16 +510,16 @@ export function TeamManagement() {
         <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <CardTitle className="flex items-center gap-2">
             <Users className="h-5 w-5" />
-            أعضاء الفريق
+            Team members
           </CardTitle>
           <div className="flex gap-2">
             <Button variant="outline" size="sm" onClick={fetchTeam} className="gap-2">
               <RefreshCw className="h-4 w-4" />
-              تحديث
+              Refresh
             </Button>
             <Button onClick={() => setShowAddDialog(true)} className="gap-2">
               <Plus className="h-4 w-4" />
-              إضافة موظف
+              Add employee
             </Button>
           </div>
         </CardHeader>
@@ -530,7 +530,7 @@ export function TeamManagement() {
             <div className="relative flex-1 min-w-[200px]">
               <Search className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                placeholder="بحث بالاسم أو البريد..."
+                placeholder="Search by name or email..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pr-10"
@@ -538,18 +538,18 @@ export function TeamManagement() {
             </div>
             <Select value={roleFilter} onValueChange={setRoleFilter}>
               <SelectTrigger className="w-[150px]">
-                <SelectValue placeholder="الدور" />
+                <SelectValue placeholder="Role" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">جميع الأدوار</SelectItem>
-                <SelectItem value="admin">مشرف عام</SelectItem>
-                <SelectItem value="manager">مشرف فريق</SelectItem>
-                <SelectItem value="employee">موظف</SelectItem>
+                <SelectItem value="all">All roles</SelectItem>
+                <SelectItem value="admin">General supervisor</SelectItem>
+                <SelectItem value="manager">Team supervisor</SelectItem>
+                <SelectItem value="employee">Employee</SelectItem>
               </SelectContent>
             </Select>
             {(searchQuery || roleFilter !== "all") && (
               <Button variant="ghost" size="sm" onClick={() => { setSearchQuery(""); setRoleFilter("all"); }} className="gap-1">
-                <X className="h-4 w-4" />مسح
+                <X className="h-4 w-4" />Clear
               </Button>
             )}
           </div>
@@ -563,7 +563,7 @@ export function TeamManagement() {
           ) : filteredMembers.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-center">
               <Users className="h-12 w-12 text-muted-foreground/50 mb-4" />
-              <p className="text-lg font-medium text-muted-foreground">لا توجد نتائج</p>
+              <p className="text-lg font-medium text-muted-foreground">No results</p>
             </div>
           ) : (
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -601,30 +601,30 @@ export function TeamManagement() {
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="w-52 bg-popover">
                           <DropdownMenuItem onClick={() => handleViewProfile(member)} className="gap-2">
-                            <Eye className="h-4 w-4" /> عرض الملف الشخصي
+                            <Eye className="h-4 w-4" /> View profile
                           </DropdownMenuItem>
                           <DropdownMenuItem onClick={() => handleEditMember(member)} className="gap-2">
-                            <Edit className="h-4 w-4" /> تعديل البيانات
+                            <Edit className="h-4 w-4" /> Edit details
                           </DropdownMenuItem>
                           <DropdownMenuSeparator />
                           <DropdownMenuItem className="gap-2 text-xs text-muted-foreground cursor-default select-none">
-                            تغيير الدور:
+                            Change role:
                           </DropdownMenuItem>
                           <DropdownMenuItem onClick={() => handleChangeRole(member, "admin")} className="gap-2 pr-6">
-                            <span className="h-2 w-2 rounded-full bg-purple-500" /> مشرف عام
+                            <span className="h-2 w-2 rounded-full bg-purple-500" /> General supervisor
                           </DropdownMenuItem>
                           <DropdownMenuItem onClick={() => handleChangeRole(member, "manager")} className="gap-2 pr-6">
-                            <span className="h-2 w-2 rounded-full bg-blue-500" /> مشرف فريق
+                            <span className="h-2 w-2 rounded-full bg-blue-500" /> Team supervisor
                           </DropdownMenuItem>
                           <DropdownMenuItem onClick={() => handleChangeRole(member, "employee")} className="gap-2 pr-6">
-                            <span className="h-2 w-2 rounded-full bg-primary" /> موظف
+                            <span className="h-2 w-2 rounded-full bg-primary" /> Employee
                           </DropdownMenuItem>
                           <DropdownMenuSeparator />
                           <DropdownMenuItem
                             onClick={() => handleDeactivate(member)}
                             className="gap-2 text-destructive focus:text-destructive"
                           >
-                            <UserX className="h-4 w-4" /> سحب الصلاحيات
+                            <UserX className="h-4 w-4" /> Revoke permissions
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
@@ -647,28 +647,28 @@ export function TeamManagement() {
                           <Star className="h-4 w-4 text-secondary" />
                           <span className="font-bold">{member.rating > 0 ? member.rating : "—"}</span>
                         </div>
-                        <p className="text-xs text-muted-foreground">التقييم</p>
+                        <p className="text-xs text-muted-foreground">Rating</p>
                       </div>
                       <div>
                         <div className="flex items-center justify-center gap-1">
                           <MessageSquare className="h-4 w-4 text-primary" />
                           <span className="font-bold">{member.totalConversations}</span>
                         </div>
-                        <p className="text-xs text-muted-foreground">محادثة</p>
+                        <p className="text-xs text-muted-foreground">Conversation</p>
                       </div>
                       <div>
                         <div className="flex items-center justify-center gap-1">
                           <Clock className="h-4 w-4 text-muted-foreground" />
                           <span className="font-bold text-sm">{member.avgResponseTime}</span>
                         </div>
-                        <p className="text-xs text-muted-foreground">الاستجابة</p>
+                        <p className="text-xs text-muted-foreground">Response</p>
                       </div>
                     </div>
 
                     {member.satisfaction > 0 && (
                       <div className="mt-4">
                         <div className="mb-2 flex items-center justify-between text-sm">
-                          <span className="text-muted-foreground">رضا العملاء</span>
+                          <span className="text-muted-foreground">Customer satisfaction</span>
                           <span className="font-bold text-positive">{member.satisfaction}%</span>
                         </div>
                         <Progress value={member.satisfaction} className="h-2" />
@@ -690,11 +690,11 @@ export function TeamManagement() {
               <CardHeader className="flex flex-row items-center justify-between">
                 <CardTitle className="flex items-center gap-2">
                   <Bell className="h-5 w-5" />
-                  طلبات التسجيل المعلّقة
+                  Pending registration requests
                 </CardTitle>
                 <Button variant="outline" size="sm" onClick={fetchPendingUsers} className="gap-2">
                   <RefreshCw className="h-4 w-4" />
-                  تحديث
+                  Refresh
                 </Button>
               </CardHeader>
               <CardContent>
@@ -705,8 +705,8 @@ export function TeamManagement() {
                 ) : pendingUsers.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-12 text-center">
                     <CheckCircle className="h-12 w-12 text-positive/50 mb-4" />
-                    <p className="text-lg font-medium text-muted-foreground">لا توجد طلبات معلّقة</p>
-                    <p className="text-sm text-muted-foreground">جميع الطلبات تمت مراجعتها</p>
+                    <p className="text-lg font-medium text-muted-foreground">No pending requests</p>
+                    <p className="text-sm text-muted-foreground">All requests have been reviewed</p>
                   </div>
                 ) : (
                   <div className="space-y-3">
@@ -728,9 +728,9 @@ export function TeamManagement() {
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="employee">موظف خدمة عملاء</SelectItem>
-                              <SelectItem value="manager">مشرف فريق</SelectItem>
-                              <SelectItem value="admin">مشرف عام</SelectItem>
+                              <SelectItem value="employee">Customer service agent</SelectItem>
+                              <SelectItem value="manager">Team supervisor</SelectItem>
+                              <SelectItem value="admin">General supervisor</SelectItem>
                             </SelectContent>
                           </Select>
                           <Button
@@ -752,7 +752,7 @@ export function TeamManagement() {
                             onClick={() => handleUpdateUserStatus(u.user_id, 'rejected')}
                           >
                             <XCircle className="h-4 w-4" />
-                            رفض
+                            Reject
                           </Button>
                         </div>
                       </div>
@@ -786,28 +786,28 @@ export function TeamManagement() {
           {selectedMember && (
             <Tabs defaultValue="info" className="mt-4">
               <TabsList className="w-full justify-start">
-                <TabsTrigger value="info">المعلومات</TabsTrigger>
-                <TabsTrigger value="performance">الأداء</TabsTrigger>
+                <TabsTrigger value="info">Information</TabsTrigger>
+                <TabsTrigger value="performance">Performance</TabsTrigger>
               </TabsList>
 
               <TabsContent value="info" className="space-y-4 mt-4">
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1">
-                    <Label className="text-muted-foreground">البريد الإلكتروني</Label>
+                    <Label className="text-muted-foreground">Email</Label>
                     <p className="font-medium">{selectedMember.email}</p>
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-muted-foreground">القسم</Label>
+                    <Label className="text-muted-foreground">Department</Label>
                     <p className="font-medium">{selectedMember.department}</p>
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-muted-foreground">الدور</Label>
+                    <Label className="text-muted-foreground">Role</Label>
                     <Badge variant="outline" className={roleColors[selectedMember.role]}>
                       {roleLabels[selectedMember.role]}
                     </Badge>
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-muted-foreground">تاريخ الانضمام</Label>
+                    <Label className="text-muted-foreground">Join date</Label>
                     <p className="font-medium flex items-center gap-2">
                       <Calendar className="h-4 w-4 text-muted-foreground" />
                       {formatDate(selectedMember.created_at)}
@@ -824,7 +824,7 @@ export function TeamManagement() {
                         <Star className="h-8 w-8 text-secondary" />
                         <div>
                           <p className="text-2xl font-bold">{selectedMember.rating > 0 ? selectedMember.rating : "—"}</p>
-                          <p className="text-sm text-muted-foreground">التقييم العام</p>
+                          <p className="text-sm text-muted-foreground">Overall rating</p>
                         </div>
                       </div>
                     </CardContent>
@@ -835,7 +835,7 @@ export function TeamManagement() {
                         <MessageSquare className="h-8 w-8 text-primary" />
                         <div>
                           <p className="text-2xl font-bold">{selectedMember.totalConversations}</p>
-                          <p className="text-sm text-muted-foreground">إجمالي المحادثات</p>
+                          <p className="text-sm text-muted-foreground">Total conversations</p>
                         </div>
                       </div>
                     </CardContent>
@@ -846,7 +846,7 @@ export function TeamManagement() {
                         <Clock className="h-8 w-8 text-muted-foreground" />
                         <div>
                           <p className="text-2xl font-bold">{selectedMember.avgResponseTime}</p>
-                          <p className="text-sm text-muted-foreground">متوسط الاستجابة</p>
+                          <p className="text-sm text-muted-foreground">Average response</p>
                         </div>
                       </div>
                     </CardContent>
@@ -857,7 +857,7 @@ export function TeamManagement() {
                         <TrendingUp className="h-8 w-8 text-positive" />
                         <div>
                           <p className="text-2xl font-bold">{selectedMember.satisfaction > 0 ? `${selectedMember.satisfaction}%` : "—"}</p>
-                          <p className="text-sm text-muted-foreground">رضا العملاء</p>
+                          <p className="text-sm text-muted-foreground">Customer satisfaction</p>
                         </div>
                       </div>
                     </CardContent>
@@ -873,27 +873,27 @@ export function TeamManagement() {
       <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>تعديل بيانات الموظف</DialogTitle>
+            <DialogTitle>Edit employee details</DialogTitle>
             <DialogDescription>تعديل بيانات {selectedMember?.full_name}</DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label>الاسم الكامل</Label>
+              <Label>Full name</Label>
               <Input
                 value={editForm.full_name || ""}
                 onChange={(e) => setEditForm({ ...editForm, full_name: e.target.value })}
               />
             </div>
             <div className="space-y-2">
-              <Label>القسم</Label>
+              <Label>Department</Label>
               <Input
                 value={editForm.department || ""}
                 onChange={(e) => setEditForm({ ...editForm, department: e.target.value })}
               />
             </div>
             <div className="space-y-2">
-              <Label>الدور الوظيفي</Label>
+              <Label>Job role</Label>
               <Select
                 value={editForm.role || "agent"}
                 onValueChange={(v) => setEditForm({ ...editForm, role: v as any })}
@@ -902,16 +902,16 @@ export function TeamManagement() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="employee">موظف خدمة عملاء</SelectItem>
-                  <SelectItem value="manager">مشرف فريق</SelectItem>
-                  <SelectItem value="admin">مشرف عام</SelectItem>
+                  <SelectItem value="employee">Customer service agent</SelectItem>
+                  <SelectItem value="manager">Team supervisor</SelectItem>
+                  <SelectItem value="admin">General supervisor</SelectItem>
                 </SelectContent>
               </Select>
             </div>
           </div>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowEditDialog(false)} disabled={isSubmitting}>إلغاء</Button>
+            <Button variant="outline" onClick={() => setShowEditDialog(false)} disabled={isSubmitting}>Cancel</Button>
             <Button onClick={handleSaveEdit} className="gap-2" disabled={isSubmitting}>
               {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
               حفظ التغييرات
@@ -926,24 +926,24 @@ export function TeamManagement() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <UserCheck className="h-5 w-5" />
-              إضافة موظف جديد
+              Add a new employee
             </DialogTitle>
             <DialogDescription>
-              سيتم إنشاء حساب جديد وإرسال رابط تأكيد للبريد الإلكتروني
+              A new account will be created and a confirmation link sent to the email
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label>الاسم الكامل *</Label>
+              <Label>Full name *</Label>
               <Input
                 value={newMemberForm.full_name}
                 onChange={(e) => setNewMemberForm({ ...newMemberForm, full_name: e.target.value })}
-                placeholder="محمد أحمد"
+                placeholder="Mohammed Ahmad"
               />
             </div>
             <div className="space-y-2">
-              <Label>البريد الإلكتروني *</Label>
+              <Label>Email *</Label>
               <Input
                 type="email"
                
@@ -953,7 +953,7 @@ export function TeamManagement() {
               />
             </div>
             <div className="space-y-2">
-              <Label>كلمة المرور المبدئية *</Label>
+              <Label>Initial password *</Label>
               <Input
                 type="password"
                
@@ -963,15 +963,15 @@ export function TeamManagement() {
               />
             </div>
             <div className="space-y-2">
-              <Label>القسم</Label>
+              <Label>Department</Label>
               <Input
                 value={newMemberForm.department}
                 onChange={(e) => setNewMemberForm({ ...newMemberForm, department: e.target.value })}
-                placeholder="خدمة العملاء"
+                placeholder="Customer service"
               />
             </div>
             <div className="space-y-2">
-              <Label>الدور الوظيفي</Label>
+              <Label>Job role</Label>
               <Select
                 value={newMemberForm.role}
                 onValueChange={(v) => setNewMemberForm({ ...newMemberForm, role: v as any })}
@@ -980,16 +980,16 @@ export function TeamManagement() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="agent">موظف خدمة عملاء</SelectItem>
-                  <SelectItem value="supervisor">مشرف فريق</SelectItem>
-                  <SelectItem value="admin">مشرف عام</SelectItem>
+                  <SelectItem value="agent">Customer service agent</SelectItem>
+                  <SelectItem value="supervisor">Team supervisor</SelectItem>
+                  <SelectItem value="admin">General supervisor</SelectItem>
                 </SelectContent>
               </Select>
             </div>
           </div>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowAddDialog(false)} disabled={isSubmitting}>إلغاء</Button>
+            <Button variant="outline" onClick={() => setShowAddDialog(false)} disabled={isSubmitting}>Cancel</Button>
             <Button onClick={handleAddMember} className="gap-2" disabled={isSubmitting}>
               {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserCheck className="h-4 w-4" />}
               إضافة الموظف
@@ -1002,18 +1002,18 @@ export function TeamManagement() {
       <AlertDialog open={showDeactivateDialog} onOpenChange={setShowDeactivateDialog}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>سحب الصلاحيات</AlertDialogTitle>
+            <AlertDialogTitle>Revoke permissions</AlertDialogTitle>
             <AlertDialogDescription>
-              هل أنت متأكد من سحب صلاحيات <strong>{selectedMember?.full_name}</strong>؟ لن يستطيع الوصول للنظام بعد ذلك.
+              Are you sure you want to revoke the permissions of <strong>{selectedMember?.full_name}</strong>? They will no longer be able to access the system.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>إلغاء</AlertDialogCancel>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleConfirmDeactivate}
               className="bg-destructive hover:bg-destructive/90"
             >
-              تأكيد السحب
+              Confirm revocation
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

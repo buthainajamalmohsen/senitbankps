@@ -20,7 +20,7 @@ const alertStyles = {
     icon: AlertTriangle,
     iconColor: "text-negative",
     badgeColor: "bg-negative/10 text-negative",
-    label: "حرج",
+    label: "Critical",
   },
   warning: {
     border: "border-secondary/30",
@@ -28,7 +28,7 @@ const alertStyles = {
     icon: Clock,
     iconColor: "text-secondary-foreground",
     badgeColor: "bg-secondary/10 text-secondary-foreground",
-    label: "تحذير",
+    label: "Warning",
   },
   info: {
     border: "border-positive/30",
@@ -36,7 +36,7 @@ const alertStyles = {
     icon: TrendingUp,
     iconColor: "text-positive",
     badgeColor: "bg-positive/10 text-positive",
-    label: "معلومة",
+    label: "Info",
   },
 };
 
@@ -45,10 +45,10 @@ function timeAgo(dateStr: string): string {
   const mins = Math.floor(diff / 60000);
   const hours = Math.floor(mins / 60);
   const days = Math.floor(hours / 24);
-  if (mins < 1) return "الآن";
-  if (mins < 60) return `منذ ${mins} دقيقة`;
-  if (hours < 24) return `منذ ${hours} ساعة`;
-  return `منذ ${days} يوم`;
+  if (mins < 1) return "Now";
+  if (mins < 60) return `${mins} minutes ago`;
+  if (hours < 24) return `${hours} hours ago`;
+  return `${days} days ago`;
 }
 
 export function SmartAlerts() {
@@ -79,8 +79,8 @@ export function SmartAlerts() {
         generated.push({
           id: "neg-open",
           type: "critical",
-          title: `${negativeOpen.length} محادثة سلبية مفتوحة`,
-          description: `هناك ${negativeOpen.length} محادثة بمشاعر سلبية لم يتم حلها بعد - تحتاج تدخلاً فورياً.`,
+          title: `${negativeOpen.length} open negative conversations`,
+          description: `There are ${negativeOpen.length} conversations with negative sentiment still unresolved - they need immediate attention.`,
           time: timeAgo(negativeOpen[0].created_at),
           isRead: false,
         });
@@ -94,18 +94,18 @@ export function SmartAlerts() {
           generated.push({
             id: "neg-percent",
             type: "critical",
-            title: "ارتفاع ملحوظ في المشاعر السلبية",
-            description: `${negPercent}% من المحادثات اليوم تحمل مشاعر سلبية - أعلى من الحد المسموح (30%).`,
-            time: "آخر 24 ساعة",
+            title: "A noticeable spike in negative sentiment",
+            description: `${negPercent}% of today's conversations carry negative sentiment - above the allowed limit (30%).`,
+            time: "Last 24 hours",
             isRead: false,
           });
         } else if (negPercent >= 20) {
           generated.push({
             id: "neg-percent-warn",
             type: "warning",
-            title: "تزايد في نسبة الشكاوى",
-            description: `${negPercent}% من المحادثات اليوم بمشاعر سلبية - يُنصح بالمراجعة.`,
-            time: "آخر 24 ساعة",
+            title: "Rising complaint rate",
+            description: `${negPercent}% of today's conversations have negative sentiment - a review is recommended.`,
+            time: "Last 24 hours",
             isRead: false,
           });
         }
@@ -121,18 +121,18 @@ export function SmartAlerts() {
           generated.push({
             id: "response-time",
             type: "critical",
-            title: "تجاوز وقت الاستجابة الحد المسموح",
-            description: `متوسط وقت الرد اليوم ${avgTime.toFixed(1)} دقيقة - يتجاوز المعيار المحدد (5 دقائق).`,
-            time: "آخر 24 ساعة",
+            title: "Response time exceeded the allowed limit",
+            description: `Average response time today ${avgTime.toFixed(1)} minutes - exceeds the defined standard (5 minutes).`,
+            time: "Last 24 hours",
             isRead: false,
           });
         } else if (avgTime > 3) {
           generated.push({
             id: "response-time-warn",
             type: "warning",
-            title: "ارتفاع في متوسط وقت الاستجابة",
-            description: `متوسط وقت الرد ${avgTime.toFixed(1)} دقيقة - أعلى من المعدل المستهدف (3 دقائق).`,
-            time: "آخر 24 ساعة",
+            title: "A rise in average response time",
+            description: `Average response time ${avgTime.toFixed(1)} minutes - above the target rate (3 minutes).`,
+            time: "Last 24 hours",
             isRead: false,
           });
         }
@@ -146,9 +146,9 @@ export function SmartAlerts() {
           generated.push({
             id: "pos-high",
             type: "info",
-            title: "تحسن ممتاز في رضا العملاء",
-            description: `${posPercent}% من المحادثات اليوم إيجابية - أداء رائع من الفريق!`,
-            time: "آخر 24 ساعة",
+            title: "Excellent improvement in customer satisfaction",
+            description: `${posPercent}% of today's conversations are positive - great work from the team!`,
+            time: "Last 24 hours",
             isRead: true,
           });
         }
@@ -175,9 +175,9 @@ export function SmartAlerts() {
           generated.push({
             id: "volume-spike",
             type: "warning",
-            title: "ارتفاع غير معتاد في عدد المحادثات",
-            description: `حجم المحادثات اليوم (${todayCount}) أعلى بـ ${Math.round(((todayCount - yesterdayCount) / yesterdayCount) * 100)}% عن أمس (${yesterdayCount}).`,
-            time: "آخر 24 ساعة",
+            title: "Unusual spike in the number of conversations",
+            description: `Today's conversation volume (${todayCount}) is ${Math.round(((todayCount - yesterdayCount) / yesterdayCount) * 100)}% higher than yesterday (${yesterdayCount}).`,
+            time: "Last 24 hours",
             isRead: false,
           });
         }
@@ -188,9 +188,9 @@ export function SmartAlerts() {
         generated.push({
           id: "all-good",
           type: "info",
-          title: "كل شيء على ما يرام",
-          description: "لا توجد تنبيهات حرجة حالياً. الفريق يؤدي بشكل ممتاز!",
-          time: "الآن",
+          title: "Everything is fine",
+          description: "No critical alerts right now. The team is performing excellently!",
+          time: "Now",
           isRead: true,
         });
       }
@@ -230,8 +230,8 @@ export function SmartAlerts() {
           <div className="flex items-center gap-2">
             <Bell className="h-5 w-5 text-primary" />
             <div>
-              <h3 className="text-lg font-bold">التنبيهات الذكية</h3>
-              <p className="text-sm text-muted-foreground">مبنية على بيانات المحادثات الفعلية</p>
+              <h3 className="text-lg font-bold">Smart alerts</h3>
+              <p className="text-sm text-muted-foreground">Based on actual conversation data</p>
             </div>
           </div>
           {unreadCount > 0 && (
@@ -244,10 +244,10 @@ export function SmartAlerts() {
           {unreadCount > 0 && (
             <Button variant="ghost" size="sm" onClick={handleMarkAllRead} className="text-xs gap-1">
               <CheckCircle className="h-3 w-3" />
-              تحديد الكل كمقروء
+              Mark all as read
             </Button>
           )}
-          <Button variant="ghost" size="icon" onClick={generateAlerts} disabled={loading} title="تحديث">
+          <Button variant="ghost" size="icon" onClick={generateAlerts} disabled={loading} title="Refresh">
             <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
           </Button>
         </div>
@@ -258,7 +258,7 @@ export function SmartAlerts() {
         {loading ? (
           <div className="flex items-center justify-center py-12 gap-3 text-muted-foreground">
             <Loader2 className="h-5 w-5 animate-spin" />
-            <span>جاري تحليل البيانات...</span>
+            <span>Analyzing data...</span>
           </div>
         ) : (
           alerts.map((alert) => {
@@ -314,7 +314,7 @@ export function SmartAlerts() {
       {!loading && alerts.length > 0 && (
         <div className="border-t border-border p-3 text-center">
           <p className="text-xs text-muted-foreground">
-            يتم تحديث التنبيهات تلقائياً كل 5 دقائق بناءً على بيانات المحادثات
+            Alerts refresh automatically every 5 minutes based on conversation data
           </p>
         </div>
       )}

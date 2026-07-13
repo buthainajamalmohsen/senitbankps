@@ -114,10 +114,10 @@ export function SettingsPage() {
 
   const handleClosePeriod = async () => {
     if (!periodLabel.trim()) {
-      toast({ title: "خطأ", description: "أدخل اسم الدورة أولاً", variant: "destructive" });
+      toast({ title: "Error", description: "Enter the period name first", variant: "destructive" });
       return;
     }
-    if (!confirm(`هل أنت متأكد من إغلاق الدورة "${periodLabel}"؟\nسيتم حفظ الإحصائيات وأرشفة جميع المحادثات.`)) return;
+    if (!confirm(`Are you sure you want to close the period "${periodLabel}"?\nStatistics will be saved and all conversations archived.`)) return;
 
     setClosingPeriod(true);
     try {
@@ -130,11 +130,11 @@ export function SettingsPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
-      toast({ title: "تم إغلاق الدورة", description: `تم أرشفة ${data.archived} محادثة وحفظ الإحصائيات` });
+      toast({ title: "Period closed", description: `Archived ${data.archived} conversations and saved statistics` });
       setPeriodLabel("");
       fetchSnapshots();
     } catch (e: any) {
-      toast({ title: "خطأ", description: e.message, variant: "destructive" });
+      toast({ title: "Error", description: e.message, variant: "destructive" });
     } finally {
       setClosingPeriod(false);
     }
@@ -178,7 +178,7 @@ export function SettingsPage() {
           {
             key: SETTINGS_KEY,
             value: settings as any,
-            description: "إعدادات لوحة التحكم",
+            description: "Dashboard settings",
             updated_at: new Date().toISOString(),
           },
           { onConflict: "key" }
@@ -186,11 +186,11 @@ export function SettingsPage() {
 
       if (error) throw error;
 
-      toast({ title: "تم الحفظ", description: "تم حفظ الإعدادات بنجاح" });
+      toast({ title: "Saved", description: "Settings saved successfully" });
       setSavedRecently(true);
       setTimeout(() => setSavedRecently(false), 3000);
     } catch (err: any) {
-      toast({ title: "خطأ", description: err.message || "فشل حفظ الإعدادات", variant: "destructive" });
+      toast({ title: "Error", description: err.message || "Failed to save settings", variant: "destructive" });
     } finally {
       setSaving(false);
     }
@@ -220,23 +220,23 @@ export function SettingsPage() {
         <TabsList className="mb-6 w-full justify-start">
           <TabsTrigger value="notifications" className="gap-2">
             <Bell className="h-4 w-4" />
-            الإشعارات
+            Notifications
           </TabsTrigger>
           <TabsTrigger value="system" className="gap-2">
             <Database className="h-4 w-4" />
-            النظام
+            System
           </TabsTrigger>
           <TabsTrigger value="appearance" className="gap-2">
             <Palette className="h-4 w-4" />
-            المظهر
+            Appearance
           </TabsTrigger>
           <TabsTrigger value="security" className="gap-2">
             <Shield className="h-4 w-4" />
-            الأمان
+            Security
           </TabsTrigger>
           <TabsTrigger value="periods" className="gap-2">
             <ArchiveX className="h-4 w-4" />
-            إغلاق الدورة
+            Close the period
           </TabsTrigger>
         </TabsList>
 
@@ -246,18 +246,18 @@ export function SettingsPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Bell className="h-5 w-5" />
-                إعدادات الإشعارات
+                Notification settings
               </CardTitle>
-              <CardDescription>تحكم في كيفية تلقي الإشعارات والتنبيهات</CardDescription>
+              <CardDescription>Control how you receive notifications and alerts</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
               {[
-                { key: "urgentAlerts" as const, label: "التنبيهات العاجلة", desc: "تلقي إشعارات فورية للحالات الحرجة" },
-                { key: "newMessages" as const, label: "الرسائل الجديدة", desc: "إشعار عند وصول رسائل جديدة" },
-                { key: "dailyReport" as const, label: "التقرير اليومي", desc: "تلقي ملخص يومي عبر البريد الإلكتروني" },
-                { key: "weeklyReport" as const, label: "التقرير الأسبوعي", desc: "تلقي تقرير أسبوعي شامل" },
-                { key: "soundEnabled" as const, label: "الأصوات", desc: "تشغيل صوت عند وصول إشعار" },
-                { key: "emailNotifications" as const, label: "إشعارات البريد الإلكتروني", desc: "تلقي نسخة من الإشعارات عبر البريد" },
+                { key: "urgentAlerts" as const, label: "Urgent alerts", desc: "Receive instant notifications for critical cases" },
+                { key: "newMessages" as const, label: "New messages", desc: "Notify when new messages arrive" },
+                { key: "dailyReport" as const, label: "Daily report", desc: "Receive a daily summary via email" },
+                { key: "weeklyReport" as const, label: "Weekly report", desc: "Receive a comprehensive weekly report" },
+                { key: "soundEnabled" as const, label: "Votes", desc: "Play a sound when a notification arrives" },
+                { key: "emailNotifications" as const, label: "Email notifications", desc: "Receive a copy of notifications via email" },
               ].map((item, i, arr) => (
                 <div key={item.key}>
                   <div className="flex items-center justify-between">
@@ -278,7 +278,7 @@ export function SettingsPage() {
               <div className="space-y-2">
                 <Label className="flex items-center gap-2">
                   <Mail className="h-4 w-4" />
-                  البريد الإلكتروني للتقارير
+                  Reports email
                 </Label>
                 <Input
                   type="email"
@@ -298,16 +298,16 @@ export function SettingsPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Database className="h-5 w-5" />
-                إعدادات النظام
+                System settings
               </CardTitle>
-              <CardDescription>تخصيص إعدادات النظام والتحليلات</CardDescription>
+              <CardDescription>Customize system and analytics settings</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="space-y-2">
                   <Label className="flex items-center gap-2">
                     <Globe className="h-4 w-4" />
-                    اللغة
+                    Language
                   </Label>
                   <Select
                     value={settings.system.language}
@@ -330,7 +330,7 @@ export function SettingsPage() {
                 <div className="space-y-2">
                   <Label className="flex items-center gap-2">
                     <Clock className="h-4 w-4" />
-                    حد وقت الاستجابة (دقائق)
+                    Response time limit (minutes)
                   </Label>
                   <p className="text-sm text-muted-foreground">
                     تنبيه عند تجاوز وقت الاستجابة:{" "}
@@ -351,7 +351,7 @@ export function SettingsPage() {
                 <div className="space-y-2">
                   <Label className="flex items-center gap-2">
                     <MessageSquare className="h-4 w-4" />
-                    حد المشاعر السلبية (%)
+                    Negative sentiment limit (%)
                   </Label>
                   <p className="text-sm text-muted-foreground">
                     تنبيه عند تجاوز نسبة السلبية:{" "}
@@ -374,9 +374,9 @@ export function SettingsPage() {
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <div className="space-y-0.5">
-                    <Label>التوزيع التلقائي للمحادثات</Label>
+                    <Label>Automatic distribution of conversations</Label>
                     <p className="text-sm text-muted-foreground">
-                      توزيع المحادثات الجديدة تلقائياً على الموظفين
+                      Automatically distribute new conversations to staff
                     </p>
                   </div>
                   <Switch
@@ -387,9 +387,9 @@ export function SettingsPage() {
 
                 <div className="flex items-center justify-between">
                   <div className="space-y-0.5">
-                    <Label>تقييم الذكاء الاصطناعي</Label>
+                    <Label>AI evaluation</Label>
                     <p className="text-sm text-muted-foreground">
-                      تفعيل تقييم المحادثات بالذكاء الاصطناعي (Gemini)
+                      Enable AI conversation evaluation (Gemini)
                     </p>
                   </div>
                   <Switch
@@ -408,25 +408,25 @@ export function SettingsPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Palette className="h-5 w-5" />
-                إعدادات المظهر
+                Appearance settings
               </CardTitle>
-              <CardDescription>تخصيص مظهر الواجهة</CardDescription>
+              <CardDescription>Customize the interface appearance</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
               <div className="flex items-center justify-between">
                 <div className="space-y-0.5">
                   <Label className="flex items-center gap-2">
                     <Moon className="h-4 w-4" />
-                    الوضع الداكن
+                    Dark mode
                   </Label>
                   <p className="text-sm text-muted-foreground">
-                    استخدم زر تبديل الوضع في شريط الأدوات العلوي
+                    Use the mode toggle in the top toolbar
                   </p>
                 </div>
               </div>
               <Separator />
               <div className="space-y-2">
-                <Label>حجم الخط</Label>
+                <Label>Font size</Label>
                 <Select
                   value={settings.appearance.fontSize}
                   onValueChange={(v) => updateAppearance("fontSize", v)}
@@ -435,15 +435,15 @@ export function SettingsPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="small">صغير</SelectItem>
-                    <SelectItem value="medium">متوسط</SelectItem>
-                    <SelectItem value="large">كبير</SelectItem>
+                    <SelectItem value="small">Small</SelectItem>
+                    <SelectItem value="medium">Medium</SelectItem>
+                    <SelectItem value="large">Large</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               <Separator />
               <div className="space-y-2">
-                <Label>كثافة العرض</Label>
+                <Label>Display density</Label>
                 <Select
                   value={settings.appearance.density}
                   onValueChange={(v) => updateAppearance("density", v)}
@@ -452,9 +452,9 @@ export function SettingsPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="compact">مضغوط</SelectItem>
-                    <SelectItem value="comfortable">مريح</SelectItem>
-                    <SelectItem value="spacious">واسع</SelectItem>
+                    <SelectItem value="compact">Compact</SelectItem>
+                    <SelectItem value="comfortable">Comfortable</SelectItem>
+                    <SelectItem value="spacious">Wide</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -468,44 +468,44 @@ export function SettingsPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Shield className="h-5 w-5" />
-                إعدادات الأمان
+                Security settings
               </CardTitle>
-              <CardDescription>إدارة إعدادات الأمان والخصوصية</CardDescription>
+              <CardDescription>Manage security and privacy settings</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
               <div className="space-y-2">
-                <Label>تغيير كلمة المرور</Label>
+                <Label>Change password</Label>
                 <div className="grid gap-4 md:grid-cols-2">
-                  <Input type="password" placeholder="كلمة المرور الحالية" />
-                  <Input type="password" placeholder="كلمة المرور الجديدة" />
+                  <Input type="password" placeholder="Current password" />
+                  <Input type="password" placeholder="New password" />
                 </div>
                 <Button variant="outline" size="sm" className="mt-2">
-                  تحديث كلمة المرور
+                  Update password
                 </Button>
               </div>
               <Separator />
               <div className="flex items-center justify-between">
                 <div className="space-y-0.5">
-                  <Label>المصادقة الثنائية</Label>
-                  <p className="text-sm text-muted-foreground">إضافة طبقة أمان إضافية لحسابك</p>
+                  <Label>Two-factor authentication</Label>
+                  <p className="text-sm text-muted-foreground">Add an extra layer of security to your account</p>
                 </div>
-                <Button variant="outline">تفعيل</Button>
+                <Button variant="outline">Enable</Button>
               </div>
               <Separator />
               <div className="flex items-center justify-between">
                 <div className="space-y-0.5">
-                  <Label>سجل النشاط</Label>
-                  <p className="text-sm text-muted-foreground">عرض سجل تسجيل الدخول والنشاطات</p>
+                  <Label>Activity log</Label>
+                  <p className="text-sm text-muted-foreground">View the sign-in and activity log</p>
                 </div>
-                <Button variant="outline">عرض السجل</Button>
+                <Button variant="outline">View log</Button>
               </div>
               <Separator />
               <div className="flex items-center justify-between">
                 <div className="space-y-0.5">
-                  <Label>الجلسات النشطة</Label>
-                  <p className="text-sm text-muted-foreground">إدارة الأجهزة المتصلة بحسابك</p>
+                  <Label>Active sessions</Label>
+                  <p className="text-sm text-muted-foreground">Manage the devices connected to your account</p>
                 </div>
-                <Button variant="outline">إدارة الجلسات</Button>
+                <Button variant="outline">Manage sessions</Button>
               </div>
             </CardContent>
           </Card>
@@ -518,25 +518,25 @@ export function SettingsPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-destructive">
                 <ArchiveX className="h-5 w-5" />
-                إغلاق دورة تقييم
+                Close an evaluation period
               </CardTitle>
               <CardDescription>
-                يحفظ إحصائيات الدورة الحالية في سجل دائم ثم يؤرشف جميع المحادثات للبدء من جديد
+                Saves the current period's statistics into a permanent log, then archives all conversations to start fresh
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="rounded-lg bg-amber-500/10 border border-amber-500/30 p-4 flex gap-3">
                 <AlertTriangle className="h-5 w-5 text-amber-500 flex-shrink-0 mt-0.5" />
                 <div className="text-sm text-amber-700 dark:text-amber-400">
-                  <p className="font-bold mb-1">تنبيه:</p>
-                  <p>ستُؤرشف جميع المحادثات النشطة (لن تُحذف). الإحصائيات ستُحفظ في السجل التاريخي.</p>
+                  <p className="font-bold mb-1">Alert:</p>
+                  <p>All active conversations will be archived (not deleted). Statistics will be saved to the historical log.</p>
                 </div>
               </div>
               <div className="space-y-2">
-                <Label>اسم الدورة (مثال: مايو 2026)</Label>
+                <Label>Period name (e.g. May 2026)</Label>
                 <div className="flex gap-3">
                   <Input
-                    placeholder="مثال: الربع الثاني 2026"
+                    placeholder="Example: Q2 2026"
                     value={periodLabel}
                     onChange={e => setPeriodLabel(e.target.value)}
                     className="flex-1"
@@ -548,7 +548,7 @@ export function SettingsPage() {
                     className="gap-2 min-w-[140px]"
                   >
                     {closingPeriod ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArchiveX className="h-4 w-4" />}
-                    {closingPeriod ? "جاري الإغلاق..." : "إغلاق الدورة"}
+                    {closingPeriod ? "Closing..." : "Close the period"}
                   </Button>
                 </div>
               </div>
@@ -560,9 +560,9 @@ export function SettingsPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <History className="h-5 w-5" />
-                السجل التاريخي للدورات
+                Historical log of periods
               </CardTitle>
-              <CardDescription>إحصائيات الدورات السابقة المحفوظة</CardDescription>
+              <CardDescription>Saved statistics from previous periods</CardDescription>
             </CardHeader>
             <CardContent>
               {loadingSnapshots ? (
@@ -570,7 +570,7 @@ export function SettingsPage() {
                   <Loader2 className="h-6 w-6 animate-spin text-primary" />
                 </div>
               ) : snapshots.length === 0 ? (
-                <p className="text-center text-muted-foreground py-8">لا توجد دورات مغلقة بعد</p>
+                <p className="text-center text-muted-foreground py-8">No closed periods yet</p>
               ) : (
                 <div className="space-y-3">
                   {snapshots.map(s => (
@@ -578,17 +578,17 @@ export function SettingsPage() {
                       <div className="flex items-center justify-between mb-3">
                         <h4 className="font-bold text-base">{s.period_label}</h4>
                         <span className="text-xs text-muted-foreground">
-                          {new Date(s.created_at).toLocaleDateString('ar-EG')}
+                          {new Date(s.created_at).toLocaleDateString('en-US')}
                         </span>
                       </div>
                       <div className="grid grid-cols-3 md:grid-cols-6 gap-3 text-center">
                         {[
-                          { label: "محادثات", value: s.total_conversations, cls: "text-foreground" },
-                          { label: "رسائل", value: s.total_messages, cls: "text-foreground" },
-                          { label: "إيجابي", value: s.positive_count, cls: "text-emerald-500" },
-                          { label: "محايد", value: s.neutral_count, cls: "text-amber-500" },
-                          { label: "سلبي", value: s.negative_count, cls: "text-red-500" },
-                          { label: "رضا", value: `${s.avg_satisfaction}%`, cls: "text-primary" },
+                          { label: "conversations", value: s.total_conversations, cls: "text-foreground" },
+                          { label: "Messages", value: s.total_messages, cls: "text-foreground" },
+                          { label: "Positive", value: s.positive_count, cls: "text-emerald-500" },
+                          { label: "Neutral", value: s.neutral_count, cls: "text-amber-500" },
+                          { label: "Negative", value: s.negative_count, cls: "text-red-500" },
+                          { label: "Satisfaction", value: `${s.avg_satisfaction}%`, cls: "text-primary" },
                         ].map(item => (
                           <div key={item.label} className="rounded-lg bg-background border border-border/50 p-2">
                             <div className={`text-lg font-black ${item.cls}`}>{item.value}</div>
@@ -598,7 +598,7 @@ export function SettingsPage() {
                       </div>
                       {s.top_category && (
                         <p className="text-xs text-muted-foreground mt-2">
-                          أكثر فئة: <span className="font-bold text-foreground">{s.top_category}</span>
+                          Top category: <span className="font-bold text-foreground">{s.top_category}</span>
                         </p>
                       )}
                     </div>
@@ -615,7 +615,7 @@ export function SettingsPage() {
         {savedRecently && (
           <div className="flex items-center gap-2 text-positive text-sm font-medium animate-fade-in">
             <CheckCircle className="h-4 w-4" />
-            تم الحفظ بنجاح
+            Saved successfully
           </div>
         )}
         <Button onClick={handleSave} className="gap-2 min-w-[140px]" disabled={saving}>
@@ -626,7 +626,7 @@ export function SettingsPage() {
           ) : (
             <Save className="h-4 w-4" />
           )}
-          {saving ? "جاري الحفظ..." : "حفظ الإعدادات"}
+          {saving ? "Saving..." : "Save settings"}
         </Button>
       </div>
     </div>

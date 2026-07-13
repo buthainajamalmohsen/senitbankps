@@ -29,28 +29,28 @@ interface EditedData {
 }
 
 const roleLabels: Record<string, string> = {
-  admin: "مشرف عام",
-  manager: "مدير",
-  employee: "موظف",
+  admin: "General supervisor",
+  manager: "Manager",
+  employee: "Employee",
 };
 
 const rolePermissions: Record<string, string[]> = {
   admin: [
-    "إدارة جميع المستخدمين والأدوار",
-    "الوصول الكامل للنظام",
-    "إدارة الإعدادات العامة",
-    "مراجعة جميع التقارير والتحليلات",
+    "Manage all users and roles",
+    "Full system access",
+    "Manage general settings",
+    "Review all reports and analytics",
   ],
   manager: [
-    "إدارة فريق خدمة العملاء",
-    "مراجعة وتقييم المحادثات",
-    "الوصول للتقارير والتحليلات",
-    "إدارة التنبيهات الذكية",
+    "Manage the customer service team",
+    "Review and evaluate conversations",
+    "Access to reports and analytics",
+    "Manage smart alerts",
   ],
   employee: [
-    "معالجة محادثات العملاء",
-    "عرض لوحة التحكم الخاصة",
-    "الوصول للملف الشخصي",
+    "Handling customer conversations",
+    "View your own dashboard",
+    "Profile access",
   ],
 };
 
@@ -88,7 +88,7 @@ const Profile = () => {
 
     // Validate
     if (!editedData.full_name.trim()) {
-      toast.error("يرجى إدخال الاسم الكامل");
+      toast.error("Please enter the full name");
       return;
     }
 
@@ -104,14 +104,14 @@ const Profile = () => {
 
       if (error) throw error;
 
-      toast.success("تم حفظ التغييرات بنجاح");
+      toast.success("Changes saved successfully");
       setIsEditing(false);
 
       // Reload page to refresh profile data
       window.location.reload();
     } catch (error) {
       console.error("Error updating profile:", error);
-      toast.error("حدث خطأ أثناء حفظ التغييرات");
+      toast.error("An error occurred while saving changes");
     } finally {
       setIsSaving(false);
     }
@@ -129,7 +129,7 @@ const Profile = () => {
   };
 
   const formatDate = (dateString: string | undefined) => {
-    if (!dateString) return "غير متوفر";
+    if (!dateString) return "Unavailable";
     try {
       return new Date(dateString).toLocaleDateString("ar-PS", {
         year: "numeric",
@@ -137,7 +137,7 @@ const Profile = () => {
         day: "numeric",
       });
     } catch {
-      return "غير متوفر";
+      return "Unavailable";
     }
   };
 
@@ -152,9 +152,9 @@ const Profile = () => {
   if (!user || !profile) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background">
-        <p className="text-muted-foreground">يرجى تسجيل الدخول لعرض الملف الشخصي</p>
+        <p className="text-muted-foreground">Please sign in to view the profile</p>
         <Link to="/auth">
-          <Button>تسجيل الدخول</Button>
+          <Button>Sign in</Button>
         </Link>
       </div>
     );
@@ -169,7 +169,7 @@ const Profile = () => {
         <div className="flex items-center gap-3">
           <Link to="/admin" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground">
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            العودة للوحة التحكم
+            Back to dashboard
           </Link>
         </div>
         <ThemeToggle />
@@ -189,15 +189,15 @@ const Profile = () => {
               />
               <div className="flex-1 text-center md:text-right">
                 <h1 className="text-2xl font-bold">{profile.full_name}</h1>
-                <p className="text-muted-foreground">{profile.department || "خدمة العملاء"}</p>
+                <p className="text-muted-foreground">{profile.department || "Customer service"}</p>
                 <div className="mt-2 flex flex-wrap justify-center gap-2 md:justify-start">
                   {role && <Badge variant="default">{roleLabels[role]}</Badge>}
-                  <Badge variant="secondary">{profile.department || "خدمة العملاء"}</Badge>
+                  <Badge variant="secondary">{profile.department || "Customer service"}</Badge>
                 </div>
               </div>
               <Button variant="outline" className="gap-2" onClick={() => setIsEditing(true)}>
                 <Edit className="h-4 w-4" />
-                تعديل الملف الشخصي
+                Edit profile
               </Button>
             </div>
           </CardContent>
@@ -213,14 +213,14 @@ const Profile = () => {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <User className="h-5 w-5" />
-                  المعلومات الشخصية
+                  Personal information
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="flex items-center gap-3">
                   <Mail className="h-5 w-5 text-muted-foreground" />
                   <div>
-                    <p className="text-sm text-muted-foreground">البريد الإلكتروني</p>
+                    <p className="text-sm text-muted-foreground">Email</p>
                     <p className="font-medium">{profile.email}</p>
                   </div>
                 </div>
@@ -228,15 +228,15 @@ const Profile = () => {
                 <div className="flex items-center gap-3">
                   <Building className="h-5 w-5 text-muted-foreground" />
                   <div>
-                    <p className="text-sm text-muted-foreground">القسم</p>
-                    <p className="font-medium">{profile.department || "غير محدد"}</p>
+                    <p className="text-sm text-muted-foreground">Department</p>
+                    <p className="font-medium">{profile.department || "Unspecified"}</p>
                   </div>
                 </div>
                 <Separator />
                 <div className="flex items-center gap-3">
                   <Calendar className="h-5 w-5 text-muted-foreground" />
                   <div>
-                    <p className="text-sm text-muted-foreground">تاريخ الانضمام</p>
+                    <p className="text-sm text-muted-foreground">Join date</p>
                     <p className="font-medium">{formatDate(user.created_at)}</p>
                   </div>
                 </div>
@@ -248,12 +248,12 @@ const Profile = () => {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Shield className="h-5 w-5" />
-                  الصلاحيات والوصول
+                  Permissions and access
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="rounded-lg bg-muted/50 p-4">
-                  <p className="mb-2 font-medium">صلاحيات {role ? roleLabels[role] : "المستخدم"}</p>
+                  <p className="mb-2 font-medium">صلاحيات {role ? roleLabels[role] : "User"}</p>
                   <ul className="space-y-2 text-sm text-muted-foreground">
                     {permissions.map((permission, index) => (
                       <li key={index} className="flex items-center gap-2">
@@ -264,11 +264,11 @@ const Profile = () => {
                   </ul>
                 </div>
                 <div className="rounded-lg border border-border p-4">
-                  <p className="mb-2 font-medium">آخر تسجيل دخول</p>
+                  <p className="mb-2 font-medium">Last sign-in</p>
                   <p className="text-sm text-muted-foreground">
                     {user.last_sign_in_at
                       ? formatDate(user.last_sign_in_at)
-                      : "أول تسجيل دخول"}
+                      : "First sign-in"}
                   </p>
                 </div>
               </CardContent>
@@ -281,25 +281,25 @@ const Profile = () => {
       <Dialog open={isEditing} onOpenChange={setIsEditing}>
         <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
-            <DialogTitle>تعديل الملف الشخصي</DialogTitle>
+            <DialogTitle>Edit profile</DialogTitle>
             <DialogDescription>
-              قم بتحديث معلوماتك الشخصية أدناه
+              Update your personal information below
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label htmlFor="name">الاسم الكامل</Label>
+              <Label htmlFor="name">Full name</Label>
               <Input
                 id="name"
                 value={editedData.full_name}
                 onChange={(e) => setEditedData({ ...editedData, full_name: e.target.value })}
-                placeholder="أدخل اسمك الكامل"
+                placeholder="Enter your full name"
               />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="email">البريد الإلكتروني</Label>
+              <Label htmlFor="email">Email</Label>
               <Input
                 id="email"
                 type="email"
@@ -308,16 +308,16 @@ const Profile = () => {
                 className="bg-muted"
                 dir="ltr"
               />
-              <p className="text-xs text-muted-foreground">لا يمكن تغيير البريد الإلكتروني</p>
+              <p className="text-xs text-muted-foreground">The email address cannot be changed</p>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="department">القسم</Label>
+              <Label htmlFor="department">Department</Label>
               <Input
                 id="department"
                 value={editedData.department}
                 onChange={(e) => setEditedData({ ...editedData, department: e.target.value })}
-                placeholder="أدخل اسم القسم"
+                placeholder="Enter the department name"
               />
             </div>
           </div>
@@ -325,7 +325,7 @@ const Profile = () => {
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={handleCancel} className="gap-2" disabled={isSaving}>
               <X className="h-4 w-4" />
-              إلغاء
+              Cancel
             </Button>
             <Button onClick={handleSave} className="gap-2" disabled={isSaving}>
               {isSaving ? (

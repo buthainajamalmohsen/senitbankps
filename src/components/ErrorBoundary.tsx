@@ -25,9 +25,9 @@ export class ErrorBoundary extends Component<Props, State> {
       <div dir="rtl" className="flex min-h-screen items-center justify-center bg-background p-6">
         <div className="w-full max-w-lg rounded-2xl border border-destructive/30 bg-card p-8 text-center shadow-lg">
           <p className="text-4xl mb-3">⚠️</p>
-          <h1 className="text-xl font-bold text-foreground mb-2">حدث خطأ غير متوقع</h1>
+          <h1 className="text-xl font-bold text-foreground mb-2">An unexpected error occurred</h1>
           <p className="text-sm text-muted-foreground mb-4">
-            واجهت الواجهة خطأً أثناء العرض. أعد تحميل الصفحة، وإذا تكرر الخطأ أرسل التفاصيل أدناه للمطور.
+            The interface hit an error while rendering. Reload the page, and if the error persists send the details below to the developer.
           </p>
           <pre dir="ltr" className="mb-5 max-h-40 overflow-auto rounded-lg bg-muted p-3 text-left text-xs text-destructive whitespace-pre-wrap">
             {this.state.error.message}
@@ -38,7 +38,7 @@ export class ErrorBoundary extends Component<Props, State> {
             onClick={() => window.location.reload()}
             className="rounded-xl bg-primary px-6 py-2.5 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90"
           >
-            إعادة تحميل الصفحة
+            Reload the page
           </button>
         </div>
       </div>

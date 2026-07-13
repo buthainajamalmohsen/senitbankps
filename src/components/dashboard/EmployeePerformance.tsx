@@ -60,7 +60,7 @@ export function EmployeePerformance() {
       });
 
       const mapped = Object.keys(agentSums).map(id => ({
-        name: profileMap[id] || 'موظف غير معروف',
+        name: profileMap[id] || 'Unknown employee',
         score: Math.round((agentSums[id].sum / agentSums[id].count) * 10), // 0-10 → 0-100%
         messages: agentSums[id].count,
       })).sort((a, b) => b.score - a.score);
@@ -84,9 +84,9 @@ export function EmployeePerformance() {
   return (
     <div className="rounded-lg border border-border bg-card shadow-card">
       <div className="border-b border-border p-5">
-        <h3 className="text-lg font-bold text-right">أداء الموظفين (مباشر)</h3>
+        <h3 className="text-lg font-bold text-right">Staff performance (live)</h3>
         <p className="text-sm text-muted-foreground text-right">
-          ترتيب الموظفين بناءً على تقييمات الذكاء الاصطناعي الفعلية
+          Ranking staff based on actual AI evaluations
         </p>
       </div>
 
@@ -111,7 +111,7 @@ export function EmployeePerformance() {
                   borderRadius: "8px",
                   direction: "rtl",
                 }}
-                formatter={(value: number) => [`${value}%`, "التقييم الجمالي"]}
+                formatter={(value: number) => [`${value}%`, "Aesthetic rating"]}
               />
               <Bar
                 dataKey="score"
@@ -125,9 +125,9 @@ export function EmployeePerformance() {
       </div>
 
       <div className="border-t border-border p-5">
-        <h4 className="mb-4 font-bold text-right">لوحة المتصدرين الحقيقية</h4>
+        <h4 className="mb-4 font-bold text-right">Real leaderboard</h4>
         <div className="space-y-3">
-          {data.length === 0 && <p className="text-center text-muted-foreground">لا توجد تقييمات مكتملة حتى الآن</p>}
+          {data.length === 0 && <p className="text-center text-muted-foreground">No completed evaluations yet</p>}
           {data.map((employee, index) => (
             <div
               key={employee.name}
@@ -143,13 +143,13 @@ export function EmployeePerformance() {
                 <div>
                   <p className="font-medium text-right">{employee.name}</p>
                   <p className="text-xs text-muted-foreground text-right">
-                    {employee.messages ? `${employee.messages} تقييم` : 'جاري التجميع...'}
+                    {employee.messages ? `${employee.messages} ratings` : 'Aggregating...'}
                   </p>
                 </div>
               </div>
               <div className="text-left">
                 <p className="text-lg font-bold text-positive">{employee.score}%</p>
-                <p className="text-xs text-muted-foreground">متوسط الأداء</p>
+                <p className="text-xs text-muted-foreground">Average performance</p>
               </div>
             </div>
           ))}

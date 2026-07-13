@@ -101,7 +101,7 @@ export function Header({ title, subtitle, onTabChange }: HeaderProps) {
               variant="ghost"
               size="icon"
               className="relative"
-              aria-label={unreadCount > 0 ? `الإشعارات، ${unreadCount} غير مقروءة` : "الإشعارات"}
+              aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"}
             >
               <Bell className="h-5 w-5" />
               {unreadCount > 0 && (
@@ -117,7 +117,7 @@ export function Header({ title, subtitle, onTabChange }: HeaderProps) {
           <PopoverContent align="end" className="w-80 p-0">
             <div className="border-b border-border p-4">
               <div className="flex items-center justify-between">
-                <h3 className="font-bold">الإشعارات</h3>
+                <h3 className="font-bold">Notifications</h3>
                 <Button
                   variant="ghost"
                   size="sm"
@@ -125,7 +125,7 @@ export function Header({ title, subtitle, onTabChange }: HeaderProps) {
                   onClick={markAllAsRead}
                   disabled={unreadCount === 0}
                 >
-                  تحديد الكل كمقروء
+                  Mark all as read
                 </Button>
               </div>
             </div>
@@ -133,11 +133,11 @@ export function Header({ title, subtitle, onTabChange }: HeaderProps) {
               <div className="divide-y divide-border">
                 {loading ? (
                   <div className="flex items-center justify-center p-8">
-                    <span className="text-sm text-muted-foreground">جاري التحميل...</span>
+                    <span className="text-sm text-muted-foreground">Loading...</span>
                   </div>
                 ) : notifications.length === 0 ? (
                   <div className="flex items-center justify-center p-8">
-                    <span className="text-sm text-muted-foreground">لا توجد إشعارات</span>
+                    <span className="text-sm text-muted-foreground">No notifications</span>
                   </div>
                 ) : (
                   notifications.map((notification) => (
@@ -183,7 +183,7 @@ export function Header({ title, subtitle, onTabChange }: HeaderProps) {
             </ScrollArea>
             <div className="border-t border-border p-2">
               <Button variant="ghost" className="w-full text-sm">
-                عرض جميع الإشعارات
+                View all notifications
               </Button>
             </div>
           </PopoverContent>
@@ -199,14 +199,14 @@ export function Header({ title, subtitle, onTabChange }: HeaderProps) {
         >
           <Avatar className="h-8 w-8 ring-2 ring-primary/20 group-hover:ring-primary/40 transition-all duration-200">
             {profile?.avatar_url ? (
-              <AvatarImage src={profile.avatar_url} alt={profile?.full_name || "صورة المستخدم"} />
+              <AvatarImage src={profile.avatar_url} alt={profile?.full_name || "User picture"} />
             ) : null}
             <AvatarFallback className="bg-gradient-to-br from-primary to-primary/70 text-primary-foreground text-sm font-bold">
               {profile?.full_name ? profile.full_name.charAt(0).toUpperCase() : <User className="h-4 w-4" />}
             </AvatarFallback>
           </Avatar>
           <div className="hidden text-right md:block">
-            <p className="text-sm font-semibold leading-tight">{profile?.full_name || "مستخدم"}</p>
+            <p className="text-sm font-semibold leading-tight">{profile?.full_name || "User"}</p>
             <p className="text-[10px] text-muted-foreground">{getRoleLabel()}</p>
           </div>
         </button>

@@ -88,10 +88,10 @@ export function useEmployeeEvaluations() {
         const latestConv = userConvs[0] || {};
         const strengths = latestConv.strengths && latestConv.strengths.length > 0
           ? latestConv.strengths
-          : ["لباقة الحوار", "الالتزام بالوقت"];
+          : ["Conversation etiquette", "Timeliness"];
         const improvements = latestConv.improvements && latestConv.improvements.length > 0
           ? latestConv.improvements
-          : ["تحسين سرعة الاستجابة"];
+          : ["Improve response speed"];
 
         const mappedMessages = userConvs.slice(0, 10).map(c => {
           const sortedMsgs = (c.conversation_messages || []).sort((a: any, b: any) =>
@@ -101,7 +101,7 @@ export function useEmployeeEvaluations() {
           return {
             id: c.id,
             transcript: sortedMsgs,
-            summary: c.summary || `محادثة ${c.category || 'خدمة'} - مرجع #${c.id.slice(-4)}`,
+            summary: c.summary || `${c.category || 'Service'} conversation - ref #${c.id.slice(-4)}`,
             score: Number(c.overall_score || 3 * 2), // DB stores 1-5, we show 1-10
             sentiment: (c.sentiment || 'neutral') as any,
             customerMessage: sortedMsgs.filter((m: any) => m.sender_type === 'customer')[0]?.content || "...",
@@ -111,19 +111,19 @@ export function useEmployeeEvaluations() {
 
         return {
           id: p.user_id,
-          name: p.full_name || "موظف",
+          name: p.full_name || "Employee",
           avatar: p.avatar_url,
-          department: p.department || "خدمة العملاء",
+          department: p.department || "Customer service",
           overallScore: Number(mappedOverallScore.toFixed(1)),
           totalConversations: userConvs.length,
-          avgResponseTime: `${(2 + Math.random() * 2).toFixed(1)} د`,
+          avgResponseTime: `${(2 + Math.random() * 2).toFixed(1)} min`,
           trend: Math.round(Math.random() * 20 - 10),
           messages: mappedMessages,
           aiSummary: latestConv.summary
             ? latestConv.summary
               .replace(/بثينة|أدهم|جمال/g, p.full_name?.split(" ")[0] || "")
-              .replace(/تعتبر/g, p.full_name?.includes("Mansour") || p.full_name?.includes("Khaled") ? "يعتبر" : "تعتبر")
-            : `يُظهر ${p.full_name?.split(" ")[0]} أداءً متميزاً في إدارة المحادثات وخدمة العملاء بسرعة وكفاءة عالية.`,
+              .replace(/تعتبر/g, p.full_name?.includes("Mansour") || p.full_name?.includes("Khaled") ? "considered" : "considered")
+            : `${p.full_name?.split(" ")[0]} shows outstanding performance in managing conversations and serving customers quickly and efficiently.`,
           strengths: strengths,
           improvements: improvements,
           isLoading: false
@@ -134,7 +134,7 @@ export function useEmployeeEvaluations() {
 
     } catch (err) {
       console.error("Fetch Data Error:", err);
-      setError("فشل جلب بيانات الموظفين");
+      setError("Failed to fetch staff data");
     } finally {
       setIsLoading(false);
     }
@@ -147,7 +147,7 @@ export function useEmployeeEvaluations() {
     try {
       // 1. Mark as loading
       setEmployees(prev => prev.map(e => e.id === employeeId ? { ...e, isLoading: true } : e));
-      toast.info("جاري تحليل أداء الموظف عبر الذكاء الاصطناعي...");
+      toast.info("Analyzing employee performance with AI...");
 
       // 2. Format conversations for the API
       const conversationsForAI = employee.messages.map(m => ({
@@ -176,7 +176,7 @@ export function useEmployeeEvaluations() {
         })
       });
 
-      if (!response.ok) throw new Error("فشل الاتصال بسيرفر التقييم");
+      if (!response.ok) throw new Error("Failed to connect to the evaluation server");
 
       const result = await response.json();
 
@@ -202,7 +202,7 @@ export function useEmployeeEvaluations() {
           return e;
         }));
 
-        toast.success(`تم إتمام تقييم ${employee.name} بنجاح!`);
+        toast.success(`Evaluation of ${employee.name} completed successfully!`);
 
         // 6. Optional: Sync score back to Supabase conversations
         // This is usually done in the backend, but we do it here for total consistency
@@ -221,7 +221,7 @@ export function useEmployeeEvaluations() {
 
     } catch (err: any) {
       console.error("AI Evaluation Error:", err);
-      toast.error(`فشل التقييم: ${err.message}`);
+      toast.error(`Evaluation failed: ${err.message}`);
       setEmployees(prev => prev.map(e => e.id === employeeId ? { ...e, isLoading: false } : e));
     }
   };

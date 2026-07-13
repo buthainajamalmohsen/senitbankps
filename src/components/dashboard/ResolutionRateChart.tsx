@@ -32,9 +32,9 @@ export function ResolutionRateChart() {
         const pct = (n: number) => Math.round((n / total) * 100);
         setResolutionData(
           [
-            { name: "تم الحل", value: pct(resolved), count: resolved, color: "hsl(145, 65%, 42%)", icon: CheckCircle, filter: "resolved" },
-            { name: "قيد المعالجة", value: pct(open), count: open, color: "hsl(45, 85%, 55%)", icon: Clock, filter: "active" },
-            { name: "مغلقة بدون حل", value: pct(other), count: other, color: "hsl(0, 75%, 55%)", icon: XCircle, filter: "all" },
+            { name: "Resolved", value: pct(resolved), count: resolved, color: "hsl(145, 65%, 42%)", icon: CheckCircle, filter: "resolved" },
+            { name: "Processing", value: pct(open), count: open, color: "hsl(45, 85%, 55%)", icon: Clock, filter: "active" },
+            { name: "Closed without resolution", value: pct(other), count: other, color: "hsl(0, 75%, 55%)", icon: XCircle, filter: "all" },
           ].filter(s => s.count > 0)
         );
       })
@@ -50,15 +50,15 @@ export function ResolutionRateChart() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-lg">معدل حل المشاكل</CardTitle>
+        <CardTitle className="text-lg">Problem resolution rate</CardTitle>
         <p className="text-sm text-muted-foreground">
-          توزيع حالات حل المشاكل
+          Distribution of problem-resolution states
         </p>
       </CardHeader>
       <CardContent>
         {resolutionData.length === 0 ? (
           <div className="h-[180px]">
-            <ChartEmptyState message="لا توجد محادثات بعد" />
+            <ChartEmptyState message="No conversations yet" />
           </div>
         ) : (
         <div className="flex items-center gap-6">
@@ -88,7 +88,7 @@ export function ResolutionRateChart() {
                     direction: "rtl",
                   }}
                   formatter={(value: number, _name, entry: any) =>
-                    [`${value}% (${entry?.payload?.count ?? 0} محادثة)`, ""]}
+                    [`${value}% (${entry?.payload?.count ?? 0} conversations)`, ""]}
                 />
               </PieChart>
             </ResponsiveContainer>

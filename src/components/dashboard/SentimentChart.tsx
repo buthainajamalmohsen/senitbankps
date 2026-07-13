@@ -20,7 +20,7 @@ function buildWeekData(convs: Awaited<ReturnType<typeof fetchConversations>>) {
     d.setDate(d.getDate() - i);
     days.push({
       key: d.toDateString(),
-      day: d.toLocaleDateString("ar-EG", { weekday: "long" }),
+      day: d.toLocaleDateString("en-US", { weekday: "long" }),
       positive: 0,
       neutral: 0,
       negative: 0,
@@ -48,16 +48,16 @@ export function SentimentChart() {
   return (
     <div className="rounded-2xl border border-border bg-card shadow-card overflow-hidden">
       <div className="px-5 py-4 border-b border-border bg-gradient-to-l from-primary/8 to-transparent">
-        <h3 className="text-lg font-bold">اتجاهات المشاعر الأسبوعية</h3>
+        <h3 className="text-lg font-bold">Weekly sentiment trends</h3>
         <p className="text-sm text-muted-foreground">
-          تحليل توزيع المشاعر خلال الأيام السبعة الماضية
+          Analyzing sentiment distribution over the last seven days
         </p>
       </div>
       <div className="p-5">
 
       <div className="h-[280px] w-full">
         {!hasData ? (
-          <ChartEmptyState message="لا توجد محادثات خلال الأيام السبعة الماضية" />
+          <ChartEmptyState message="No conversations in the last seven days" />
         ) : (
         <ResponsiveContainer className="notranslate" width="100%" height="100%">
           <AreaChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
@@ -101,7 +101,7 @@ export function SentimentChart() {
             <Area
               type="monotone"
               dataKey="positive"
-              name="إيجابي"
+              name="Positive"
               stroke="hsl(145, 65%, 42%)"
               fill="url(#positiveGradient)"
               strokeWidth={2}
@@ -109,7 +109,7 @@ export function SentimentChart() {
             <Area
               type="monotone"
               dataKey="neutral"
-              name="محايد"
+              name="Neutral"
               stroke="hsl(45, 85%, 55%)"
               fill="url(#neutralGradient)"
               strokeWidth={2}
@@ -117,7 +117,7 @@ export function SentimentChart() {
             <Area
               type="monotone"
               dataKey="negative"
-              name="سلبي"
+              name="Negative"
               stroke="hsl(0, 75%, 55%)"
               fill="url(#negativeGradient)"
               strokeWidth={2}
@@ -130,15 +130,15 @@ export function SentimentChart() {
       <div className="mt-4 flex items-center justify-center gap-6">
         <div className="flex items-center gap-2">
           <span className="h-3 w-3 rounded-full bg-positive" />
-          <span className="text-sm">إيجابي</span>
+          <span className="text-sm">Positive</span>
         </div>
         <div className="flex items-center gap-2">
           <span className="h-3 w-3 rounded-full bg-secondary" />
-          <span className="text-sm">محايد</span>
+          <span className="text-sm">Neutral</span>
         </div>
         <div className="flex items-center gap-2">
           <span className="h-3 w-3 rounded-full bg-negative" />
-          <span className="text-sm">سلبي</span>
+          <span className="text-sm">Negative</span>
         </div>
       </div>
       </div>

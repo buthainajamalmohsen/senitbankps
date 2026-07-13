@@ -28,11 +28,11 @@ interface ConversationEvaluationProps {
 
 export function ConversationEvaluation({ evaluation }: ConversationEvaluationProps) {
   const radarData = [
-    { subject: "جودة الخدمة", score: evaluation.serviceQuality, fullMark: 100 },
-    { subject: "رضا العميل", score: evaluation.customerSatisfaction, fullMark: 100 },
-    { subject: "الاحترافية", score: evaluation.professionalism, fullMark: 100 },
-    { subject: "التعاطف", score: evaluation.empathy, fullMark: 100 },
-    { subject: "حل المشكلة", score: evaluation.problemResolution, fullMark: 100 },
+    { subject: "Service quality", score: evaluation.serviceQuality, fullMark: 100 },
+    { subject: "Customer satisfaction", score: evaluation.customerSatisfaction, fullMark: 100 },
+    { subject: "Professionalism", score: evaluation.professionalism, fullMark: 100 },
+    { subject: "Empathy", score: evaluation.empathy, fullMark: 100 },
+    { subject: "Problem resolution", score: evaluation.problemResolution, fullMark: 100 },
   ];
 
   const getScoreColor = (score: number) => {
@@ -52,9 +52,9 @@ export function ConversationEvaluation({ evaluation }: ConversationEvaluationPro
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-lg font-bold">تقييم المحادثة بالذكاء الاصطناعي</h3>
+          <h3 className="text-lg font-bold">Evaluate the conversation with AI</h3>
           <p className="text-sm text-muted-foreground">
-            تحليل شامل لجودة التفاعل مع العميل
+            Comprehensive analysis of interaction quality with the customer
           </p>
         </div>
         <div className="flex items-center gap-4 text-sm text-muted-foreground">
@@ -77,7 +77,7 @@ export function ConversationEvaluation({ evaluation }: ConversationEvaluationPro
         )}
       >
         <div>
-          <p className="text-sm font-medium text-muted-foreground">التقييم العام</p>
+          <p className="text-sm font-medium text-muted-foreground">Overall rating</p>
           <p className={cn("text-4xl font-bold", getScoreColor(evaluation.overallScore))}>
             {evaluation.overallScore}%
           </p>
@@ -99,7 +99,7 @@ export function ConversationEvaluation({ evaluation }: ConversationEvaluationPro
 
       {/* Radar Chart */}
       <div className="rounded-lg border border-border bg-card p-5">
-        <h4 className="mb-4 font-bold">تحليل الأداء التفصيلي</h4>
+        <h4 className="mb-4 font-bold">Detailed performance analysis</h4>
         <div className="h-[280px] w-full">
           <ResponsiveContainer className="notranslate" width="100%" height="100%">
             <RadarChart data={radarData}>
@@ -114,7 +114,7 @@ export function ConversationEvaluation({ evaluation }: ConversationEvaluationPro
                 tick={{ fontSize: 10 }}
               />
               <Radar
-                name="التقييم"
+                name="Rating"
                 dataKey="score"
                 stroke="hsl(158, 64%, 35%)"
                 fill="hsl(158, 64%, 35%)"
@@ -128,7 +128,7 @@ export function ConversationEvaluation({ evaluation }: ConversationEvaluationPro
                   borderRadius: "8px",
                   direction: "rtl",
                 }}
-                formatter={(value: number) => [`${value}%`, "النتيجة"]}
+                formatter={(value: number) => [`${value}%`, "Score"]}
               />
             </RadarChart>
           </ResponsiveContainer>
@@ -140,7 +140,7 @@ export function ConversationEvaluation({ evaluation }: ConversationEvaluationPro
         <div className="rounded-lg border border-positive/20 bg-positive/5 p-4">
           <div className="mb-3 flex items-center gap-2 font-bold text-positive">
             <TrendingUp className="h-5 w-5" />
-            نقاط القوة
+            Strengths
           </div>
           <ul className="space-y-2">
             {evaluation.strengths.map((strength, index) => (
@@ -155,7 +155,7 @@ export function ConversationEvaluation({ evaluation }: ConversationEvaluationPro
         <div className="rounded-lg border border-negative/20 bg-negative/5 p-4">
           <div className="mb-3 flex items-center gap-2 font-bold text-negative">
             <TrendingDown className="h-5 w-5" />
-            نقاط التحسين
+            Improvement points
           </div>
           <ul className="space-y-2">
             {evaluation.weaknesses.map((weakness, index) => (
@@ -170,7 +170,7 @@ export function ConversationEvaluation({ evaluation }: ConversationEvaluationPro
 
       {/* Recommendations */}
       <div className="rounded-lg border border-primary/20 bg-primary/5 p-4">
-        <h4 className="mb-3 font-bold text-primary">توصيات الذكاء الاصطناعي</h4>
+        <h4 className="mb-3 font-bold text-primary">AI recommendations</h4>
         <ul className="space-y-2">
           {evaluation.recommendations.map((rec, index) => (
             <li key={index} className="flex items-start gap-2 text-sm">

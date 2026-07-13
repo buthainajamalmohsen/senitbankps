@@ -41,15 +41,15 @@ export function ResponseTimeChart() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-lg">متوسط وقت الاستجابة</CardTitle>
+        <CardTitle className="text-lg">Average response time</CardTitle>
         <p className="text-sm text-muted-foreground">
-          مقارنة وقت الاستجابة الفعلي مع الهدف المحدد (3 دقائق)
+          Comparing actual response time against the set target (3 minutes)
         </p>
       </CardHeader>
       <CardContent>
         <div className="h-[250px] w-full">
           {responseTimeData.length === 0 ? (
-            <ChartEmptyState message="لا توجد ردود مسجّلة خلال آخر 30 يوماً" />
+            <ChartEmptyState message="No replies recorded in the last 30 days" />
           ) : (
           <ResponsiveContainer className="notranslate" width="100%" height="100%">
             <LineChart data={responseTimeData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
@@ -67,7 +67,7 @@ export function ResponseTimeChart() {
                 axisLine={false}
                 className="fill-muted-foreground"
                 domain={[0, "auto"]}
-                tickFormatter={(value) => `${value} د`}
+                tickFormatter={(value) => `${value} min`}
               />
               <Tooltip
                 contentStyle={{
@@ -77,14 +77,14 @@ export function ResponseTimeChart() {
                   direction: "rtl",
                 }}
                 formatter={(value: number, name: string) => [
-                  `${value} دقيقة`,
-                  name === "avgTime" ? "الفعلي" : "الهدف",
+                  `${value} minutes`,
+                  name === "avgTime" ? "Actual" : "Target",
                 ]}
               />
               <Line
                 type="monotone"
                 dataKey="avgTime"
-                name="الفعلي"
+                name="Actual"
                 stroke="hsl(var(--primary))"
                 strokeWidth={2}
                 dot={{ fill: "hsl(var(--primary))", strokeWidth: 2 }}
@@ -93,7 +93,7 @@ export function ResponseTimeChart() {
               <Line
                 type="monotone"
                 dataKey="target"
-                name="الهدف"
+                name="Target"
                 stroke="hsl(145, 65%, 42%)"
                 strokeWidth={2}
                 strokeDasharray="5 5"
@@ -106,11 +106,11 @@ export function ResponseTimeChart() {
         <div className="mt-4 flex items-center justify-center gap-6">
           <div className="flex items-center gap-2">
             <span className="h-0.5 w-6 bg-primary" />
-            <span className="text-sm">وقت الاستجابة الفعلي</span>
+            <span className="text-sm">Actual response time</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="h-0.5 w-6 border-t-2 border-dashed border-positive" />
-            <span className="text-sm">الهدف</span>
+            <span className="text-sm">Target</span>
           </div>
         </div>
       </CardContent>

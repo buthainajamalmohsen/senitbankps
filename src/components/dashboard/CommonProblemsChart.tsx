@@ -54,15 +54,15 @@ export function CommonProblemsChart() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-lg">أكثر المشاكل شيوعاً</CardTitle>
+        <CardTitle className="text-lg">Most frequent problems</CardTitle>
         <p className="text-sm text-muted-foreground">
-          توزيع المشاكل الأكثر تكراراً خلال الشهر الحالي
+          Distribution of the most frequent problems during the current month
         </p>
       </CardHeader>
       <CardContent>
         <div className="h-[300px] w-full">
           {problemsData.length === 0 ? (
-            <ChartEmptyState message="لا توجد مشاكل مصنّفة هذا الشهر" />
+            <ChartEmptyState message="No categorized problems this month" />
           ) : (
           <ResponsiveContainer className="notranslate" width="100%" height="100%">
             <BarChart
@@ -94,7 +94,7 @@ export function CommonProblemsChart() {
                   borderRadius: "8px",
                   direction: "rtl",
                 }}
-                formatter={(value: number) => [`${value} حالة`, "العدد"]}
+                formatter={(value: number) => [`${value} cases`, "Count"]}
               />
               <Bar
                 dataKey="count"

@@ -85,7 +85,7 @@ export function KnowledgeBasePage() {
       const data = await res.json();
       setEntries(data.entries || []);
     } catch {
-      toast.error("فشل تحميل قاعدة المعرفة");
+      toast.error("Failed to load the knowledge base");
     } finally {
       setLoading(false);
     }
@@ -109,10 +109,10 @@ export function KnowledgeBasePage() {
       });
       if (!res.ok) throw new Error();
       toast.success(checked
-        ? "البوت رح يشتغل تلقائياً على المحادثات الجديدة"
-        : "البوت رح يشتغل فقط لما يفعّله الموظف يدوياً");
+        ? "The bot will run automatically on new conversations"
+        : "The bot will run only when an agent enables it manually");
     } catch {
-      toast.error("فشل تحديث الإعداد");
+      toast.error("Failed to update the setting");
       setAutoStart(!checked);
     }
   };
@@ -133,7 +133,7 @@ export function KnowledgeBasePage() {
       title: e.title,
       answer: e.answer,
       category: e.category || "استفسارات عامة",
-      keywords: (e.keywords || []).join("، "),
+      keywords: (e.keywords || []).join(", "),
       is_active: e.is_active,
     });
     setDialogOpen(true);
@@ -141,7 +141,7 @@ export function KnowledgeBasePage() {
 
   const save = async () => {
     if (!form.title.trim() || !form.answer.trim()) {
-      toast.error("العنوان والجواب مطلوبان");
+      toast.error("Title and answer are required");
       return;
     }
     setSaving(true);
@@ -160,28 +160,28 @@ export function KnowledgeBasePage() {
         body: JSON.stringify(payload),
       });
       if (!res.ok) throw new Error();
-      toast.success(editing ? "تم تحديث المُدخل" : "تمت إضافة المُدخل");
+      toast.success(editing ? "Entry updated" : "Entry added");
       setDialogOpen(false);
       fetchEntries();
     } catch {
-      toast.error("فشل الحفظ");
+      toast.error("Save failed");
     } finally {
       setSaving(false);
     }
   };
 
   const remove = async (e: KBEntry) => {
-    if (!confirm(`حذف "${e.title}"؟`)) return;
+    if (!confirm(`Delete "${e.title}"?`)) return;
     try {
       const res = await fetch(`${API_URL}/api/knowledge/${e.id}`, {
         method: "DELETE",
         headers: authHeaders(),
       });
       if (!res.ok) throw new Error();
-      toast.success("تم الحذف");
+      toast.success("Deleted");
       setEntries(prev => prev.filter(x => x.id !== e.id));
     } catch {
-      toast.error("فشل الحذف");
+      toast.error("Delete failed");
     }
   };
 
@@ -194,10 +194,10 @@ export function KnowledgeBasePage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error();
-      toast.success(`تمت مزامنة الموقع: ${data.totalChunks} مقطع من ${data.pages?.length || 0} صفحة`);
+      toast.success(`Website synced: ${data.totalChunks} chunks from ${data.pages?.length || 0} pages`);
       fetchEntries();
     } catch {
-      toast.error("فشلت مزامنة الموقع");
+      toast.error("Website sync failed");
     } finally {
       setSyncing(false);
     }
@@ -224,7 +224,7 @@ export function KnowledgeBasePage() {
             <BookOpen className="h-6 w-6 text-primary" />
           </div>
           <div>
-            <h2 className="text-xl font-bold">قاعدة معرفة المساعد الآلي</h2>
+            <h2 className="text-xl font-bold">AI assistant knowledge base</h2>
             <p className="text-sm text-muted-foreground">
               {manualCount} مُدخل معتمد • {webCount} مقطع من الموقع
             </p>
@@ -233,11 +233,11 @@ export function KnowledgeBasePage() {
         <div className="flex items-center gap-2">
           <Button variant="outline" onClick={syncWebsite} disabled={syncing}>
             {syncing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-            <span className="mr-1">مزامنة الموقع</span>
+            <span className="mr-1">Sync website</span>
           </Button>
           <Button onClick={openAdd}>
             <Plus className="h-4 w-4" />
-            <span className="mr-1">إضافة مُدخل</span>
+            <span className="mr-1">Add an entry</span>
           </Button>
         </div>
       </div>
@@ -246,9 +246,9 @@ export function KnowledgeBasePage() {
       <Card className="border-primary/20 bg-primary/5">
         <CardContent className="p-4 flex items-center justify-between gap-3">
           <div>
-            <p className="font-semibold text-sm">التشغيل التلقائي للمساعد الآلي</p>
+            <p className="font-semibold text-sm">Automatic activation of the AI assistant</p>
             <p className="text-xs text-muted-foreground mt-0.5">
-              لما يكون مفعّلاً، البوت يرد على المحادثات الجديدة من أول رسالة — والموظف يقدر يطفيه أو يتدخّل بأي لحظة.
+              When enabled, the bot replies to new conversations from the first message — and the agent can turn it off or step in at any time.
             </p>
           </div>
           <Switch checked={autoStart} onCheckedChange={toggleAutoStart} />
@@ -263,7 +263,7 @@ export function KnowledgeBasePage() {
         <div className="relative flex-1">
           <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="ابحث في قاعدة المعرفة..."
+            placeholder="Search the knowledge base..."
             value={search}
             onChange={e => setSearch(e.target.value)}
             className="pr-9"
@@ -274,9 +274,9 @@ export function KnowledgeBasePage() {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">كل المصادر</SelectItem>
-            <SelectItem value="manual">معتمد يدوياً</SelectItem>
-            <SelectItem value="web">من موقع البنك</SelectItem>
+            <SelectItem value="all">All sources</SelectItem>
+            <SelectItem value="manual">Manually approved</SelectItem>
+            <SelectItem value="web">From the bank's website</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -289,7 +289,7 @@ export function KnowledgeBasePage() {
       ) : filtered.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center text-muted-foreground">
-            لا توجد مُدخلات. أضف مُدخلاً أو زامن الموقع.
+            No entries. Add an entry or sync the website.
           </CardContent>
         </Card>
       ) : (
@@ -303,15 +303,15 @@ export function KnowledgeBasePage() {
                       <h3 className="font-bold truncate">{e.title}</h3>
                       {e.source === "web" ? (
                         <Badge variant="secondary" className="gap-1 text-xs">
-                          <Globe className="h-3 w-3" /> الموقع
+                          <Globe className="h-3 w-3" /> Website
                         </Badge>
                       ) : (
                         <Badge className="gap-1 text-xs">
-                          <FileText className="h-3 w-3" /> معتمد
+                          <FileText className="h-3 w-3" /> Approved
                         </Badge>
                       )}
                       {e.category && <Badge variant="outline" className="text-xs">{e.category}</Badge>}
-                      {!e.is_active && <Badge variant="destructive" className="text-xs">معطّل</Badge>}
+                      {!e.is_active && <Badge variant="destructive" className="text-xs">Disabled</Badge>}
                     </div>
                     <p className="text-sm text-muted-foreground line-clamp-2">{e.answer}</p>
                     {e.source_url && (
@@ -342,29 +342,29 @@ export function KnowledgeBasePage() {
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>{editing ? "تعديل مُدخل" : "إضافة مُدخل جديد"}</DialogTitle>
+            <DialogTitle>{editing ? "Edit entry" : "Add a new entry"}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <label className="text-sm font-medium mb-1.5 block">العنوان</label>
+              <label className="text-sm font-medium mb-1.5 block">Title</label>
               <Input
                 value={form.title}
                 onChange={e => setForm({ ...form, title: e.target.value })}
-                placeholder="مثال: خطوات إعادة تعيين كلمة المرور"
+                placeholder="Example: steps to reset the password"
               />
             </div>
             <div>
-              <label className="text-sm font-medium mb-1.5 block">الجواب المعتمد</label>
+              <label className="text-sm font-medium mb-1.5 block">Approved answer</label>
               <Textarea
                 value={form.answer}
                 onChange={e => setForm({ ...form, answer: e.target.value })}
-                placeholder="الجواب الذي سيستخدمه البوت..."
+                placeholder="The answer the bot will use..."
                 rows={5}
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="text-sm font-medium mb-1.5 block">التصنيف</label>
+                <label className="text-sm font-medium mb-1.5 block">Classification</label>
                 <Select value={form.category} onValueChange={v => setForm({ ...form, category: v })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -377,20 +377,20 @@ export function KnowledgeBasePage() {
                   checked={form.is_active}
                   onCheckedChange={v => setForm({ ...form, is_active: v })}
                 />
-                <span className="text-sm">مُفعّل</span>
+                <span className="text-sm">Enabled</span>
               </div>
             </div>
             <div>
-              <label className="text-sm font-medium mb-1.5 block">كلمات مفتاحية (افصل بفاصلة)</label>
+              <label className="text-sm font-medium mb-1.5 block">Keywords (separate with a comma)</label>
               <Input
                 value={form.keywords}
                 onChange={e => setForm({ ...form, keywords: e.target.value })}
-                placeholder="كلمة المرور، باسورد، نسيت"
+                placeholder="password, pass, forgot"
               />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDialogOpen(false)}>إلغاء</Button>
+            <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
             <Button onClick={save} disabled={saving}>
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
               حفظ
@@ -444,7 +444,7 @@ function BotFeedbackReview() {
               downEntries.push({
                 messageId: msgId,
                 conversationId: c.id,
-                customerName: c.customer_name || 'عميل',
+                customerName: c.customer_name || 'Customer',
                 at: fb.at || '',
               });
             }
@@ -490,7 +490,7 @@ function BotFeedbackReview() {
       <CardContent className="p-4 space-y-3">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div>
-            <p className="font-semibold text-sm">أداء ردود المساعد الآلي</p>
+            <p className="font-semibold text-sm">AI assistant reply performance</p>
             <p className="text-xs text-muted-foreground mt-0.5">
               من تقييمات الموظفين على الردود ({total} تقييم)
             </p>
@@ -512,7 +512,7 @@ function BotFeedbackReview() {
               onClick={() => setExpanded(v => !v)}
               className="text-xs font-bold text-primary hover:underline"
             >
-              {expanded ? "إخفاء الردود المرفوضة" : `عرض الردود المرفوضة (${downvoted.length})`}
+              {expanded ? "Hide rejected replies" : `View rejected replies (${downvoted.length})`}
             </button>
 
             {expanded && (
@@ -525,12 +525,12 @@ function BotFeedbackReview() {
                       detail: { tab: 'conversations', conversationId: d.conversationId },
                     }))}
                     className="w-full text-right rounded-lg border border-negative/20 bg-negative/5 p-3 transition-colors hover:bg-negative/10 hover:border-negative/40 cursor-pointer"
-                    title="افتح المحادثة"
+                    title="Open the conversation"
                   >
                     <p className="text-sm leading-relaxed line-clamp-3">{d.content}</p>
                     <p className="mt-1.5 text-[11px] text-muted-foreground">
                       محادثة مع {d.customerName}
-                      {d.at && ` · ${new Date(d.at).toLocaleDateString('ar-EG')}`}
+                      {d.at && ` · ${new Date(d.at).toLocaleDateString('en-US')}`}
                       {" — "}اضغط لفتح المحادثة، أو أضِف مُدخلاً معتمداً يغطي هذا السؤال لتحسين الرد.
                     </p>
                   </button>

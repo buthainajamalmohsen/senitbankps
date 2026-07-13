@@ -127,18 +127,18 @@ export function average(values: number[]): number | null {
 export function channelLabel(channel: string | null): string {
   const key = (channel || "").toLowerCase();
   const map: Record<string, string> = {
-    whatsapp: "واتساب",
-    messenger: "ماسنجر",
-    facebook: "فيسبوك",
-    web: "المحادثة",
-    chat: "المحادثة",
-    instagram: "انستغرام",
+    whatsapp: "WhatsApp",
+    messenger: "Messenger",
+    facebook: "Facebook",
+    web: "Conversation",
+    chat: "Conversation",
+    instagram: "Instagram",
   };
-  return map[key] || channel || "غير محدد";
+  return map[key] || channel || "Unspecified";
 }
 
 /** تسمية ساعة اليوم بالعربية: 6 ص، 12 م ... */
 export function hourLabel(hour: number): string {
   const h12 = hour % 12 === 0 ? 12 : hour % 12;
-  return `${h12} ${hour < 12 ? "ص" : "م"}`;
+  return `${h12} ${hour < 12 ? "AM" : "PM"}`;
 }

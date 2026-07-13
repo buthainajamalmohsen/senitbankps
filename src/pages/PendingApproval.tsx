@@ -58,9 +58,9 @@ export default function PendingApproval() {
                 <LogOut className="h-8 w-8 text-destructive" />
               </div>
               <div className="space-y-2">
-                <h2 className="text-xl font-bold text-foreground">تم رفض الطلب</h2>
+                <h2 className="text-xl font-bold text-foreground">Request rejected</h2>
                 <p className="text-sm text-muted-foreground">
-                  {profile.rejection_reason || "لم يتم قبول طلب التسجيل. تواصل مع مسؤول النظام لمزيد من المعلومات."}
+                  {profile.rejection_reason || "The registration request was not accepted. Contact the system administrator for more information."}
                 </p>
               </div>
             </>
@@ -70,21 +70,21 @@ export default function PendingApproval() {
                 <Clock className="h-8 w-8 text-primary animate-pulse" />
               </div>
               <div className="space-y-2">
-                <h2 className="text-xl font-bold text-foreground">طلبك قيد المراجعة</h2>
+                <h2 className="text-xl font-bold text-foreground">Your request is under review</h2>
                 <p className="text-sm text-muted-foreground leading-relaxed">
-                  تم استلام طلب تسجيلك بنجاح. سيتم مراجعته من قِبل مسؤول النظام وإشعارك عند الموافقة.
+                  Your registration request was received successfully. It will be reviewed by the system administrator and you'll be notified upon approval.
                 </p>
               </div>
 
               <div className="rounded-xl bg-muted/50 p-4 text-right space-y-1">
-                <p className="text-xs text-muted-foreground">الحساب المُسجَّل</p>
+                <p className="text-xs text-muted-foreground">Registered account</p>
                 <p className="text-sm font-semibold">{profile?.full_name}</p>
                 <p dir="ltr" className="text-xs text-muted-foreground text-right">{profile?.email}</p>
               </div>
 
               <div className="flex items-center gap-2 justify-center text-xs text-muted-foreground">
                 <CheckCircle className="h-3.5 w-3.5 text-primary" />
-                <span>ستنتقل تلقائياً عند الموافقة</span>
+                <span>You will be redirected automatically upon approval</span>
               </div>
             </>
           )}
@@ -92,7 +92,7 @@ export default function PendingApproval() {
 
         <Button variant="outline" onClick={handleSignOut} className="gap-2 w-full">
           <LogOut className="h-4 w-4" />
-          تسجيل الخروج
+          Sign out
         </Button>
       </div>
     </div>

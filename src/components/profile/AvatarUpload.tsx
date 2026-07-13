@@ -22,13 +22,13 @@ export function AvatarUpload({ userId, currentAvatarUrl, fullName, onUploadCompl
 
     // Validate file type
     if (!file.type.startsWith("image/")) {
-      toast.error("يرجى اختيار ملف صورة");
+      toast.error("Please choose an image file");
       return;
     }
 
     // Validate file size (max 2MB)
     if (file.size > 2 * 1024 * 1024) {
-      toast.error("حجم الصورة يجب أن يكون أقل من 2 ميجابايت");
+      toast.error("Image size must be less than 2 MB");
       return;
     }
 
@@ -69,11 +69,11 @@ export function AvatarUpload({ userId, currentAvatarUrl, fullName, onUploadCompl
       }
 
       onUploadComplete(urlWithTimestamp);
-      toast.success("تم تحديث الصورة الشخصية بنجاح");
+      toast.success("Profile picture updated successfully");
     } catch (error: any) {
       console.error("Full Upload Debug Context:", error);
-      const errorMessage = error.message || "حدث خطأ غير معروف";
-      toast.error(`خطأ في الرفع: ${errorMessage}`);
+      const errorMessage = error.message || "An unknown error occurred";
+      toast.error(`Upload error: ${errorMessage}`);
     } finally {
       setIsUploading(false);
     }
