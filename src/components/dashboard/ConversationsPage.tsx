@@ -861,6 +861,18 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
 
   const stats = globalStats ?? listStats;
 
+  // هل في فلترة/بحث فعّال؟ لو لا، نعرض العدد الحقيقي الكامل بدل طول القائمة المقصوصة على 100
+  const hasActiveFilters =
+    searchQuery.trim() !== "" ||
+    statusFilter !== "all" ||
+    sentimentFilter !== "all" ||
+    channelFilter !== "all" ||
+    categoryFilter !== "all";
+
+  const listedCount = hasActiveFilters
+    ? sortedConversations.length
+    : (globalStats?.total ?? sortedConversations.length);
+
   const handleViewConversation = (conv: Conversation) => {
     setSelectedConversation(conv);
     setEvaluationResult(null); // Clear previous evaluation
@@ -1428,7 +1440,7 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
         <div className="flex items-center justify-between mb-4 px-2">
           <h2 className="text-xl font-bold flex items-center gap-2">
             المحادثات المذكورة
-            <Badge variant="secondary" className="rounded-full px-3">{sortedConversations.length}</Badge>
+            <Badge variant="secondary" className="rounded-full px-3">{listedCount}</Badge>
           </h2>
           {searchQuery && (
             <Button variant="ghost" size="sm" onClick={clearFilters} className="text-primary font-bold">
@@ -1646,7 +1658,7 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
 
       {/* View Conversation Dialog */}
       <Dialog open={isViewDialogOpen} onOpenChange={setIsViewDialogOpen}>
-        <DialogContent className={isChatFullscreen ? "max-w-full w-screen h-screen m-0 p-6 rounded-none flex flex-col" : "max-h-[90vh] max-w-2xl overflow-hidden flex flex-col"}>
+        <DialogContent className={isChatFullscreen ? "max-w-full w-screen h-screen m-0 p-6 rounded-none flex flex-col" : "h-[88vh] max-w-2xl overflow-hidden flex flex-col"}>
           <DialogHeader className="shrink-0 relative pr-8">
             <Button
               variant="ghost"
@@ -1725,8 +1737,8 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
           )}
 
           {/* Messages */}
-          <div className={`relative ${isChatFullscreen ? "flex-1 min-h-0 flex flex-col" : ""}`}>
-          <ScrollArea className={`rounded-lg border border-border bg-muted/30 flex-1 ${isChatFullscreen ? "h-full" : "min-h-[200px] h-[400px] max-h-[45vh]"}`}>
+          <div className="relative flex-1 min-h-[120px] flex flex-col overflow-hidden">
+          <ScrollArea className="rounded-lg border border-border bg-muted/30 flex-1 min-h-0 h-full">
             <div className="space-y-4 p-4" ref={messagesContainerRef}>
               {selectedConversation?.messages.map((msg) => (
                 <div
@@ -1836,7 +1848,7 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
           </div>
 
           {evaluationResult && (
-            <div className="bg-primary/5 border border-primary/20 rounded-lg p-4 space-y-2 max-h-[150px] overflow-y-auto">
+            <div className="shrink-0 bg-primary/5 border border-primary/20 rounded-lg p-4 space-y-2 max-h-[150px] overflow-y-auto">
               <div className="flex justify-between items-center mb-2">
                 <h4 className="font-bold flex items-center gap-2 text-primary">
                   <Sparkles className="h-4 w-4" /> ملخص وتقييم المحادثة الآلي
@@ -1858,7 +1870,7 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
           {/* Reply Input */}
           {/* AI Suggested Replies */}
           {suggestedReplies.length > 0 && (
-            <div className="flex flex-wrap gap-2 mb-3 animate-in fade-in slide-in-from-bottom-2">
+            <div className="shrink-0 flex flex-wrap gap-2 mb-3 max-h-24 overflow-y-auto animate-in fade-in slide-in-from-bottom-2">
               <span className="text-xs text-muted-foreground w-full mb-1 flex items-center gap-1">
                 <Sparkles className="h-3 w-3 text-amber-500" /> ردود مقترحة:
               </span>
@@ -1874,7 +1886,7 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
             </div>
           )}
 
-          <div className="flex gap-2">
+          <div className="shrink-0 flex gap-2">
             {/* قوالب الردود الجاهزة */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -1942,7 +1954,7 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
             </Button>
           </div>
 
-          <DialogFooter className="gap-2 sm:justify-between items-center w-full">
+          <DialogFooter className="shrink-0 gap-2 sm:justify-between items-center w-full">
             <Button
               variant="secondary"
               onClick={handleEvaluate}

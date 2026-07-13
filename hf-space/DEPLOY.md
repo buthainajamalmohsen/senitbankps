@@ -11,9 +11,11 @@ Hugging Face، بحيث تشتغل 24/7 مستقلة عن جهازك.
 
 ```powershell
 pip install -U "huggingface_hub[cli]"
-huggingface-cli login
+hf auth login
 ```
 الصقي التوكن من: https://huggingface.co/settings/tokens  (اختاري صلاحية **Write**).
+> الأمر الجديد اسمه `hf` (وليس `huggingface-cli` القديم). لو ما تعرّف، استخدمي المسار الكامل:
+> `C:\Users\lenovo\anaconda3\Scripts\hf auth login`
 
 ---
 
@@ -22,7 +24,7 @@ huggingface-cli login
 من جذر المشروع `c:\senitbankps`:
 
 ```powershell
-huggingface-cli upload <USERNAME>/pib-arabert-classifier ./fine_tuned_pib_model_v2 . --repo-type model
+hf upload <USERNAME>/pib-arabert-classifier ./fine_tuned_pib_model_v2 . --repo-type model
 ```
 - بينشئ المستودع تلقائياً ويرفع الموديل (540 ميغا عبر LFS — بيأخذ شوي حسب النت).
 - بعد الرفع تأكدي إنه ظهر على: `https://huggingface.co/<USERNAME>/pib-arabert-classifier`
@@ -39,7 +41,7 @@ huggingface-cli upload <USERNAME>/pib-arabert-classifier ./fine_tuned_pib_model_
 بعدها ارفعي ملفات الخدمة (من مجلد `hf-space`):
 
 ```powershell
-huggingface-cli upload <USERNAME>/sentibank-classifier ./hf-space . --repo-type space
+hf upload <USERNAME>/sentibank-classifier ./hf-space . --repo-type space
 ```
 
 ---

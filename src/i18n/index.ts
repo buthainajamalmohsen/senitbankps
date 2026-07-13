@@ -14,7 +14,7 @@ export type AppLanguage = keyof typeof LANGUAGES;
 
 /** Apply document direction + lang whenever the language changes. */
 function applyDirection(lng: string) {
-  const lang = (lng in LANGUAGES ? lng : "ar") as AppLanguage;
+  const lang = (lng in LANGUAGES ? lng : "en") as AppLanguage;
   const { dir } = LANGUAGES[lang];
   const html = document.documentElement;
   html.setAttribute("lang", lang);
@@ -29,7 +29,7 @@ i18n
       ar: { translation: ar },
       en: { translation: en },
     },
-    fallbackLng: "ar",
+    fallbackLng: "en",
     supportedLngs: ["ar", "en"],
     detection: {
       order: ["localStorage", "htmlTag"],

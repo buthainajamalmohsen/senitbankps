@@ -29,13 +29,13 @@ interface SidebarProps {
 const menuItems = [
   { id: "dashboard",     icon: LayoutDashboard, roles: ["admin", "manager", "employee"] },
   { id: "conversations", icon: MessageSquare,   roles: ["admin", "manager", "employee"] },
-  { id: "settings",      icon: Settings,        roles: ["admin", "manager", "employee"] },
   { id: "analytics",     icon: BarChart3,       roles: ["admin", "manager"] },
   { id: "evaluation",    icon: Brain,           roles: ["admin", "manager"] },
   { id: "knowledge",     icon: BookOpen,        roles: ["admin", "manager"] },
   { id: "performance",   icon: TrendingUp,      roles: ["admin", "manager"] },
-  { id: "alerts",        icon: AlertTriangle,   roles: ["admin", "manager"] },
   { id: "team",          icon: Users,           roles: ["admin"] },
+  { id: "alerts",        icon: AlertTriangle,   roles: ["admin", "manager"] },
+  { id: "settings",      icon: Settings,        roles: ["admin", "manager", "employee"] },
 ] as const;
 
 type AppRole = "admin" | "manager" | "employee";
