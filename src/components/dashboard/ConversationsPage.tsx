@@ -1941,7 +1941,7 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
                       <div className="mb-2">
                         <img
                           src={msg.mediaUrl || `${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/media/${msg.mediaId}?access_token=${sessionToken}`}
-                          alt="Image from the customer"
+                          alt={t("conv.imageFromCustomer")}
                           className="rounded-md max-w-full h-auto cursor-pointer hover:opacity-90 transition-opacity"
                           onClick={() => window.open(msg.mediaUrl || `${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/media/${msg.mediaId}?access_token=${sessionToken}`, '_blank')}
                         />
@@ -2058,7 +2058,7 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
           {suggestedReplies.length > 0 && (
             <div className="shrink-0 flex flex-wrap gap-2 mb-3 max-h-24 overflow-y-auto animate-in fade-in slide-in-from-bottom-2">
               <span className="text-xs text-muted-foreground w-full mb-1 flex items-center gap-1">
-                <Sparkles className="h-3 w-3 text-amber-500" /> Suggested replies:
+                <Sparkles className="h-3 w-3 text-amber-500" /> {t("conv.suggestedReplies")}
               </span>
               {suggestedReplies.map((suggestion, idx) => (
                 <button
@@ -2076,15 +2076,15 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
             {/* قوالب الردود الجاهزة */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="icon" title="Canned reply templates" aria-label="Canned reply templates">
+                <Button variant="outline" size="icon" title={t("conv.cannedTemplates")} aria-label={t("conv.cannedTemplates")}>
                   <FileBox className="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-72 rounded-xl">
-                <p className="px-2 py-1.5 text-xs font-bold text-muted-foreground">Canned reply templates</p>
+                <p className="px-2 py-1.5 text-xs font-bold text-muted-foreground">{t("conv.cannedTemplates")}</p>
                 <DropdownMenuSeparator />
                 {cannedTemplates.length === 0 ? (
-                  <p className="px-2 py-3 text-xs text-muted-foreground text-center">No templates yet</p>
+                  <p className="px-2 py-3 text-xs text-muted-foreground text-center">{t("conv.noTemplates")}</p>
                 ) : (
                   <div className="max-h-64 overflow-y-auto">
                     {cannedTemplates.map(tpl => (
@@ -2104,7 +2104,7 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
                     <DropdownMenuSeparator />
                     <DropdownMenuItem className="gap-2 cursor-pointer font-bold text-primary" onClick={openTemplatesManager}>
                       <Pencil className="h-3.5 w-3.5" />
-                      Manage templates
+                      {t("conv.manageTemplates")}
                     </DropdownMenuItem>
                   </>
                 )}
@@ -2112,7 +2112,7 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
             </DropdownMenu>
 
             <Input
-              placeholder={isRecording ? "🔴 Recording... press to stop" : "Type your reply here..."}
+              placeholder={isRecording ? t("conv.recordingPlaceholder") : t("conv.replyPlaceholder")}
               value={replyMessage}
               onChange={(e) => setReplyMessage(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleSendReply()}
@@ -2125,7 +2125,7 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
               size="icon"
               variant={isRecording ? "destructive" : "outline"}
               disabled={isTranscribing}
-              title={isRecording ? "Stop recording and convert it to text" : "Voice dictation"}
+              title={isRecording ? t("conv.stopRecording") : t("conv.voiceDictation")}
             >
               {isTranscribing ? (
                 <RefreshCw className="h-4 w-4 animate-spin" />
@@ -2148,16 +2148,16 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
               className="gap-2 h-9"
             >
               {isEvaluating ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4 text-yellow-500" />}
-              {isEvaluating ? "Evaluating..." : "Evaluate and summarize"}
+              {isEvaluating ? t("conv.evaluating") : t("conv.evaluateAndSummarize")}
             </Button>
 
             <div className="flex gap-2">
               <Button variant="outline" onClick={() => setIsViewDialogOpen(false)}>
-                Close
+                {t("common.close")}
               </Button>
               <Button onClick={handleSendReply} disabled={!replyMessage.trim()} className="gap-2">
                 <Send className="h-4 w-4" />
-                Send reply
+                {t("conv.sendReply")}
               </Button>
             </div>
           </DialogFooter>
@@ -2168,16 +2168,16 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
       <Dialog open={isAssignDialogOpen} onOpenChange={setIsAssignDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Change the assignee</DialogTitle>
+            <DialogTitle>{t("conv.assign.title")}</DialogTitle>
             <DialogDescription>
-              Choose the agent responsible for this conversation
+              {t("conv.assign.subtitle")}
             </DialogDescription>
           </DialogHeader>
 
           <div className="py-4">
             <Select value={selectedAgent} onValueChange={setSelectedAgent}>
               <SelectTrigger>
-                <SelectValue placeholder="Choose the agent" />
+                <SelectValue placeholder={t("conv.assign.choose")} />
               </SelectTrigger>
               <SelectContent className="bg-popover">
                 {teamMembers.map((member) => (
@@ -2191,10 +2191,10 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
 
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setIsAssignDialogOpen(false)}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button onClick={handleConfirmAssign} disabled={!selectedAgent}>
-              Confirm assignment
+              {t("conv.assign.confirm")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -2204,9 +2204,9 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
       <Dialog open={isTemplatesDialogOpen} onOpenChange={setIsTemplatesDialogOpen}>
         <DialogContent className="sm:max-w-[560px] max-h-[85vh] flex flex-col">
           <DialogHeader>
-            <DialogTitle>Manage canned reply templates</DialogTitle>
+            <DialogTitle>{t("conv.templatesManager.title")}</DialogTitle>
             <DialogDescription>
-              اكتب {"{اسم_العميل}"} داخل النص وسيُستبدل تلقائياً باسم العميل عند الاستخدام
+              {t("conv.templatesManager.hint")}
             </DialogDescription>
           </DialogHeader>
 
@@ -2217,14 +2217,14 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
                   <Input
                     value={tpl.title}
                     onChange={e => setEditTemplates(prev => prev.map((t, i) => i === idx ? { ...t, title: e.target.value } : t))}
-                    placeholder="Template title"
+                    placeholder={t("conv.templatesManager.titlePlaceholder")}
                     className="h-9 font-bold"
                   />
                   <Button
                     variant="ghost"
                     size="icon"
                     className="h-9 w-9 shrink-0 text-negative hover:bg-negative/10"
-                    aria-label="Delete template"
+                    aria-label={t("conv.templatesManager.deleteTemplate")}
                     onClick={() => setEditTemplates(prev => prev.filter((_, i) => i !== idx))}
                   >
                     <Trash2 className="h-4 w-4" />
@@ -2233,7 +2233,7 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
                 <Textarea
                   value={tpl.text}
                   onChange={e => setEditTemplates(prev => prev.map((t, i) => i === idx ? { ...t, text: e.target.value } : t))}
-                  placeholder="Reply text..."
+                  placeholder={t("conv.templatesManager.textPlaceholder")}
                   rows={2}
                   className="text-sm"
                 />
@@ -2246,17 +2246,17 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
               onClick={() => setEditTemplates(prev => [...prev, { id: `tpl_${Date.now()}`, title: "", text: "" }])}
             >
               <Plus className="h-4 w-4" />
-              Add a new template
+              {t("conv.templatesManager.addNew")}
             </Button>
           </div>
 
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setIsTemplatesDialogOpen(false)} disabled={savingTemplates}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button onClick={saveTemplates} disabled={savingTemplates} className="gap-2">
               {savingTemplates ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-              حفظ القوالب
+              {t("conv.templatesManager.save")}
             </Button>
           </DialogFooter>
         </DialogContent>

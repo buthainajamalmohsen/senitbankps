@@ -41,22 +41,40 @@ function normalizeDigits(str) {
         .replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x06F0));
 }
 
+// عبارات تقييم نصية صريحة بدون أرقام (عبث متدرج أو تعبير طبيعي) → تُثبَّت مباشرة على أقصى/أدنى تقييم
+const NEGATIVE_RATING_PHRASES = [
+    'سالب مليون', 'سالب ١٠٠', 'سالب 100', 'أسوأ تقييم', 'اسوأ تقييم', 'أسوأ تجربة',
+    'سيء جدا', 'سيئ جدا', 'سيء جداً', 'سيئ جداً', 'زبالة', 'مصيبة', 'وسخ'
+];
+const POSITIVE_RATING_PHRASES = [
+    'ممتاز', 'رائع', 'تمام', 'كويس', 'منيح', 'عادي', 'جيد جدا', 'جيد جداً'
+];
+
+function matchesRatingPhrase(t, phrases) {
+    return phrases.some(p => t === p || t.includes(p));
+}
+
 /**
  * استخراج تقييم 1–5 من رسالة قصيرة.
  * نتشدد بالطول حتى لا نلتقط رقماً من رسالة عادية («بدي 5 شيكات» ليست تقييماً).
  * الأرقام خارج المدى تُثبَّت (clamp): فوق 5 → 5 (تقييم كامل إيجابي)،
  * صفر أو أقل → 1 (سلبي) — بدل رفض الرد ومعاملته كرسالة عادية.
+ * عبارات نصية صريحة (بدون رقم) مثل «سالب مليون» أو «ممتاز» تُثبَّت أيضاً على 1/5.
  */
 function parseRating(text) {
     const t = normalizeDigits(text).trim();
-    if (t.length > 12) return null;
+    if (t.length > 20) return null;
     // نلتقط أي رقم صحيح لوحده (مع رموز محيطة بسيطة مثل «/10» أو نجمة)، ثم نثبّته على 1–5
     const m = t.match(/^[^0-9]{0,10}(\d{1,3})(?:\s*\/\s*\d{1,3})?[^0-9]{0,6}$/);
-    if (!m) return null;
-    let n = Number(m[1]);
-    if (n > 5) n = 5;
-    if (n < 1) n = 1;
-    return n;
+    if (m) {
+        let n = Number(m[1]);
+        if (n > 5) n = 5;
+        if (n < 1) n = 1;
+        return n;
+    }
+    if (matchesRatingPhrase(t, NEGATIVE_RATING_PHRASES)) return 1;
+    if (matchesRatingPhrase(t, POSITIVE_RATING_PHRASES)) return 5;
+    return null;
 }
 
 /**
