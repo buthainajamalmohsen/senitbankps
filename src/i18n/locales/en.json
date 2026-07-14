@@ -715,7 +715,7 @@
     },
     "templatesManager": {
       "title": "Manage canned reply templates",
-      "hint": "Type {{customerName}} inside the text and it will be automatically replaced with the customer's name when used",
+      "hint": "Type {اسم_العميل} inside the text and it will be automatically replaced with the customer's name when used",
       "titlePlaceholder": "Template title",
       "deleteTemplate": "Delete template",
       "textPlaceholder": "Reply text...",
