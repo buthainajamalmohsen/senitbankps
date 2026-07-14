@@ -4,6 +4,7 @@ import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
 import { CheckCircle, Clock, XCircle } from "lucide-react";
 import { fetchConversations } from "@/lib/dashboardData";
 import { ChartEmptyState } from "./ChartEmptyState";
+import { useTranslation } from "react-i18next";
 
 interface Slice {
   name: string;
@@ -15,6 +16,7 @@ interface Slice {
 }
 
 export function ResolutionRateChart() {
+  const { t } = useTranslation();
   const [resolutionData, setResolutionData] = useState<Slice[]>([]);
 
   useEffect(() => {
@@ -32,14 +34,14 @@ export function ResolutionRateChart() {
         const pct = (n: number) => Math.round((n / total) * 100);
         setResolutionData(
           [
-            { name: "Resolved", value: pct(resolved), count: resolved, color: "hsl(145, 65%, 42%)", icon: CheckCircle, filter: "resolved" },
-            { name: "Processing", value: pct(open), count: open, color: "hsl(45, 85%, 55%)", icon: Clock, filter: "active" },
-            { name: "Closed without resolution", value: pct(other), count: other, color: "hsl(0, 75%, 55%)", icon: XCircle, filter: "all" },
+            { name: t("charts.resolved"), value: pct(resolved), count: resolved, color: "hsl(145, 65%, 42%)", icon: CheckCircle, filter: "resolved" },
+            { name: t("charts.processing"), value: pct(open), count: open, color: "hsl(45, 85%, 55%)", icon: Clock, filter: "active" },
+            { name: t("charts.closedNoResolution"), value: pct(other), count: other, color: "hsl(0, 75%, 55%)", icon: XCircle, filter: "all" },
           ].filter(s => s.count > 0)
         );
       })
       .catch(err => console.error("ResolutionRateChart load error:", err));
-  }, []);
+  }, [t]);
 
   const navigateWithFilter = (filter: string) => {
     sessionStorage.setItem("pendingFilterType", "status");
@@ -50,15 +52,15 @@ export function ResolutionRateChart() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-lg">Problem resolution rate</CardTitle>
+        <CardTitle className="text-lg">{t("charts.resolutionTitle")}</CardTitle>
         <p className="text-sm text-muted-foreground">
-          Distribution of problem-resolution states
+          {t("charts.resolutionSubtitle")}
         </p>
       </CardHeader>
       <CardContent>
         {resolutionData.length === 0 ? (
           <div className="h-[180px]">
-            <ChartEmptyState message="No conversations yet" />
+            <ChartEmptyState message={t("charts.emptyNoConvs")} />
           </div>
         ) : (
         <div className="flex items-center gap-6">
@@ -88,7 +90,7 @@ export function ResolutionRateChart() {
                     direction: "rtl",
                   }}
                   formatter={(value: number, _name, entry: any) =>
-                    [`${value}% (${entry?.payload?.count ?? 0} conversations)`, ""]}
+                    [t("charts.resolutionTooltip", { value, count: entry?.payload?.count ?? 0 }), ""]}
                 />
               </PieChart>
             </ResponsiveContainer>

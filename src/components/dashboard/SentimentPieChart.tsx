@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
 import { fetchConversations, sentimentOf } from "@/lib/dashboardData";
 import { ChartEmptyState } from "./ChartEmptyState";
+import { useTranslation } from "react-i18next";
 
 // Color map for when real data arrives without a color property
 const SENTIMENT_COLORS: Record<string, string> = {
@@ -34,6 +35,7 @@ interface SentimentPieChartProps {
 }
 
 export function SentimentPieChart({ data }: SentimentPieChartProps) {
+  const { t } = useTranslation();
   // عند عدم تمرير بيانات من الأب، يجلب المكوّن التوزيع الحقيقي بنفسه
   const [fetched, setFetched] = useState<any[]>([]);
 
@@ -44,9 +46,9 @@ export function SentimentPieChart({ data }: SentimentPieChartProps) {
         const counts = { positive: 0, neutral: 0, negative: 0 };
         for (const c of convs) counts[sentimentOf(c)]++;
         setFetched([
-          { name: "Positive", value: counts.positive, color: "hsl(145, 65%, 42%)" },
-          { name: "Neutral", value: counts.neutral, color: "hsl(45, 85%, 55%)" },
-          { name: "Negative", value: counts.negative, color: "hsl(0, 75%, 55%)" },
+          { name: "Positive", nameKey: "charts.positive", value: counts.positive, color: "hsl(145, 65%, 42%)" },
+          { name: "Neutral", nameKey: "charts.neutral", value: counts.neutral, color: "hsl(45, 85%, 55%)" },
+          { name: "Negative", nameKey: "charts.negative", value: counts.negative, color: "hsl(0, 75%, 55%)" },
         ]);
       })
       .catch(err => console.error("SentimentPieChart load error:", err));
@@ -54,18 +56,20 @@ export function SentimentPieChart({ data }: SentimentPieChartProps) {
 
   const displayData = data ?? fetched;
   const currentTotal = displayData.reduce((sum, entry) => sum + (entry.value || 0), 0);
+  // اسم معروض حسب اللغة (مع الحفاظ على المفتاح الداخلي للألوان)
+  const labelOf = (item: any) => (item.nameKey ? t(item.nameKey) : item.name);
 
   return (
     <div className="rounded-2xl border border-border bg-card shadow-card overflow-hidden">
       <div className="px-5 py-4 border-b border-border bg-gradient-to-l from-secondary/10 to-transparent text-right">
-        <h3 className="text-lg font-bold">Sentiment distribution</h3>
-        <p className="text-sm text-muted-foreground">Percentages per category</p>
+        <h3 className="text-lg font-bold">{t("charts.sentimentDistribution")}</h3>
+        <p className="text-sm text-muted-foreground">{t("charts.perCategory")}</p>
       </div>
 
       <div className="p-5">
       <div className="h-[200px] w-full">
         {currentTotal === 0 ? (
-          <ChartEmptyState message="No categorized conversations yet" />
+          <ChartEmptyState message={t("charts.emptyCategorized")} />
         ) : (
         <ResponsiveContainer className="notranslate" width="100%" height="100%">
           <PieChart>
@@ -91,7 +95,7 @@ export function SentimentPieChart({ data }: SentimentPieChartProps) {
               }}
               formatter={(value: number) => {
                 const perc = currentTotal > 0 ? Math.round((value / currentTotal) * 100) : 0;
-                return [`${value} conversations (${perc}%)`, ""];
+                return [t("charts.conversationsTooltip", { value, perc }), ""];
               }}
             />
           </PieChart>
@@ -107,7 +111,7 @@ export function SentimentPieChart({ data }: SentimentPieChartProps) {
                 className="h-3 w-3 rounded-full"
                 style={{ backgroundColor: getColor(item, index) }}
               />
-              <span className="text-sm font-medium">{item.name}</span>
+              <span className="text-sm font-medium">{labelOf(item)}</span>
             </div>
             <span className="text-sm font-bold">
               {currentTotal > 0 ? Math.round(((item.value || 0) / currentTotal) * 100) : 0}%

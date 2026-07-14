@@ -1,15 +1,22 @@
 import { useState, useEffect } from "react";
-import { AlertTriangle, TrendingUp, TrendingDown, Clock, RefreshCw, CheckCircle, Loader2, Bell } from "lucide-react";
+import { AlertTriangle, TrendingUp, Clock, RefreshCw, CheckCircle, Loader2, Bell } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { useTranslation } from "react-i18next";
+
+// نخزّن مفاتيح الترجمة (وليس النص) حتى تتبدّل اللغة فوراً دون إعادة توليد
+interface TransRef {
+  key: string;
+  params?: Record<string, any>;
+}
 
 interface Alert {
   id: string;
   type: "critical" | "warning" | "info";
-  title: string;
-  description: string;
-  time: string;
+  title: TransRef;
+  description: TransRef;
+  time: TransRef;
   isRead: boolean;
 }
 
@@ -20,7 +27,7 @@ const alertStyles = {
     icon: AlertTriangle,
     iconColor: "text-negative",
     badgeColor: "bg-negative/10 text-negative",
-    label: "Critical",
+    labelKey: "smartAlerts.labelCritical",
   },
   warning: {
     border: "border-secondary/30",
@@ -28,7 +35,7 @@ const alertStyles = {
     icon: Clock,
     iconColor: "text-secondary-foreground",
     badgeColor: "bg-secondary/10 text-secondary-foreground",
-    label: "Warning",
+    labelKey: "smartAlerts.labelWarning",
   },
   info: {
     border: "border-positive/30",
@@ -36,22 +43,23 @@ const alertStyles = {
     icon: TrendingUp,
     iconColor: "text-positive",
     badgeColor: "bg-positive/10 text-positive",
-    label: "Info",
+    labelKey: "smartAlerts.labelInfo",
   },
 };
 
-function timeAgo(dateStr: string): string {
+function timeAgo(dateStr: string): TransRef {
   const diff = Date.now() - new Date(dateStr).getTime();
   const mins = Math.floor(diff / 60000);
   const hours = Math.floor(mins / 60);
   const days = Math.floor(hours / 24);
-  if (mins < 1) return "Now";
-  if (mins < 60) return `${mins} minutes ago`;
-  if (hours < 24) return `${hours} hours ago`;
-  return `${days} days ago`;
+  if (mins < 1) return { key: "smartAlerts.timeNow" };
+  if (mins < 60) return { key: "smartAlerts.timeMinutesAgo", params: { count: mins } };
+  if (hours < 24) return { key: "smartAlerts.timeHoursAgo", params: { count: hours } };
+  return { key: "smartAlerts.timeDaysAgo", params: { count: days } };
 }
 
 export function SmartAlerts() {
+  const { t } = useTranslation();
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [loading, setLoading] = useState(true);
   const [readIds, setReadIds] = useState<Set<string>>(new Set());
@@ -60,6 +68,7 @@ export function SmartAlerts() {
     setLoading(true);
     try {
       const generated: Alert[] = [];
+      const last24h: TransRef = { key: "smartAlerts.last24h" };
 
       // جلب المحادثات آخر 24 ساعة
       const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
@@ -79,8 +88,8 @@ export function SmartAlerts() {
         generated.push({
           id: "neg-open",
           type: "critical",
-          title: `${negativeOpen.length} open negative conversations`,
-          description: `There are ${negativeOpen.length} conversations with negative sentiment still unresolved - they need immediate attention.`,
+          title: { key: "smartAlerts.negOpenTitle", params: { count: negativeOpen.length } },
+          description: { key: "smartAlerts.negOpenDesc", params: { count: negativeOpen.length } },
           time: timeAgo(negativeOpen[0].created_at),
           isRead: false,
         });
@@ -94,18 +103,18 @@ export function SmartAlerts() {
           generated.push({
             id: "neg-percent",
             type: "critical",
-            title: "A noticeable spike in negative sentiment",
-            description: `${negPercent}% of today's conversations carry negative sentiment - above the allowed limit (30%).`,
-            time: "Last 24 hours",
+            title: { key: "smartAlerts.negSpikeTitle" },
+            description: { key: "smartAlerts.negSpikeDesc", params: { percent: negPercent } },
+            time: last24h,
             isRead: false,
           });
         } else if (negPercent >= 20) {
           generated.push({
             id: "neg-percent-warn",
             type: "warning",
-            title: "Rising complaint rate",
-            description: `${negPercent}% of today's conversations have negative sentiment - a review is recommended.`,
-            time: "Last 24 hours",
+            title: { key: "smartAlerts.complaintRiseTitle" },
+            description: { key: "smartAlerts.complaintRiseDesc", params: { percent: negPercent } },
+            time: last24h,
             isRead: false,
           });
         }
@@ -121,18 +130,18 @@ export function SmartAlerts() {
           generated.push({
             id: "response-time",
             type: "critical",
-            title: "Response time exceeded the allowed limit",
-            description: `Average response time today ${avgTime.toFixed(1)} minutes - exceeds the defined standard (5 minutes).`,
-            time: "Last 24 hours",
+            title: { key: "smartAlerts.responseExceededTitle" },
+            description: { key: "smartAlerts.responseExceededDesc", params: { time: avgTime.toFixed(1) } },
+            time: last24h,
             isRead: false,
           });
         } else if (avgTime > 3) {
           generated.push({
             id: "response-time-warn",
             type: "warning",
-            title: "A rise in average response time",
-            description: `Average response time ${avgTime.toFixed(1)} minutes - above the target rate (3 minutes).`,
-            time: "Last 24 hours",
+            title: { key: "smartAlerts.responseRiseTitle" },
+            description: { key: "smartAlerts.responseRiseDesc", params: { time: avgTime.toFixed(1) } },
+            time: last24h,
             isRead: false,
           });
         }
@@ -146,9 +155,9 @@ export function SmartAlerts() {
           generated.push({
             id: "pos-high",
             type: "info",
-            title: "Excellent improvement in customer satisfaction",
-            description: `${posPercent}% of today's conversations are positive - great work from the team!`,
-            time: "Last 24 hours",
+            title: { key: "smartAlerts.satisfactionTitle" },
+            description: { key: "smartAlerts.satisfactionDesc", params: { percent: posPercent } },
+            time: last24h,
             isRead: true,
           });
         }
@@ -175,9 +184,16 @@ export function SmartAlerts() {
           generated.push({
             id: "volume-spike",
             type: "warning",
-            title: "Unusual spike in the number of conversations",
-            description: `Today's conversation volume (${todayCount}) is ${Math.round(((todayCount - yesterdayCount) / yesterdayCount) * 100)}% higher than yesterday (${yesterdayCount}).`,
-            time: "Last 24 hours",
+            title: { key: "smartAlerts.volumeSpikeTitle" },
+            description: {
+              key: "smartAlerts.volumeSpikeDesc",
+              params: {
+                today: todayCount,
+                yesterday: yesterdayCount,
+                percent: Math.round(((todayCount - yesterdayCount) / yesterdayCount) * 100),
+              },
+            },
+            time: last24h,
             isRead: false,
           });
         }
@@ -188,9 +204,9 @@ export function SmartAlerts() {
         generated.push({
           id: "all-good",
           type: "info",
-          title: "Everything is fine",
-          description: "No critical alerts right now. The team is performing excellently!",
-          time: "Now",
+          title: { key: "smartAlerts.allGoodTitle" },
+          description: { key: "smartAlerts.allGoodDesc" },
+          time: { key: "smartAlerts.timeNow" },
           isRead: true,
         });
       }
@@ -230,8 +246,8 @@ export function SmartAlerts() {
           <div className="flex items-center gap-2">
             <Bell className="h-5 w-5 text-primary" />
             <div>
-              <h3 className="text-lg font-bold">Smart alerts</h3>
-              <p className="text-sm text-muted-foreground">Based on actual conversation data</p>
+              <h3 className="text-lg font-bold">{t("smartAlerts.title")}</h3>
+              <p className="text-sm text-muted-foreground">{t("smartAlerts.subtitle")}</p>
             </div>
           </div>
           {unreadCount > 0 && (
@@ -244,10 +260,10 @@ export function SmartAlerts() {
           {unreadCount > 0 && (
             <Button variant="ghost" size="sm" onClick={handleMarkAllRead} className="text-xs gap-1">
               <CheckCircle className="h-3 w-3" />
-              Mark all as read
+              {t("smartAlerts.markAllRead")}
             </Button>
           )}
-          <Button variant="ghost" size="icon" onClick={generateAlerts} disabled={loading} title="Refresh">
+          <Button variant="ghost" size="icon" onClick={generateAlerts} disabled={loading} title={t("smartAlerts.refresh")}>
             <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
           </Button>
         </div>
@@ -258,7 +274,7 @@ export function SmartAlerts() {
         {loading ? (
           <div className="flex items-center justify-center py-12 gap-3 text-muted-foreground">
             <Loader2 className="h-5 w-5 animate-spin" />
-            <span>Analyzing data...</span>
+            <span>{t("smartAlerts.analyzing")}</span>
           </div>
         ) : (
           alerts.map((alert) => {
@@ -291,18 +307,18 @@ export function SmartAlerts() {
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2 flex-wrap">
                       <h4 className={cn("font-bold text-sm", !read && "text-foreground")}>
-                        {alert.title}
+                        {t(alert.title.key, alert.title.params)}
                       </h4>
                       <span className={cn("text-[10px] px-2 py-0.5 rounded-full font-bold", style.badgeColor)}>
-                        {style.label}
+                        {t(style.labelKey)}
                       </span>
                     </div>
                     {!read && (
                       <span className="h-2 w-2 shrink-0 rounded-full bg-primary mt-1" />
                     )}
                   </div>
-                  <p className="mt-1 text-sm text-muted-foreground leading-relaxed">{alert.description}</p>
-                  <p className="mt-2 text-xs text-muted-foreground">{alert.time}</p>
+                  <p className="mt-1 text-sm text-muted-foreground leading-relaxed">{t(alert.description.key, alert.description.params)}</p>
+                  <p className="mt-2 text-xs text-muted-foreground">{t(alert.time.key, alert.time.params)}</p>
                 </div>
               </div>
             );
@@ -314,7 +330,7 @@ export function SmartAlerts() {
       {!loading && alerts.length > 0 && (
         <div className="border-t border-border p-3 text-center">
           <p className="text-xs text-muted-foreground">
-            Alerts refresh automatically every 5 minutes based on conversation data
+            {t("smartAlerts.autoRefresh")}
           </p>
         </div>
       )}

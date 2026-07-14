@@ -6,8 +6,10 @@ import { Button } from "@/components/ui/button";
 import { EmployeeEvaluationCard } from "./EmployeeEvaluationCard";
 import { useEmployeeEvaluations } from "@/hooks/useEmployeeEvaluations";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useTranslation } from "react-i18next";
 
 export function EmployeeEvaluationList() {
+  const { t } = useTranslation();
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState("score");
   const { employees, isLoading, error, refetch, evaluateWithAI } = useEmployeeEvaluations();
@@ -53,7 +55,7 @@ export function EmployeeEvaluationList() {
         <p className="text-destructive font-medium">{error}</p>
         <Button variant="outline" className="mt-4" onClick={refetch}>
           <RefreshCw className="h-4 w-4 ml-2" />
-          Retry
+          {t("eval.retry")}
         </Button>
       </div>
     );
@@ -68,22 +70,22 @@ export function EmployeeEvaluationList() {
       {/* Header & Filters */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h3 className="text-lg font-bold">Evaluate staff performance</h3>
+          <h3 className="text-lg font-bold">{t("eval.title")}</h3>
           <p className="text-sm text-muted-foreground">
-            Evaluate each employee with AI-generated message summaries
+            {t("eval.subtitle")}
           </p>
         </div>
 
         <div className="flex items-center gap-3">
           <Button variant="outline" size="sm" onClick={refetch}>
             <RefreshCw className="h-4 w-4 ml-2" />
-            Refresh
+            {t("eval.refresh")}
           </Button>
 
           <div className="relative">
             <Search className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
-              placeholder="Search for an employee..."
+              placeholder={t("eval.searchPlaceholder")}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-[200px] pr-9"
@@ -93,12 +95,12 @@ export function EmployeeEvaluationList() {
           <Select value={sortBy} onValueChange={setSortBy}>
             <SelectTrigger className="w-[160px]">
               <Filter className="h-4 w-4 ml-2" />
-              <SelectValue placeholder="Sort by" />
+              <SelectValue placeholder={t("eval.sortBy")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="score">Top rating</SelectItem>
-              <SelectItem value="conversations">Number of conversations</SelectItem>
-              <SelectItem value="trend">Biggest improvement</SelectItem>
+              <SelectItem value="score">{t("eval.sortScore")}</SelectItem>
+              <SelectItem value="conversations">{t("eval.sortConversations")}</SelectItem>
+              <SelectItem value="trend">{t("eval.sortTrend")}</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -110,25 +112,25 @@ export function EmployeeEvaluationList() {
           <div className="text-2xl font-bold text-primary">
             {averageScore > 0 ? averageScore.toFixed(1) : "-"}
           </div>
-          <p className="text-sm text-muted-foreground">Overall average rating</p>
+          <p className="text-sm text-muted-foreground">{t("eval.avgRating")}</p>
         </div>
         <div className="rounded-lg border border-border bg-card p-4 text-center">
           <div className="text-2xl font-bold text-positive">
             {employees.filter((e) => e.overallScore >= 8).length}
           </div>
-          <p className="text-sm text-muted-foreground">Excellent performance</p>
+          <p className="text-sm text-muted-foreground">{t("eval.excellent")}</p>
         </div>
         <div className="rounded-lg border border-border bg-card p-4 text-center">
           <div className="text-2xl font-bold text-warning">
             {employees.filter((e) => e.overallScore >= 6 && e.overallScore < 8).length}
           </div>
-          <p className="text-sm text-muted-foreground">Good performance</p>
+          <p className="text-sm text-muted-foreground">{t("eval.good")}</p>
         </div>
         <div className="rounded-lg border border-border bg-card p-4 text-center">
           <div className="text-2xl font-bold text-negative">
             {employees.filter((e) => e.overallScore < 6 && e.overallScore > 0).length}
           </div>
-          <p className="text-sm text-muted-foreground">Needs improvement</p>
+          <p className="text-sm text-muted-foreground">{t("eval.needsImprovement")}</p>
         </div>
       </div>
 
@@ -147,8 +149,8 @@ export function EmployeeEvaluationList() {
         <div className="rounded-lg border border-border bg-card p-8 text-center">
           <p className="text-muted-foreground">
             {employees.length === 0
-              ? "No staff currently"
-              : "No staff match the search"}
+              ? t("eval.noStaff")
+              : t("eval.noMatch")}
           </p>
         </div>
       )}

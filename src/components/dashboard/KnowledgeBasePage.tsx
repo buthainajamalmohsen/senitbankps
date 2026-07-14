@@ -32,6 +32,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import { useTranslation } from "react-i18next";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
@@ -55,6 +56,7 @@ interface KBEntry {
 const emptyForm = { title: "", answer: "", category: "استفسارات عامة", keywords: "", is_active: true };
 
 export function KnowledgeBasePage() {
+  const { t } = useTranslation();
   const [entries, setEntries] = useState<KBEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
@@ -85,7 +87,7 @@ export function KnowledgeBasePage() {
       const data = await res.json();
       setEntries(data.entries || []);
     } catch {
-      toast.error("Failed to load the knowledge base");
+      toast.error(t("kb.loadFailed"));
     } finally {
       setLoading(false);
     }
@@ -108,11 +110,9 @@ export function KnowledgeBasePage() {
         body: JSON.stringify({ enabled: checked }),
       });
       if (!res.ok) throw new Error();
-      toast.success(checked
-        ? "The bot will run automatically on new conversations"
-        : "The bot will run only when an agent enables it manually");
+      toast.success(checked ? t("kb.botAutoOn") : t("kb.botAutoOff"));
     } catch {
-      toast.error("Failed to update the setting");
+      toast.error(t("kb.updateSettingFailed"));
       setAutoStart(!checked);
     }
   };
@@ -141,7 +141,7 @@ export function KnowledgeBasePage() {
 
   const save = async () => {
     if (!form.title.trim() || !form.answer.trim()) {
-      toast.error("Title and answer are required");
+      toast.error(t("kb.titleAnswerRequired"));
       return;
     }
     setSaving(true);
@@ -160,28 +160,28 @@ export function KnowledgeBasePage() {
         body: JSON.stringify(payload),
       });
       if (!res.ok) throw new Error();
-      toast.success(editing ? "Entry updated" : "Entry added");
+      toast.success(editing ? t("kb.entryUpdated") : t("kb.entryAdded"));
       setDialogOpen(false);
       fetchEntries();
     } catch {
-      toast.error("Save failed");
+      toast.error(t("kb.saveFailed"));
     } finally {
       setSaving(false);
     }
   };
 
   const remove = async (e: KBEntry) => {
-    if (!confirm(`Delete "${e.title}"?`)) return;
+    if (!confirm(t("kb.confirmDelete", { title: e.title }))) return;
     try {
       const res = await fetch(`${API_URL}/api/knowledge/${e.id}`, {
         method: "DELETE",
         headers: authHeaders(),
       });
       if (!res.ok) throw new Error();
-      toast.success("Deleted");
+      toast.success(t("kb.deleted"));
       setEntries(prev => prev.filter(x => x.id !== e.id));
     } catch {
-      toast.error("Delete failed");
+      toast.error(t("kb.deleteFailed"));
     }
   };
 
@@ -194,10 +194,10 @@ export function KnowledgeBasePage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error();
-      toast.success(`Website synced: ${data.totalChunks} chunks from ${data.pages?.length || 0} pages`);
+      toast.success(t("kb.syncSuccess", { chunks: data.totalChunks, pages: data.pages?.length || 0 }));
       fetchEntries();
     } catch {
-      toast.error("Website sync failed");
+      toast.error(t("kb.syncFailed"));
     } finally {
       setSyncing(false);
     }
@@ -224,20 +224,20 @@ export function KnowledgeBasePage() {
             <BookOpen className="h-6 w-6 text-primary" />
           </div>
           <div>
-            <h2 className="text-xl font-bold">AI assistant knowledge base</h2>
+            <h2 className="text-xl font-bold">{t("kb.title")}</h2>
             <p className="text-sm text-muted-foreground">
-              {manualCount} مُدخل معتمد • {webCount} مقطع من الموقع
+              {t("kb.subtitle", { manual: manualCount, web: webCount })}
             </p>
           </div>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="outline" onClick={syncWebsite} disabled={syncing}>
             {syncing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-            <span className="mr-1">Sync website</span>
+            <span className="mr-1">{t("kb.syncWebsite")}</span>
           </Button>
           <Button onClick={openAdd}>
             <Plus className="h-4 w-4" />
-            <span className="mr-1">Add an entry</span>
+            <span className="mr-1">{t("kb.addEntry")}</span>
           </Button>
         </div>
       </div>
@@ -246,9 +246,9 @@ export function KnowledgeBasePage() {
       <Card className="border-primary/20 bg-primary/5">
         <CardContent className="p-4 flex items-center justify-between gap-3">
           <div>
-            <p className="font-semibold text-sm">Automatic activation of the AI assistant</p>
+            <p className="font-semibold text-sm">{t("kb.autoTitle")}</p>
             <p className="text-xs text-muted-foreground mt-0.5">
-              When enabled, the bot replies to new conversations from the first message — and the agent can turn it off or step in at any time.
+              {t("kb.autoDesc")}
             </p>
           </div>
           <Switch checked={autoStart} onCheckedChange={toggleAutoStart} />
@@ -263,7 +263,7 @@ export function KnowledgeBasePage() {
         <div className="relative flex-1">
           <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="Search the knowledge base..."
+            placeholder={t("kb.searchPlaceholder")}
             value={search}
             onChange={e => setSearch(e.target.value)}
             className="pr-9"
@@ -274,9 +274,9 @@ export function KnowledgeBasePage() {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All sources</SelectItem>
-            <SelectItem value="manual">Manually approved</SelectItem>
-            <SelectItem value="web">From the bank's website</SelectItem>
+            <SelectItem value="all">{t("kb.allSources")}</SelectItem>
+            <SelectItem value="manual">{t("kb.manualApproved")}</SelectItem>
+            <SelectItem value="web">{t("kb.fromWebsite")}</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -289,7 +289,7 @@ export function KnowledgeBasePage() {
       ) : filtered.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center text-muted-foreground">
-            No entries. Add an entry or sync the website.
+            {t("kb.noEntries")}
           </CardContent>
         </Card>
       ) : (
@@ -303,15 +303,15 @@ export function KnowledgeBasePage() {
                       <h3 className="font-bold truncate">{e.title}</h3>
                       {e.source === "web" ? (
                         <Badge variant="secondary" className="gap-1 text-xs">
-                          <Globe className="h-3 w-3" /> Website
+                          <Globe className="h-3 w-3" /> {t("kb.website")}
                         </Badge>
                       ) : (
                         <Badge className="gap-1 text-xs">
-                          <FileText className="h-3 w-3" /> Approved
+                          <FileText className="h-3 w-3" /> {t("kb.approved")}
                         </Badge>
                       )}
                       {e.category && <Badge variant="outline" className="text-xs">{e.category}</Badge>}
-                      {!e.is_active && <Badge variant="destructive" className="text-xs">Disabled</Badge>}
+                      {!e.is_active && <Badge variant="destructive" className="text-xs">{t("kb.disabled")}</Badge>}
                     </div>
                     <p className="text-sm text-muted-foreground line-clamp-2">{e.answer}</p>
                     {e.source_url && (
@@ -342,29 +342,29 @@ export function KnowledgeBasePage() {
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>{editing ? "Edit entry" : "Add a new entry"}</DialogTitle>
+            <DialogTitle>{editing ? t("kb.editEntry") : t("kb.addNewEntry")}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <label className="text-sm font-medium mb-1.5 block">Title</label>
+              <label className="text-sm font-medium mb-1.5 block">{t("kb.formTitle")}</label>
               <Input
                 value={form.title}
                 onChange={e => setForm({ ...form, title: e.target.value })}
-                placeholder="Example: steps to reset the password"
+                placeholder={t("kb.titlePlaceholder")}
               />
             </div>
             <div>
-              <label className="text-sm font-medium mb-1.5 block">Approved answer</label>
+              <label className="text-sm font-medium mb-1.5 block">{t("kb.formAnswer")}</label>
               <Textarea
                 value={form.answer}
                 onChange={e => setForm({ ...form, answer: e.target.value })}
-                placeholder="The answer the bot will use..."
+                placeholder={t("kb.answerPlaceholder")}
                 rows={5}
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="text-sm font-medium mb-1.5 block">Classification</label>
+                <label className="text-sm font-medium mb-1.5 block">{t("kb.classification")}</label>
                 <Select value={form.category} onValueChange={v => setForm({ ...form, category: v })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -377,23 +377,23 @@ export function KnowledgeBasePage() {
                   checked={form.is_active}
                   onCheckedChange={v => setForm({ ...form, is_active: v })}
                 />
-                <span className="text-sm">Enabled</span>
+                <span className="text-sm">{t("kb.enabled")}</span>
               </div>
             </div>
             <div>
-              <label className="text-sm font-medium mb-1.5 block">Keywords (separate with a comma)</label>
+              <label className="text-sm font-medium mb-1.5 block">{t("kb.keywords")}</label>
               <Input
                 value={form.keywords}
                 onChange={e => setForm({ ...form, keywords: e.target.value })}
-                placeholder="password, pass, forgot"
+                placeholder={t("kb.keywordsPlaceholder")}
               />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setDialogOpen(false)}>{t("kb.cancel")}</Button>
             <Button onClick={save} disabled={saving}>
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-              حفظ
+              {t("kb.save")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -415,6 +415,7 @@ interface DownvotedReply {
 }
 
 function BotFeedbackReview() {
+  const { t } = useTranslation();
   const [loading, setLoading] = useState(true);
   const [upCount, setUpCount] = useState(0);
   const [downCount, setDownCount] = useState(0);
@@ -444,7 +445,7 @@ function BotFeedbackReview() {
               downEntries.push({
                 messageId: msgId,
                 conversationId: c.id,
-                customerName: c.customer_name || 'Customer',
+                customerName: c.customer_name || t('kb.customer'),
                 at: fb.at || '',
               });
             }
@@ -490,9 +491,9 @@ function BotFeedbackReview() {
       <CardContent className="p-4 space-y-3">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div>
-            <p className="font-semibold text-sm">AI assistant reply performance</p>
+            <p className="font-semibold text-sm">{t("kb.replyPerf")}</p>
             <p className="text-xs text-muted-foreground mt-0.5">
-              من تقييمات الموظفين على الردود ({total} تقييم)
+              {t("kb.replyPerfDesc", { count: total })}
             </p>
           </div>
           <div className="flex items-center gap-4" data-numeric>
@@ -500,8 +501,8 @@ function BotFeedbackReview() {
               {helpfulPct}%
             </span>
             <div className="text-xs text-muted-foreground">
-              <div>👍 {upCount} مفيد</div>
-              <div>👎 {downCount} يحتاج تحسين</div>
+              <div>👍 {t("kb.helpful", { count: upCount })}</div>
+              <div>👎 {t("kb.needsWork", { count: downCount })}</div>
             </div>
           </div>
         </div>
@@ -512,7 +513,7 @@ function BotFeedbackReview() {
               onClick={() => setExpanded(v => !v)}
               className="text-xs font-bold text-primary hover:underline"
             >
-              {expanded ? "Hide rejected replies" : `View rejected replies (${downvoted.length})`}
+              {expanded ? t("kb.hideRejected") : t("kb.viewRejected", { count: downvoted.length })}
             </button>
 
             {expanded && (
@@ -525,13 +526,13 @@ function BotFeedbackReview() {
                       detail: { tab: 'conversations', conversationId: d.conversationId },
                     }))}
                     className="w-full text-right rounded-lg border border-negative/20 bg-negative/5 p-3 transition-colors hover:bg-negative/10 hover:border-negative/40 cursor-pointer"
-                    title="Open the conversation"
+                    title={t("kb.openConv")}
                   >
                     <p className="text-sm leading-relaxed line-clamp-3">{d.content}</p>
                     <p className="mt-1.5 text-[11px] text-muted-foreground">
-                      محادثة مع {d.customerName}
+                      {t("kb.convWith", { name: d.customerName })}
                       {d.at && ` · ${new Date(d.at).toLocaleDateString('en-US')}`}
-                      {" — "}اضغط لفتح المحادثة، أو أضِف مُدخلاً معتمداً يغطي هذا السؤال لتحسين الرد.
+                      {t("kb.rejectedHint")}
                     </p>
                   </button>
                 ))}

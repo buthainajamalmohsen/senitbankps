@@ -11,6 +11,7 @@ import {
 import { Trophy, Medal, Award, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
+import { useTranslation } from "react-i18next";
 
 const getRankIcon = (index: number) => {
   switch (index) {
@@ -30,6 +31,7 @@ const getRankIcon = (index: number) => {
 };
 
 export function EmployeePerformance() {
+  const { t } = useTranslation();
   const [data, setData] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -60,7 +62,7 @@ export function EmployeePerformance() {
       });
 
       const mapped = Object.keys(agentSums).map(id => ({
-        name: profileMap[id] || 'Unknown employee',
+        name: profileMap[id] || t('perf.unknownEmployee'),
         score: Math.round((agentSums[id].sum / agentSums[id].count) * 10), // 0-10 → 0-100%
         messages: agentSums[id].count,
       })).sort((a, b) => b.score - a.score);
@@ -84,9 +86,9 @@ export function EmployeePerformance() {
   return (
     <div className="rounded-lg border border-border bg-card shadow-card">
       <div className="border-b border-border p-5">
-        <h3 className="text-lg font-bold text-right">Staff performance (live)</h3>
+        <h3 className="text-lg font-bold text-right">{t("perf.title")}</h3>
         <p className="text-sm text-muted-foreground text-right">
-          Ranking staff based on actual AI evaluations
+          {t("perf.subtitle")}
         </p>
       </div>
 
@@ -111,7 +113,7 @@ export function EmployeePerformance() {
                   borderRadius: "8px",
                   direction: "rtl",
                 }}
-                formatter={(value: number) => [`${value}%`, "Aesthetic rating"]}
+                formatter={(value: number) => [`${value}%`, t("perf.ratingLabel")]}
               />
               <Bar
                 dataKey="score"
@@ -125,9 +127,9 @@ export function EmployeePerformance() {
       </div>
 
       <div className="border-t border-border p-5">
-        <h4 className="mb-4 font-bold text-right">Real leaderboard</h4>
+        <h4 className="mb-4 font-bold text-right">{t("perf.leaderboard")}</h4>
         <div className="space-y-3">
-          {data.length === 0 && <p className="text-center text-muted-foreground">No completed evaluations yet</p>}
+          {data.length === 0 && <p className="text-center text-muted-foreground">{t("perf.noEvals")}</p>}
           {data.map((employee, index) => (
             <div
               key={employee.name}
@@ -143,13 +145,13 @@ export function EmployeePerformance() {
                 <div>
                   <p className="font-medium text-right">{employee.name}</p>
                   <p className="text-xs text-muted-foreground text-right">
-                    {employee.messages ? `${employee.messages} ratings` : 'Aggregating...'}
+                    {employee.messages ? t('perf.ratingsCount', { count: employee.messages }) : t('perf.aggregating')}
                   </p>
                 </div>
               </div>
               <div className="text-left">
                 <p className="text-lg font-bold text-positive">{employee.score}%</p>
-                <p className="text-xs text-muted-foreground">Average performance</p>
+                <p className="text-xs text-muted-foreground">{t("perf.avgPerformance")}</p>
               </div>
             </div>
           ))}

@@ -76,6 +76,8 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
+import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 
 interface Message {
   id: string;
@@ -132,18 +134,18 @@ const sanitizeMessage = (text?: string) =>
   (text || "").replace(/\bTRANSFER\b/g, "").replace(/\s{2,}/g, " ").trim();
 
 // وقت نسبي مختصر بالعربي: «الآن»، «منذ 5 د»، «منذ ساعتين»، «منذ 3 أيام»
-const relativeTime = (ts?: number, now: number = Date.now()) => {
+const relativeTime = (ts: number | undefined, now: number, t: TFunction) => {
   if (!ts) return "";
   const diff = Math.max(0, now - ts);
   const min = Math.floor(diff / 60000);
-  if (min < 1) return "Now";
-  if (min < 60) return `منذ ${min} د`;
+  if (min < 1) return t("conv.time.now");
+  if (min < 60) return t("conv.time.minAgo", { count: min });
   const hrs = Math.floor(min / 60);
-  if (hrs < 24) return hrs === 1 ? "منذ ساعة" : hrs === 2 ? "منذ ساعتين" : `منذ ${hrs} ساعة`;
+  if (hrs < 24) return hrs === 1 ? t("conv.time.hourAgo") : hrs === 2 ? t("conv.time.twoHoursAgo") : t("conv.time.hoursAgo", { count: hrs });
   const days = Math.floor(hrs / 24);
-  if (days < 30) return days === 1 ? "منذ يوم" : days === 2 ? "منذ يومين" : `منذ ${days} أيام`;
+  if (days < 30) return days === 1 ? t("conv.time.dayAgo") : days === 2 ? t("conv.time.twoDaysAgo") : t("conv.time.daysAgo", { count: days });
   const months = Math.floor(days / 30);
-  return months === 1 ? "منذ شهر" : `منذ ${months} أشهر`;
+  return months === 1 ? t("conv.time.monthAgo") : t("conv.time.monthsAgo", { count: months });
 };
 
 interface ConversationsPageProps {
@@ -152,6 +154,7 @@ interface ConversationsPageProps {
 }
 
 export function ConversationsPage({ openConversationId, onConversationOpened }: ConversationsPageProps = {}) {
+  const { t } = useTranslation();
   const { user, role } = useAuth();
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [profilesMap, setProfilesMap] = useState<Record<string, string>>({});
@@ -532,13 +535,13 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
       if (text) {
         // نضيف للنص الموجود بدل ما نمسحه (يسمح بالإملاء على دفعات)
         setReplyMessage(prev => (prev ? `${prev} ${text}` : text));
-        toast.success('Audio converted to text — review it before sending');
+        toast.success(t('conv.toast.audioConverted'));
       } else {
-        toast.error('Couldn\'t transcribe the recording');
+        toast.error(t('conv.toast.transcribeFailed'));
       }
     } catch (error: any) {
       console.error('Transcription error:', error);
-      toast.error(error.message || 'Error transcribing the audio');
+      toast.error(error.message || t('conv.toast.transcribeError'));
     } finally {
       setIsTranscribing(false);
     }
@@ -560,7 +563,7 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
       setIsRecording(true);
     } catch (error) {
       console.error('Mic access error:', error);
-      toast.error('Couldn\'t access the microphone — make sure permission is granted');
+      toast.error(t('conv.toast.micFailed'));
     }
   };
 
@@ -675,10 +678,10 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
         throw new Error("Failed to update setting");
       }
 
-      toast.success(checked ? "Smart AI auto-responder enabled successfully" : "Smart AI auto-responder turned off");
+      toast.success(checked ? t("conv.toast.autoReplyOn") : t("conv.toast.autoReplyOff"));
     } catch (error: any) {
       console.error("Error updating auto-reply setting:", error);
-      toast.error("Failed to update the auto-responder setting");
+      toast.error(t("conv.toast.autoReplyFailed"));
       setIsAutoReplyEnabled(!checked);
     } finally {
       setIsUpdatingSetting(false);
@@ -702,9 +705,9 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
         body: JSON.stringify({ enabled: checked })
       });
       if (!response.ok) throw new Error("Failed");
-      toast.success(checked ? "AI assistant enabled for this conversation" : "AI assistant turned off — you are now in control of the conversation");
+      toast.success(checked ? t("conv.toast.botOn") : t("conv.toast.botOff"));
     } catch (error) {
-      toast.error("Failed to update the AI assistant status");
+      toast.error(t("conv.toast.botFailed"));
       setSelectedConversation(prev => prev ? { ...prev, botEnabled: !checked } : prev);
       setConversations(prev => prev.map(c => c.id === selectedConversation.id ? { ...c, botEnabled: !checked } : c));
     }
@@ -761,13 +764,13 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
             transcription: m.transcription,
             time: m.sent_at && !isNaN(new Date(m.sent_at).getTime())
               ? new Date(m.sent_at).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
-              : "Unknown"
+              : t("conv.unknown")
           }));
 
           const lastMsg = messages.length > 0 ? messages[messages.length - 1].content : "";
 
           // Safe date parsing for conv.created_at
-          let displayTime = "Unknown";
+          let displayTime = t("conv.unknown");
           if (conv.created_at) {
             const date = new Date(conv.created_at);
             if (!isNaN(date.getTime())) {
@@ -777,7 +780,7 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
 
           return {
             id: conv.id,
-            customerName: conv.customer_name || conv.customer_phone || "Unknown customer",
+            customerName: conv.customer_name || conv.customer_phone || t("conv.unknownCustomer"),
             customerPhone: conv.customer_phone || "",
             customerEmail: "",
             lastMessage: lastMsg,
@@ -786,7 +789,7 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
             sentiment: conv.sentiment ? conv.sentiment.toLowerCase() : null,
             status: conv.status === 'open' ? 'active' : conv.status === 'resolved' ? 'resolved' : 'pending',
             unreadCount: 0,
-            assignedTo: profilesMap[conv.user_id] || "Unassigned",
+            assignedTo: profilesMap[conv.user_id] || t("conv.unassigned"),
             messages,
             category: conv.category,
             metadata: conv.metadata,
@@ -801,7 +804,7 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
       }
     } catch (error: any) {
       console.error("Error fetching conversations:", error);
-      if (showLoading) toast.error(`Error loading conversations: ${error.message || "unknown reason"}`);
+      if (showLoading) toast.error(t("conv.toast.loadError", { reason: error.message || t("conv.unknownReason") }));
     } finally {
       if (showLoading) setLoading(false);
     }
@@ -956,7 +959,7 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
 
       const convRow = convData as any;
       if (!convRow?.customer_phone) {
-        throw new Error("No phone number found for this conversation");
+        throw new Error(t("conv.toast.noPhone"));
       }
 
       const { data: { session } } = await supabase.auth.getSession();
@@ -979,7 +982,7 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
         console.error("[DEBUG] Backend Error:", errorData, "Status:", response.status);
-        throw new Error(errorData.error || "Failed to send the message via the gateway");
+        throw new Error(errorData.error || t("conv.toast.sendGatewayFailed"));
       }
 
       const newMessage: Message = {
@@ -996,7 +999,7 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
               ...c,
               messages: [...c.messages, newMessage],
               lastMessage: replyMessage,
-              time: "Now",
+              time: t("conv.time.now"),
               lastMessageAt: new Date().getTime(),
             }
             : c
@@ -1008,10 +1011,10 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
       );
 
       setReplyMessage("");
-      toast.success("Reply sent successfully");
+      toast.success(t("conv.toast.replySent"));
     } catch (error: any) {
       console.error("Reply Error:", error);
-      toast.error(`An error occurred: ${error.message}`);
+      toast.error(t("conv.toast.errorOccurred", { message: error.message }));
     }
   };
 
@@ -1033,13 +1036,13 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
         })
       });
 
-      if (!response.ok) throw new Error("Evaluation failed on the server");
+      if (!response.ok) throw new Error(t("conv.toast.evalServerFailed"));
       const data = await response.json();
       setEvaluationResult(data.evaluation);
-      toast.success("Summary and evaluation completed successfully!");
+      toast.success(t("conv.toast.evalDone"));
     } catch (error: any) {
       console.error(error);
-      toast.error(`An error occurred: ${error.message}`);
+      toast.error(t("conv.toast.errorOccurred", { message: error.message }));
     } finally {
       setIsEvaluating(false);
     }
@@ -1121,9 +1124,9 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
       const data = await res.json();
       setCannedTemplates(data.templates || []);
       setIsTemplatesDialogOpen(false);
-      toast.success("Reply templates saved");
+      toast.success(t("conv.toast.templatesSaved"));
     } catch {
-      toast.error("Failed to save templates");
+      toast.error(t("conv.toast.templatesSaveFailed"));
     } finally {
       setSavingTemplates(false);
     }
@@ -1147,10 +1150,10 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
         body: JSON.stringify({ conversationId: selectedConversation.id, vote })
       });
       if (!res.ok) throw new Error();
-      toast.success(vote === 'up' ? "Thanks! The positive rating was recorded" : "Recorded — the reply will be reviewed to improve the assistant");
+      toast.success(vote === 'up' ? t("conv.toast.voteUp") : t("conv.toast.voteDown"));
     } catch {
       setBotVotes(v => (prev ? { ...v, [messageId]: prev } : (({ [messageId]: _, ...rest }) => rest)(v)));
-      toast.error("Couldn't save the rating");
+      toast.error(t("conv.toast.voteFailed"));
     }
   };
 
@@ -1186,9 +1189,9 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
         )
       );
       setIsAssignDialogOpen(false);
-      toast.success(`Conversation assigned to ${selectedAgent}`);
+      toast.success(t("conv.toast.assigned", { agent: selectedAgent }));
     } catch (err: any) {
-      toast.error(err.message || "Failed to assign the agent");
+      toast.error(err.message || t("conv.toast.assignFailed"));
     }
   };
 
@@ -1199,9 +1202,9 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
         .update({ status: 'archived' })
         .eq('id', conv.id);
       setConversations(prev => prev.filter(c => c.id !== conv.id));
-      toast.success("Conversation archived");
+      toast.success(t("conv.toast.archived"));
     } catch (err: any) {
-      toast.error(err.message || "Archiving failed");
+      toast.error(err.message || t("conv.toast.archiveFailed"));
     }
   };
 
@@ -1216,9 +1219,9 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
           c.id === conv.id ? { ...c, status: "active" as const } : c
         )
       );
-      toast.success("Conversation marked as priority");
+      toast.success(t("conv.toast.priority"));
     } catch (err: any) {
-      toast.error(err.message || "Failed to set priority");
+      toast.error(err.message || t("conv.toast.priorityFailed"));
     }
   };
 
@@ -1233,7 +1236,7 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
           c.id === conv.id ? { ...c, status: "resolved" as const } : c
         )
       );
-      toast.success("Conversation marked as resolved");
+      toast.success(t("conv.toast.resolved"));
 
       // إرسال استبيان رضا العميل (CSAT) — لا يوقف العملية لو فشل
       try {
@@ -1249,7 +1252,7 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
         }
       } catch { /* silent — الاستبيان تحسين وليس شرطاً */ }
     } catch (err: any) {
-      toast.error(err.message || "Update failed");
+      toast.error(err.message || t("conv.toast.updateFailed"));
     }
   };
 
@@ -1279,9 +1282,9 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
       setConversations(prev =>
         prev.map(c => c.id === conv.id ? { ...c, category } : c)
       );
-      toast.success(`Conversation categorized: ${category}`);
+      toast.success(t("conv.toast.categorized", { category }));
     } catch (err: any) {
-      toast.error(err.message || "Failed to change the classification");
+      toast.error(err.message || t("conv.toast.categorizeFailed"));
     }
   };
 
@@ -1299,12 +1302,12 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
     a.download = `conversations_${new Date().toLocaleDateString('en-US')}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    toast.success("Conversations exported as CSV");
+    toast.success(t("conv.toast.exported"));
   };
 
   const handleRefresh = () => {
     fetchConversations();
-    toast.success("Updating conversations...");
+    toast.success(t("conv.toast.refreshing"));
   };
 
   const clearFilters = () => {
@@ -1320,7 +1323,7 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
     <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-200">
       <Button
         variant="ghost" size="icon"
-        title="فتح المحادثة"
+        title={t("conv.actions.open")}
         className="h-8 w-8 hover:bg-primary/10 hover:text-primary"
         onClick={(e) => { e.stopPropagation(); handleViewConversation(conv); }}
       >
@@ -1329,7 +1332,7 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
       {conv.status !== 'resolved' && (
         <Button
           variant="ghost" size="icon"
-          title="تحديد كمحلولة"
+          title={t("conv.actions.markResolved")}
           className="h-8 w-8 hover:bg-positive/10 hover:text-positive"
           onClick={(e) => { e.stopPropagation(); handleMarkResolved(conv); }}
         >
@@ -1350,15 +1353,15 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
       <DropdownMenuContent align="end" className="w-52 rounded-xl backdrop-blur-xl">
         <DropdownMenuItem className="gap-2 cursor-pointer font-bold" onClick={(e) => { e.stopPropagation(); handleViewConversation(conv); }}>
           <Eye className="h-4 w-4" />
-          View details
+          {t("conv.actions.viewDetails")}
         </DropdownMenuItem>
         <DropdownMenuItem className="gap-2 cursor-pointer font-bold" onClick={(e) => { e.stopPropagation(); handleAssignAgent(conv); }}>
           <Users className="h-4 w-4" />
-          Assign a supervisor
+          {t("conv.actions.assignSupervisor")}
         </DropdownMenuItem>
         <DropdownMenuItem className="gap-2 cursor-pointer font-bold" onClick={(e) => { e.stopPropagation(); handleMarkPriority(conv); }}>
           <Star className="h-4 w-4 text-amber-500 fill-amber-500" />
-          Mark as priority
+          {t("conv.actions.markPriority")}
         </DropdownMenuItem>
 
         {/* Category submenu */}
@@ -1366,7 +1369,7 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
         <div className="px-2 py-1">
           <p className="flex items-center gap-1.5 text-xs text-muted-foreground font-bold mb-2">
             <Tag className="h-3.5 w-3.5" aria-hidden="true" />
-            Change classification
+            {t("conv.actions.changeCategory")}
           </p>
           <div className="grid grid-cols-1 gap-0.5 max-h-40 overflow-y-auto">
             {ALL_CATEGORIES.map(cat => (
@@ -1386,11 +1389,11 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
         <DropdownMenuSeparator />
         <DropdownMenuItem className="gap-2 cursor-pointer font-bold text-positive" onClick={(e) => { e.stopPropagation(); handleMarkResolved(conv); }}>
           <CheckCircle className="h-4 w-4" />
-          Resolved
+          {t("conv.actions.resolved")}
         </DropdownMenuItem>
         <DropdownMenuItem className="gap-2 cursor-pointer font-bold text-destructive" onClick={(e) => { e.stopPropagation(); handleArchive(conv); }}>
           <Archive className="h-4 w-4" />
-          Archive
+          {t("conv.actions.archive")}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -1416,26 +1419,26 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
       const isCritical = waitedMin >= 15;
       return (
         <Badge
-          title={`The customer has been waiting for a reply for ${waitedMin} minutes`}
+          title={t("conv.waitingTip", { count: waitedMin })}
           className={`h-5 gap-1 px-2 text-[10px] font-bold border-none shadow-sm ${isCritical ? 'bg-negative text-negative-foreground animate-pulse-subtle' : 'bg-secondary text-secondary-foreground'}`}
         >
           <Clock className="h-2.5 w-2.5" aria-hidden="true" />
-          بلا رد {waitedMin} د
+          {t("conv.noReply", { count: waitedMin })}
         </Badge>
       );
     })();
     return (
       <>
         {(currentTime - conv.lastMessageAt) < 300000 && (
-          <Badge className="h-5 px-2 bg-blue-500 text-[10px] font-bold border-none shadow-sm shadow-blue-500/20">New</Badge>
+          <Badge className="h-5 px-2 bg-blue-500 text-[10px] font-bold border-none shadow-sm shadow-blue-500/20">{t("conv.badgeNew")}</Badge>
         )}
         {(conv.category === 'احتيال' || conv.metadata?.is_fraud) && (
-          <Badge className="h-5 px-2 bg-red-600 text-[10px] font-bold border-none shadow-sm shadow-red-500/20">احتيال</Badge>
+          <Badge className="h-5 px-2 bg-red-600 text-[10px] font-bold border-none shadow-sm shadow-red-500/20">{t("conv.badgeFraud")}</Badge>
         )}
         {slaBadge}
         {!dense && conv.metadata?.csat_score && (
           <Badge
-            title={`Customer rating: ${conv.metadata.csat_score}/5`}
+            title={t("conv.csatTip", { score: conv.metadata.csat_score })}
             className={`h-5 gap-0.5 px-2 text-[10px] font-bold border-none shadow-sm ${conv.metadata.csat_score >= 4 ? 'bg-positive text-positive-foreground' : conv.metadata.csat_score === 3 ? 'bg-secondary text-secondary-foreground' : 'bg-negative text-negative-foreground'}`}
           >
             <Star className="h-2.5 w-2.5 fill-current" aria-hidden="true" />
@@ -1483,10 +1486,10 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
           <div className="hidden md:flex items-center gap-1.5 shrink-0">{renderBadges(conv, true)}</div>
           {/* آخر رسالة */}
           <p className="flex-1 line-clamp-1 text-xs text-foreground/70 font-medium min-w-0">
-            {sanitizeMessage(conv.lastMessage) || "Start a new conversation..."}
+            {sanitizeMessage(conv.lastMessage) || t("conv.startNew")}
           </p>
           {/* الوقت + المشاعر + الإجراءات */}
-          <span className="hidden sm:block text-[11px] font-bold text-muted-foreground shrink-0" title={conv.time}>{relativeTime(conv.lastMessageAt, currentTime)}</span>
+          <span className="hidden sm:block text-[11px] font-bold text-muted-foreground shrink-0" title={conv.time}>{relativeTime(conv.lastMessageAt, currentTime, t)}</span>
           <div className="shrink-0"><SentimentBadge sentiment={conv.sentiment} /></div>
           <div className="flex items-center shrink-0">
             <QuickActions conv={conv} />
@@ -1528,11 +1531,11 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
               <span className="text-lg font-bold tracking-tight truncate max-w-[200px]">{conv.customerName}</span>
               <div className="flex items-center gap-1.5 flex-wrap">{renderBadges(conv)}</div>
             </div>
-            <span className="text-xs font-bold text-muted-foreground bg-muted/50 px-2 py-1 rounded-lg" title={conv.time}>{relativeTime(conv.lastMessageAt, currentTime)}</span>
+            <span className="text-xs font-bold text-muted-foreground bg-muted/50 px-2 py-1 rounded-lg" title={conv.time}>{relativeTime(conv.lastMessageAt, currentTime, t)}</span>
           </div>
 
           <p className="line-clamp-1 text-sm text-foreground/80 font-medium mb-2">
-            {sanitizeMessage(conv.lastMessage) || "Start a new conversation..."}
+            {sanitizeMessage(conv.lastMessage) || t("conv.startNew")}
           </p>
 
           <div className="flex items-center gap-4 text-xs font-bold text-muted-foreground/70">
@@ -1542,7 +1545,7 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
             </div>
             <div className="flex items-center gap-1.5">
               <span className={`px-2 py-0.5 rounded-full text-[10px] ${statusColors[conv.status]}`}>
-                {conv.status === 'active' ? 'Active' : conv.status === 'resolved' ? 'Resolved' : 'Pending'}
+                {conv.status === 'active' ? t('conv.status.active') : conv.status === 'resolved' ? t('conv.status.resolved') : t('conv.status.pending')}
               </span>
             </div>
           </div>
@@ -1554,7 +1557,7 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
             <SentimentBadge sentiment={conv.sentiment} />
             {conv.metadata?.current_sentiment && conv.metadata.current_sentiment !== conv.sentiment && (
               <span
-                title={`Last message: ${conv.metadata.current_sentiment === 'positive' ? 'Positive' : conv.metadata.current_sentiment === 'negative' ? 'Negative' : 'Neutral'}`}
+                title={t("conv.lastMessageTip", { sentiment: conv.metadata.current_sentiment === 'positive' ? t('charts.positive') : conv.metadata.current_sentiment === 'negative' ? t('charts.negative') : t('charts.neutral') })}
                 className={`text-xs rounded-full px-1.5 py-0.5 border font-medium ${conv.metadata.current_sentiment === 'positive' ? 'bg-positive/15 text-positive border-positive/30' : conv.metadata.current_sentiment === 'negative' ? 'bg-negative/15 text-negative border-negative/30' : 'bg-muted text-muted-foreground border-border'}`}
               >
                 {conv.metadata.current_sentiment === 'positive' ? '↑' : conv.metadata.current_sentiment === 'negative' ? '↓' : '→'}
@@ -1585,11 +1588,11 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
       else active.push(conv);
     }
     return [
-      { key: 'needsReply', title: 'تحتاج ردّك الآن', accent: 'text-negative', items: needsReply },
-      { key: 'active', title: 'نشطة', accent: 'text-primary', items: active },
-      { key: 'resolved', title: 'محلولة', accent: 'text-muted-foreground', items: resolved },
+      { key: 'needsReply', title: t('conv.groups.needsReply'), accent: 'text-negative', items: needsReply },
+      { key: 'active', title: t('conv.groups.active'), accent: 'text-primary', items: active },
+      { key: 'resolved', title: t('conv.groups.resolved'), accent: 'text-muted-foreground', items: resolved },
     ].filter(g => g.items.length > 0);
-  }, [sortedConversations, currentTime]);
+  }, [sortedConversations, currentTime, t]);
 
   const showGroups = groupByPriority && !hasActiveFilters;
 
@@ -1615,18 +1618,18 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
                 <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/15 backdrop-blur-sm border border-white/25 shadow-lg">
                   <MessageSquare className="h-6 w-6 text-white" />
                 </div>
-                <h1 className="text-3xl font-black text-white tracking-tight">Conversation management</h1>
+                <h1 className="text-3xl font-black text-white tracking-tight">{t("conv.hero.title")}</h1>
               </div>
-              <p className="text-white/55 font-medium text-sm">Track and analyze customer engagement across channels in real time</p>
+              <p className="text-white/55 font-medium text-sm">{t("conv.hero.subtitle")}</p>
             </div>
 
             {/* Quick stats pills */}
             <div className="flex gap-3 flex-wrap">
               {[
-                { label: "Total", value: stats.total, cls: "bg-white/15 border-white/20" },
-                { label: "Active",      value: stats.active,   cls: "bg-emerald-500/25 border-emerald-400/40" },
-                { label: "Waiting",   value: stats.pending,  cls: "bg-amber-500/25 border-amber-400/40" },
-                { label: "Resolved",    value: stats.resolved, cls: "bg-sky-500/25 border-sky-400/40" },
+                { label: t("conv.stats.total"), value: stats.total, cls: "bg-white/15 border-white/20" },
+                { label: t("conv.stats.active"),      value: stats.active,   cls: "bg-emerald-500/25 border-emerald-400/40" },
+                { label: t("conv.stats.waiting"),   value: stats.pending,  cls: "bg-amber-500/25 border-amber-400/40" },
+                { label: t("conv.stats.resolved"),    value: stats.resolved, cls: "bg-sky-500/25 border-sky-400/40" },
               ].map(s => (
                 <div key={s.label} className={`${s.cls} backdrop-blur-sm border rounded-2xl px-5 py-3 text-center min-w-[76px]`}>
                   <div className="text-2xl font-black text-white leading-none">{s.value}</div>
@@ -1641,8 +1644,8 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
             <div className="flex items-center gap-4 bg-white/10 backdrop-blur-sm border border-white/15 rounded-2xl px-5 py-3 w-fit">
               <Sparkles className="h-5 w-5 text-amber-300 flex-shrink-0 animate-pulse" />
               <div>
-                <div className="text-sm font-bold text-white">Smart AI auto-responder (AI)</div>
-                <div className="text-xs text-white/55">Auto-reply to negative messages after 15 seconds</div>
+                <div className="text-sm font-bold text-white">{t("conv.autoResponder.title")}</div>
+                <div className="text-xs text-white/55">{t("conv.autoResponder.desc")}</div>
               </div>
               <Switch checked={isAutoReplyEnabled} onCheckedChange={handleToggleAutoReply} disabled={isUpdatingSetting} />
             </div>
@@ -1657,7 +1660,7 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
           <div className="relative flex-1 group">
             <Search className="absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground group-focus-within:text-primary transition-colors" />
             <Input
-              placeholder="Search by name, message, or assigned agent..."
+              placeholder={t("conv.searchPlaceholder")}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="pr-12 pl-10 h-12 rounded-xl border-border/50 bg-background/50 focus:ring-primary/20 transition-all text-base"
@@ -1676,24 +1679,24 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
           <div className="flex flex-wrap items-center gap-3">
             {[
               {
-                value: statusFilter, onChange: setStatusFilter, placeholder: "Status", options: [
-                  { val: "all", label: "All statuses" },
-                  { val: "active", label: "Active now" },
-                  { val: "pending", label: "Pending" },
-                  { val: "resolved", label: "Resolved" }
+                value: statusFilter, onChange: setStatusFilter, placeholder: t("conv.filters.status"), options: [
+                  { val: "all", label: t("conv.filters.allStatuses") },
+                  { val: "active", label: t("conv.filters.activeNow") },
+                  { val: "pending", label: t("conv.status.pending") },
+                  { val: "resolved", label: t("conv.status.resolved") }
                 ]
               },
               {
-                value: sentimentFilter, onChange: setSentimentFilter, placeholder: "Sentiment", options: [
-                  { val: "all", label: "All sentiments" },
-                  { val: "positive", label: "Positive" },
-                  { val: "neutral", label: "Neutral" },
-                  { val: "negative", label: "Negative" }
+                value: sentimentFilter, onChange: setSentimentFilter, placeholder: t("conv.filters.sentiment"), options: [
+                  { val: "all", label: t("conv.filters.allSentiments") },
+                  { val: "positive", label: t("charts.positive") },
+                  { val: "neutral", label: t("charts.neutral") },
+                  { val: "negative", label: t("charts.negative") }
                 ]
               },
               {
-                value: categoryFilter, onChange: setCategoryFilter, placeholder: "Category", options: [
-                  { val: "all", label: "All categories" },
+                value: categoryFilter, onChange: setCategoryFilter, placeholder: t("conv.filters.category"), options: [
+                  { val: "all", label: t("conv.filters.allCategories") },
                   // --- قائمة المشاكل الشائعة ---
                   { val: "مشاكل التطبيق", label: "مشاكل التطبيق" },
                   { val: "تأخر التحويلات", label: "تأخر التحويلات" },
@@ -1709,7 +1712,7 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
                   { val: "شكاوى", label: "شكاوى" },
                   { val: "احتيال", label: "احتيال" },
                   { val: "استفسارات عامة", label: "استفسارات عامة" },
-                  { val: "عبث", label: "Spam / Abuse" }
+                  { val: "عبث", label: t("conv.filters.spam") }
                 ]
               }
             ].map((filter, i) => (
@@ -1738,7 +1741,7 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
               className="h-12 gap-2 rounded-xl px-4 font-bold shadow-lg shadow-primary/20"
             >
               <Download className="h-5 w-5" />
-              Export
+              {t("conv.export")}
             </Button>
           </div>
         </div>
@@ -1748,13 +1751,13 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
       <div className="mb-10 min-h-[400px]">
         <div className="flex items-center justify-between mb-4 px-2">
           <h2 className="text-xl font-bold flex items-center gap-2">
-            Mentioned conversations
+            {t("conv.listTitle")}
             <Badge variant="secondary" className="rounded-full px-3">{listedCount}</Badge>
           </h2>
           <div className="flex items-center gap-2">
             {searchQuery && (
               <Button variant="ghost" size="sm" onClick={clearFilters} className="text-primary font-bold">
-                Reset search
+                {t("conv.resetSearch")}
               </Button>
             )}
             {/* تجميع حسب الأولوية (يظهر فقط بلا فلاتر) */}
@@ -1764,10 +1767,10 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
                 size="sm"
                 onClick={() => setGroupByPriority(v => !v)}
                 className="gap-1.5 font-bold rounded-lg"
-                title="تجميع حسب الأولوية"
+                title={t("conv.groupByPriority")}
               >
                 <ListFilter className="h-4 w-4" />
-                تجميع
+                {t("conv.group")}
               </Button>
             )}
             {/* تبديل نمط العرض: مريح / مضغوط */}
@@ -1777,7 +1780,7 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
                 size="icon"
                 className="h-7 w-7 rounded-md"
                 onClick={() => setViewMode('comfortable')}
-                title="عرض مريح"
+                title={t("conv.viewComfortable")}
               >
                 <LayoutList className="h-4 w-4" />
               </Button>
@@ -1786,7 +1789,7 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
                 size="icon"
                 className="h-7 w-7 rounded-md"
                 onClick={() => setViewMode('compact')}
-                title="عرض مضغوط"
+                title={t("conv.viewCompact")}
               >
                 <Rows3 className="h-4 w-4" />
               </Button>
@@ -1806,10 +1809,10 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
                     <MessageSquare className="h-12 w-12 text-muted-foreground/50" />
                   </div>
                   <div>
-                    <h3 className="text-lg font-bold">No conversations match the filters</h3>
-                    <p className="text-muted-foreground">Try changing the search criteria or refreshing the page</p>
+                    <h3 className="text-lg font-bold">{t("conv.emptyTitle")}</h3>
+                    <p className="text-muted-foreground">{t("conv.emptyDesc")}</p>
                   </div>
-                  <Button onClick={clearFilters} variant="outline" className="rounded-xl">Show all conversations</Button>
+                  <Button onClick={clearFilters} variant="outline" className="rounded-xl">{t("conv.showAll")}</Button>
                 </CardContent>
               </Card>
             ) : showGroups ? (
@@ -1866,14 +1869,14 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
                   <>
                     <div className="flex items-center gap-1.5 rounded-lg border border-border bg-muted/40 px-2 py-1">
                       <Bot className={`h-4 w-4 ${selectedConversation.botEnabled ? "text-primary" : "text-muted-foreground"}`} />
-                      <span className="text-xs font-normal text-muted-foreground">AI assistant</span>
+                      <span className="text-xs font-normal text-muted-foreground">{t("conv.aiAssistant")}</span>
                       <Switch
                         checked={!!selectedConversation.botEnabled}
                         onCheckedChange={handleToggleBot}
                       />
                     </div>
                     {selectedConversation.botEscalated && (
-                      <Badge variant="destructive" className="text-xs">Transfer to an agent</Badge>
+                      <Badge variant="destructive" className="text-xs">{t("conv.transferToAgent")}</Badge>
                     )}
                     <ChannelIcon channel={selectedConversation.channel} size="sm" />
                     <SentimentBadge sentiment={selectedConversation.sentiment} />
@@ -1882,21 +1885,21 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
               </div>
             </DialogTitle>
             <DialogDescription>
-              المسؤول: {selectedConversation?.assignedTo} • {selectedConversation?.time}
+              {t("conv.assignee")}: {selectedConversation?.assignedTo} • {selectedConversation?.time}
             </DialogDescription>
           </DialogHeader>
 
           {/* ملف العميل الموحّد — تاريخه عبر كل المحادثات */}
           {customerHistory && customerHistory.totalConversations > 1 && (
             <div className="shrink-0 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-muted/30 px-3 py-2 text-xs">
-              <span className="font-bold text-muted-foreground">Customer history:</span>
+              <span className="font-bold text-muted-foreground">{t("conv.customerHistory")}</span>
               <span className="inline-flex items-center gap-1 rounded-full bg-card border border-border px-2 py-0.5 font-bold" data-numeric>
                 <MessageSquare className="h-3 w-3 text-primary" aria-hidden="true" />
-                {customerHistory.totalConversations} محادثة
+                {t("conv.convCount", { count: customerHistory.totalConversations })}
               </span>
               {customerHistory.negativeCount > 0 && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-negative/10 text-negative px-2 py-0.5 font-bold" data-numeric>
-                  {customerHistory.negativeCount} سلبية
+                  {t("conv.negativeCount", { count: customerHistory.negativeCount })}
                 </span>
               )}
               {customerHistory.csatAvg !== null && (
@@ -1907,13 +1910,13 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
               )}
               {customerHistory.firstContact && (
                 <span className="text-muted-foreground">
-                  عميل منذ {new Date(customerHistory.firstContact).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+                  {t("conv.customerSince", { date: new Date(customerHistory.firstContact).toLocaleDateString(t("team.dateLocale"), { month: 'long', year: 'numeric' }) })}
                 </span>
               )}
               {customerHistory.isRepeatComplainer && (
                 <Badge className="h-5 px-2 bg-negative text-negative-foreground text-[10px] font-bold border-none">
                   <AlertTriangle className="h-2.5 w-2.5 me-1" aria-hidden="true" />
-                  Frequent complainer — handle with care
+                  {t("conv.repeatComplainer")}
                 </Badge>
               )}
             </div>
@@ -1960,12 +1963,12 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
                               </>
                             )}
                             <source src={`${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/media/${msg.mediaId}?access_token=${sessionToken}`} type="audio/ogg" />
-                            Your browser does not support audio playback.
+                            {t("conv.audioUnsupported")}
                           </audio>
                         </div>
                         {msg.transcription && (
                           <div className="bg-primary/5 p-3 rounded-md border-r-4 border-primary text-sm italic text-muted-foreground animate-in fade-in slide-in-from-right-1">
-                            <p className="font-semibold text-xs mb-1 not-italic text-primary opacity-70">Audio to text:</p>
+                            <p className="font-semibold text-xs mb-1 not-italic text-primary opacity-70">{t("conv.audioToText")}</p>
                             "{msg.transcription}"
                           </div>
                         )}
@@ -1988,8 +1991,8 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
                         <div className="flex items-center gap-0.5">
                           <button
                             onClick={() => handleBotFeedback(msg.id, 'up')}
-                            aria-label="Helpful reply"
-                            title="Helpful reply"
+                            aria-label={t("conv.helpfulReply")}
+                            title={t("conv.helpfulReply")}
                             className={`rounded-md p-1 transition-all ${
                               botVotes[msg.id] === 'up'
                                 ? 'bg-white/25 text-white'
@@ -2000,8 +2003,8 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
                           </button>
                           <button
                             onClick={() => handleBotFeedback(msg.id, 'down')}
-                            aria-label="Unhelpful reply"
-                            title="Unhelpful reply"
+                            aria-label={t("conv.unhelpfulReply")}
+                            title={t("conv.unhelpfulReply")}
                             className={`rounded-md p-1 transition-all ${
                               botVotes[msg.id] === 'down'
                                 ? 'bg-white/25 text-white'
@@ -2022,7 +2025,7 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
           <Button
             variant="default"
             size="icon"
-            title="Scroll to the latest messages"
+            title={t("conv.scrollLatest")}
             className="absolute bottom-3 left-3 z-20 h-10 w-10 rounded-full shadow-lg shadow-primary/30 hover:scale-110 transition-transform"
             onClick={() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })}
           >
@@ -2034,18 +2037,18 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
             <div className="shrink-0 bg-primary/5 border border-primary/20 rounded-lg p-4 space-y-2 max-h-[150px] overflow-y-auto">
               <div className="flex justify-between items-center mb-2">
                 <h4 className="font-bold flex items-center gap-2 text-primary">
-                  <Sparkles className="h-4 w-4" /> Automatic conversation summary and evaluation
+                  <Sparkles className="h-4 w-4" /> {t("conv.evalTitle")}
                 </h4>
                 <div className="text-sm font-bold bg-primary text-primary-foreground px-2 py-1 rounded">
-                  التقييم: {evaluationResult.overall_score}/10
+                  {t("conv.evalScore")}: {evaluationResult.overall_score}/10
                 </div>
               </div>
-              <p className="text-sm text-foreground/90"><strong>Summary:</strong> {evaluationResult.summary}</p>
+              <p className="text-sm text-foreground/90"><strong>{t("conv.evalSummary")}</strong> {evaluationResult.summary}</p>
               {evaluationResult.strengths && evaluationResult.strengths.length > 0 && (
-                <p className="text-xs text-positive"><strong>Strengths:</strong> {evaluationResult.strengths.join(', ')}</p>
+                <p className="text-xs text-positive"><strong>{t("conv.evalStrengths")}</strong> {evaluationResult.strengths.join(', ')}</p>
               )}
               {evaluationResult.improvements && evaluationResult.improvements.length > 0 && (
-                <p className="text-xs text-destructive"><strong>To improve:</strong> {evaluationResult.improvements.join(', ')}</p>
+                <p className="text-xs text-destructive"><strong>{t("conv.evalImprovements")}</strong> {evaluationResult.improvements.join(', ')}</p>
               )}
             </div>
           )}

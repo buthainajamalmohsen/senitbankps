@@ -12,6 +12,7 @@ import {
 } from "recharts";
 import { fetchConversations } from "@/lib/dashboardData";
 import { ChartEmptyState } from "./ChartEmptyState";
+import { useTranslation } from "react-i18next";
 
 const PALETTE = [
   "hsl(0, 75%, 55%)",
@@ -24,6 +25,7 @@ const PALETTE = [
 ];
 
 export function CommonProblemsChart() {
+  const { t } = useTranslation();
   const [problemsData, setProblemsData] = useState<{ name: string; count: number; color: string }[]>([]);
 
   useEffect(() => {
@@ -54,15 +56,15 @@ export function CommonProblemsChart() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-lg">Most frequent problems</CardTitle>
+        <CardTitle className="text-lg">{t("charts.problemsTitle")}</CardTitle>
         <p className="text-sm text-muted-foreground">
-          Distribution of the most frequent problems during the current month
+          {t("charts.problemsSubtitle")}
         </p>
       </CardHeader>
       <CardContent>
         <div className="h-[300px] w-full">
           {problemsData.length === 0 ? (
-            <ChartEmptyState message="No categorized problems this month" />
+            <ChartEmptyState message={t("charts.emptyProblems")} />
           ) : (
           <ResponsiveContainer className="notranslate" width="100%" height="100%">
             <BarChart
@@ -94,7 +96,7 @@ export function CommonProblemsChart() {
                   borderRadius: "8px",
                   direction: "rtl",
                 }}
-                formatter={(value: number) => [`${value} cases`, "Count"]}
+                formatter={(value: number) => [t("charts.casesCount", { value }), t("charts.countLabel")]}
               />
               <Bar
                 dataKey="count"

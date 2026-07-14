@@ -2,13 +2,15 @@ import { useState, useEffect } from "react";
 import { Activity, CheckCircle, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
+import { useTranslation } from "react-i18next";
 
 interface SystemHealthProps {
   className?: string;
 }
 
 interface ServiceStatus {
-  name: string;
+  // مفتاح الترجمة للاسم بدل النص الثابت
+  nameKey: string;
   operational: boolean;
   latency: string | null;
 }
@@ -49,14 +51,15 @@ async function checkHealth(): Promise<ServiceStatus[]> {
   } catch { /* يبقى false */ }
 
   return [
-    { name: "Sentiment analysis service", operational: aiOk, latency: null },
-    { name: "WhatsApp", operational: whatsappOk, latency: null },
-    { name: "Backend server", operational: backendOk, latency: backendLatency === null ? null : `${backendLatency}ms` },
-    { name: "Database", operational: dbOk, latency: `${dbLatency}ms` },
+    { nameKey: "systemHealth.ai", operational: aiOk, latency: null },
+    { nameKey: "systemHealth.whatsapp", operational: whatsappOk, latency: null },
+    { nameKey: "systemHealth.backend", operational: backendOk, latency: backendLatency === null ? null : `${backendLatency}ms` },
+    { nameKey: "systemHealth.database", operational: dbOk, latency: `${dbLatency}ms` },
   ];
 }
 
 export function SystemHealth({ className }: SystemHealthProps) {
+  const { t } = useTranslation();
   const [services, setServices] = useState<ServiceStatus[] | null>(null);
 
   useEffect(() => {
@@ -81,7 +84,7 @@ export function SystemHealth({ className }: SystemHealthProps) {
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Activity className="h-4 w-4 text-primary" />
-          <span className="text-sm font-medium">System status</span>
+          <span className="text-sm font-medium">{t("systemHealth.status")}</span>
         </div>
         <div
           className={cn(
@@ -94,16 +97,16 @@ export function SystemHealth({ className }: SystemHealthProps) {
           )}
         >
           {services === null ? (
-            <>Checking...</>
+            <>{t("systemHealth.checking")}</>
           ) : allOperational ? (
             <>
               <CheckCircle className="h-3 w-3" />
-              All services operational
+              {t("systemHealth.allOperational")}
             </>
           ) : (
             <>
               <XCircle className="h-3 w-3" />
-              There is a fault
+              {t("systemHealth.fault")}
             </>
           )}
         </div>
@@ -112,7 +115,7 @@ export function SystemHealth({ className }: SystemHealthProps) {
       <div className="mt-3 grid grid-cols-2 gap-2 text-xs md:grid-cols-4">
         {(services || []).map((service) => (
           <div
-            key={service.name}
+            key={service.nameKey}
             className="flex items-center gap-1.5 rounded-md bg-accent/50 px-2 py-1.5"
           >
             <span
@@ -121,7 +124,7 @@ export function SystemHealth({ className }: SystemHealthProps) {
                 service.operational ? "bg-positive" : "bg-negative"
               )}
             />
-            <span className="truncate text-muted-foreground">{service.name}</span>
+            <span className="truncate text-muted-foreground">{t(service.nameKey)}</span>
             {service.latency && (
               <span className="mr-auto text-[10px] text-muted-foreground/70">{service.latency}</span>
             )}

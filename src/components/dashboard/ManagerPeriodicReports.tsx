@@ -22,27 +22,31 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
+import { useTranslation } from "react-i18next";
 
-const periods = [
-    { id: 'daily', label: 'Daily' },
-    { id: 'weekly', label: 'Weekly' },
-    { id: 'monthly', label: 'Monthly' },
-    { id: 'quarterly', label: 'Quarterly (3 months)' },
-    { id: 'yearly', label: 'Yearly' },
-    { id: 'custom', label: 'Custom (from - to)' },
+const periodKeys: { id: string; key: string }[] = [
+    { id: 'daily', key: 'reports.periodDaily' },
+    { id: 'weekly', key: 'reports.periodWeekly' },
+    { id: 'monthly', key: 'reports.periodMonthly' },
+    { id: 'quarterly', key: 'reports.periodQuarterly' },
+    { id: 'yearly', key: 'reports.periodYearly' },
+    { id: 'custom', key: 'reports.periodCustom' },
 ];
 
-// Format YYYY-MM-DD to short Arabic readable label
-const formatLabel = (label: string): string => {
+// Format YYYY-MM-DD to a short readable label in the active locale
+const formatLabel = (label: string, locale = 'en-US'): string => {
     // If it's an ISO date (e.g 2026-02-28)
     if (/^\d{4}-\d{2}-\d{2}$/.test(label)) {
         const d = new Date(label);
-        return d.toLocaleDateString('en-US', { day: 'numeric', month: 'short' });
+        return d.toLocaleDateString(locale, { day: 'numeric', month: 'short' });
     }
     return label;
 };
 
 export function ManagerPeriodicReports() {
+    const { t, i18n } = useTranslation();
+    const locale = i18n.language === 'ar' ? 'ar' : 'en-US';
+    const fmt = (label: string) => formatLabel(label, locale);
     const [selectedPeriod, setSelectedPeriod] = useState('monthly');
     const [startDate, setStartDate] = useState(() => {
         const d = new Date();
@@ -140,10 +144,10 @@ export function ManagerPeriodicReports() {
             <div className="flex items-center justify-between border-b border-border p-5">
                 <div className="text-right">
                     <h3 className="text-lg font-bold flex items-center gap-2 justify-end">
-                        Periodic analytical reports <FileBox className="h-5 w-5 text-primary" />
+                        {t("reports.title")} <FileBox className="h-5 w-5 text-primary" />
                     </h3>
                     <p className="text-sm text-muted-foreground">
-                        View trends and conversation classifications over specific time periods
+                        {t("reports.subtitle")}
                     </p>
                 </div>
 
@@ -156,7 +160,7 @@ export function ManagerPeriodicReports() {
                                 value={startDate}
                                 onChange={(e) => setStartDate(e.target.value)}
                             />
-                            <span className="text-sm">To</span>
+                            <span className="text-sm">{t("reports.to")}</span>
                             <input
                                 type="date"
                                 className="rounded-md border border-border bg-background p-2 text-sm"
@@ -170,8 +174,8 @@ export function ManagerPeriodicReports() {
                         value={selectedPeriod}
                         onChange={(e) => setSelectedPeriod(e.target.value)}
                     >
-                        {periods.map(p => (
-                            <option key={p.id} value={p.id}>{p.label}</option>
+                        {periodKeys.map(p => (
+                            <option key={p.id} value={p.id}>{t(p.key)}</option>
                         ))}
                     </select>
                 </div>
@@ -179,7 +183,7 @@ export function ManagerPeriodicReports() {
 
             <div className="grid gap-4 p-5 md:grid-cols-3">
                 <div className="rounded-lg bg-primary/5 p-4 border border-primary/10">
-                    <p className="text-xs text-muted-foreground">Total conversations for the period</p>
+                    <p className="text-xs text-muted-foreground">{t("reports.totalConvs")}</p>
                     <div className="flex items-center justify-between mt-1">
                         <h4 className="text-2xl font-bold">{totalConvs}</h4>
                         <BarChart3 className="h-8 w-8 text-primary opacity-50" />
@@ -187,7 +191,7 @@ export function ManagerPeriodicReports() {
                 </div>
 
                 <div className="rounded-lg bg-orange-500/5 p-4 border border-orange-500/10">
-                    <p className="text-xs text-muted-foreground">Change vs. the previous period</p>
+                    <p className="text-xs text-muted-foreground">{t("reports.change")}</p>
                     <div className="flex items-center justify-between mt-1">
                         <h4 className={cn("text-2xl font-bold", trendValue >= 0 ? "text-green-600" : "text-orange-600")}>
                             {trendValue >= 0 ? "+" : ""}{trendValue.toFixed(1)}%
@@ -197,7 +201,7 @@ export function ManagerPeriodicReports() {
                 </div>
 
                 <div className="rounded-lg bg-green-500/5 p-4 border border-green-500/10">
-                    <p className="text-xs text-muted-foreground">Overall positivity rate</p>
+                    <p className="text-xs text-muted-foreground">{t("reports.positivityRate")}</p>
                     <div className="flex items-center justify-between mt-1">
                         <h4 className="text-2xl font-bold text-green-600">{positivityRate}%</h4>
                         <TrendingUp className="h-8 w-8 text-green-600 opacity-50" />
@@ -213,7 +217,7 @@ export function ManagerPeriodicReports() {
                 ) : (
                     <div className="space-y-8">
                         <div className="h-[300px] w-full">
-                            <h5 className="text-sm font-bold mb-4 text-right">Service volume and sentiment trend</h5>
+                            <h5 className="text-sm font-bold mb-4 text-right">{t("reports.volumeTrend")}</h5>
                             <ResponsiveContainer className="notranslate" width="100%" height="100%">
                                 <AreaChart data={data}>
                                     <defs>
@@ -223,7 +227,7 @@ export function ManagerPeriodicReports() {
                                         </linearGradient>
                                     </defs>
                                     <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-                                    <XAxis dataKey="label" tick={{ fontSize: 11 }} tickFormatter={formatLabel} />
+                                    <XAxis dataKey="label" tick={{ fontSize: 11 }} tickFormatter={fmt} />
                                     <YAxis tick={{ fontSize: 12 }} />
                                     <Tooltip
                                         contentStyle={{
@@ -232,22 +236,22 @@ export function ManagerPeriodicReports() {
                                             borderRadius: "8px",
                                             direction: "rtl",
                                         }}
-                                        labelFormatter={formatLabel}
+                                        labelFormatter={fmt}
                                     />
                                     <Legend />
-                                    <Area type="monotone" dataKey="total" name="Total conversations" stroke="hsl(var(--primary))" fillOpacity={1} fill="url(#colorTotal)" />
-                                    <Area type="monotone" dataKey="positive" name="Positive" stroke="hsl(158, 64%, 35%)" fill="transparent" />
-                                    <Area type="monotone" dataKey="negative" name="Negative" stroke="hsl(0, 84%, 60%)" fill="transparent" />
+                                    <Area type="monotone" dataKey="total" name={t("charts.totalConversations")} stroke="hsl(var(--primary))" fillOpacity={1} fill="url(#colorTotal)" />
+                                    <Area type="monotone" dataKey="positive" name={t("charts.positive")} stroke="hsl(158, 64%, 35%)" fill="transparent" />
+                                    <Area type="monotone" dataKey="negative" name={t("charts.negative")} stroke="hsl(0, 84%, 60%)" fill="transparent" />
                                 </AreaChart>
                             </ResponsiveContainer>
                         </div>
 
                         <div className="h-[350px] w-full">
-                            <h5 className="text-sm font-bold mb-4 text-right">Analyzing problems compared to the period</h5>
+                            <h5 className="text-sm font-bold mb-4 text-right">{t("reports.problemsAnalysis")}</h5>
                             <ResponsiveContainer className="notranslate" width="100%" height="100%">
                                 <BarChart data={data}>
                                     <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-                                    <XAxis dataKey="label" tick={{ fontSize: 11 }} tickFormatter={formatLabel} />
+                                    <XAxis dataKey="label" tick={{ fontSize: 11 }} tickFormatter={fmt} />
                                     <YAxis />
                                     <Tooltip
                                         contentStyle={{
@@ -256,17 +260,17 @@ export function ManagerPeriodicReports() {
                                             borderRadius: "8px",
                                             direction: "rtl",
                                         }}
-                                        labelFormatter={formatLabel}
+                                        labelFormatter={fmt}
                                     />
                                     <Legend />
-                                    <Bar dataKey="total" name="Total" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
-                                    <Bar dataKey="negative" name="Negative" fill="hsl(0, 84%, 60%)" radius={[4, 4, 0, 0]} />
+                                    <Bar dataKey="total" name={t("reports.total")} fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
+                                    <Bar dataKey="negative" name={t("charts.negative")} fill="hsl(0, 84%, 60%)" radius={[4, 4, 0, 0]} />
                                 </BarChart>
                             </ResponsiveContainer>
                         </div>
 
                         <div className="w-full">
-                            <h5 className="text-sm font-bold mb-4 text-right">Distribution of conversations by category over the period</h5>
+                            <h5 className="text-sm font-bold mb-4 text-right">{t("reports.categoryDist")}</h5>
                             <div className="space-y-3">
                                 {(() => {
                                     const catTotals: Record<string, number> = {};
@@ -305,7 +309,7 @@ export function ManagerPeriodicReports() {
                     className="flex items-center gap-2 rounded-md bg-secondary px-4 py-2 text-sm font-bold text-secondary-foreground hover:opacity-90 transition-all"
                     onClick={handleExportCSV}
                 >
-                    Download data (CSV) <Download className="h-4 w-4" />
+                    {t("reports.downloadCsv")} <Download className="h-4 w-4" />
                 </button>
             </div>
         </div >

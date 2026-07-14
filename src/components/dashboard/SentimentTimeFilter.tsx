@@ -12,6 +12,7 @@ import {
 } from "recharts";
 import { fetchConversations, sentimentOf, hourLabel, type ConvRow } from "@/lib/dashboardData";
 import { ChartEmptyState } from "./ChartEmptyState";
+import { useTranslation } from "react-i18next";
 
 type TimeRange = "day" | "week" | "month" | "sixMonths" | "year";
 
@@ -22,8 +23,13 @@ interface Point {
   negative: number;
 }
 
+interface BucketOpts {
+  locale: string;
+  weekLabel: (n: number) => string;
+}
+
 /** تجميع المحادثات الحقيقية في نقاط زمنية حسب الفترة المختارة */
-function buildBuckets(range: TimeRange, convs: ConvRow[]): Point[] {
+function buildBuckets(range: TimeRange, convs: ConvRow[], opts: BucketOpts): Point[] {
   const now = new Date();
   const points: { from: Date; to: Date; label: string }[] = [];
 
@@ -47,7 +53,7 @@ function buildBuckets(range: TimeRange, convs: ConvRow[]): Point[] {
       from.setDate(from.getDate() - i);
       const to = new Date(from);
       to.setDate(to.getDate() + 1);
-      addPoint(from, to, from.toLocaleDateString("en-US", { weekday: "long" }));
+      addPoint(from, to, from.toLocaleDateString(opts.locale, { weekday: "long" }));
     }
   } else if (range === "month") {
     for (let i = 3; i >= 0; i--) {
@@ -56,13 +62,13 @@ function buildBuckets(range: TimeRange, convs: ConvRow[]): Point[] {
       to.setDate(to.getDate() - i * 7);
       const from = new Date(to);
       from.setDate(from.getDate() - 7);
-      addPoint(from, to, `Week ${4 - i}`);
+      addPoint(from, to, opts.weekLabel(4 - i));
     }
   } else if (range === "sixMonths") {
     for (let i = 5; i >= 0; i--) {
       const from = new Date(now.getFullYear(), now.getMonth() - i, 1);
       const to = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
-      addPoint(from, to, from.toLocaleDateString("en-US", { month: "long" }));
+      addPoint(from, to, from.toLocaleDateString(opts.locale, { month: "long" }));
     }
   } else {
     // سنة: آخر 4 أرباع
@@ -84,15 +90,17 @@ function buildBuckets(range: TimeRange, convs: ConvRow[]): Point[] {
   });
 }
 
-const timeLabels: Record<TimeRange, string> = {
-  day: "Today",
-  week: "Week",
-  month: "Month",
-  sixMonths: "6 months",
-  year: "Year",
+const timeRangeKeys: Record<TimeRange, string> = {
+  day: "charts.rangeDay",
+  week: "charts.rangeWeek",
+  month: "charts.rangeMonth",
+  sixMonths: "charts.rangeSixMonths",
+  year: "charts.rangeYear",
 };
 
 export function SentimentTimeFilter() {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.language === "ar" ? "ar" : "en-US";
   const [timeRange, setTimeRange] = useState<TimeRange>("week");
   const [convs, setConvs] = useState<ConvRow[]>([]);
 
@@ -102,19 +110,22 @@ export function SentimentTimeFilter() {
       .catch(err => console.error("SentimentTimeFilter load error:", err));
   }, []);
 
-  const data = buildBuckets(timeRange, convs);
+  const data = buildBuckets(timeRange, convs, {
+    locale,
+    weekLabel: (n) => t("charts.weekN", { n }),
+  });
   const hasData = data.some(d => d.positive + d.neutral + d.negative > 0);
 
   return (
     <Card>
       <CardHeader className="pb-2">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <CardTitle className="text-lg">Sentiment distribution over time</CardTitle>
+          <CardTitle className="text-lg">{t("charts.distributionOverTime")}</CardTitle>
           <Tabs value={timeRange} onValueChange={(v) => setTimeRange(v as TimeRange)}>
             <TabsList className="h-8">
-              {Object.entries(timeLabels).map(([key, label]) => (
+              {Object.entries(timeRangeKeys).map(([key, labelKey]) => (
                 <TabsTrigger key={key} value={key} className="px-3 text-xs">
-                  {label}
+                  {t(labelKey)}
                 </TabsTrigger>
               ))}
             </TabsList>
@@ -124,7 +135,7 @@ export function SentimentTimeFilter() {
       <CardContent>
         <div className="h-[280px] w-full">
           {!hasData ? (
-            <ChartEmptyState message="No conversations in this period" />
+            <ChartEmptyState message={t("charts.emptyPeriod")} />
           ) : (
           <ResponsiveContainer className="notranslate" width="100%" height="100%">
             <AreaChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
@@ -168,7 +179,7 @@ export function SentimentTimeFilter() {
               <Area
                 type="monotone"
                 dataKey="positive"
-                name="Positive"
+                name={t("charts.positive")}
                 stroke="hsl(145, 65%, 42%)"
                 fill="url(#positiveGradientTime)"
                 strokeWidth={2}
@@ -176,7 +187,7 @@ export function SentimentTimeFilter() {
               <Area
                 type="monotone"
                 dataKey="neutral"
-                name="Neutral"
+                name={t("charts.neutral")}
                 stroke="hsl(45, 85%, 55%)"
                 fill="url(#neutralGradientTime)"
                 strokeWidth={2}
@@ -184,7 +195,7 @@ export function SentimentTimeFilter() {
               <Area
                 type="monotone"
                 dataKey="negative"
-                name="Negative"
+                name={t("charts.negative")}
                 stroke="hsl(0, 75%, 55%)"
                 fill="url(#negativeGradientTime)"
                 strokeWidth={2}
@@ -197,15 +208,15 @@ export function SentimentTimeFilter() {
         <div className="mt-4 flex items-center justify-center gap-6">
           <div className="flex items-center gap-2">
             <span className="h-3 w-3 rounded-full bg-positive" />
-            <span className="text-sm">Positive</span>
+            <span className="text-sm">{t("charts.positive")}</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="h-3 w-3 rounded-full bg-secondary" />
-            <span className="text-sm">Neutral</span>
+            <span className="text-sm">{t("charts.neutral")}</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="h-3 w-3 rounded-full bg-negative" />
-            <span className="text-sm">Negative</span>
+            <span className="text-sm">{t("charts.negative")}</span>
           </div>
         </div>
       </CardContent>

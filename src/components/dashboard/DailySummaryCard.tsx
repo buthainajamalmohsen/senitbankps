@@ -4,6 +4,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { Sparkles, RefreshCw, TrendingDown, CheckCircle2, MessageSquare, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { useTranslation } from "react-i18next";
 
 interface DailySummary {
   date: string;
@@ -25,6 +26,7 @@ const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
  * تعرض سرد الذكاء الاصطناعي لأداء أمس + أرقاماً مفتاحية، مع زر توليد فوري.
  */
 export function DailySummaryCard() {
+  const { t } = useTranslation();
   const { role } = useAuth();
   const [summary, setSummary] = useState<DailySummary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -61,9 +63,9 @@ export function DailySummaryCard() {
       if (!res.ok) throw new Error();
       const data = await res.json();
       setSummary(data.summary);
-      toast.success("Daily summary generated");
+      toast.success(t("dailySummary.generated"));
     } catch {
-      toast.error("Failed to generate the summary");
+      toast.error(t("dailySummary.generateFailed"));
     } finally {
       setGenerating(false);
     }
@@ -80,13 +82,13 @@ export function DailySummaryCard() {
             <Sparkles className="h-5 w-5 text-primary" aria-hidden="true" />
           </div>
           <div>
-            <h3 className="text-sm font-bold">Smart daily summary</h3>
-            <p className="text-xs text-muted-foreground">No summary generated yet — it is generated automatically every midnight</p>
+            <h3 className="text-sm font-bold">{t("dailySummary.title")}</h3>
+            <p className="text-xs text-muted-foreground">{t("dailySummary.noSummary")}</p>
           </div>
         </div>
         <Button size="sm" variant="outline" onClick={handleGenerate} disabled={generating} className="gap-2">
           {generating ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-          توليد الآن
+          {t("dailySummary.generateNow")}
         </Button>
       </div>
     );
@@ -106,16 +108,18 @@ export function DailySummaryCard() {
             <Sparkles className="h-4.5 w-4.5 text-primary" aria-hidden="true" />
           </div>
           <div>
-            <h3 className="text-sm font-bold">Smart daily summary</h3>
+            <h3 className="text-sm font-bold">{t("dailySummary.title")}</h3>
             <p className="text-[11px] text-muted-foreground" data-numeric>
-              {summary.period === "today" ? `Today so far (${summary.date})` : `For day ${summary.date}`}
+              {summary.period === "today"
+                ? t("dailySummary.todaySoFar", { date: summary.date })
+                : t("dailySummary.forDay", { date: summary.date })}
             </p>
           </div>
         </div>
         <Button size="sm" variant="ghost" onClick={handleGenerate} disabled={generating}
-          className="gap-1.5 text-xs text-muted-foreground hover:text-primary" title="Regenerate">
+          className="gap-1.5 text-xs text-muted-foreground hover:text-primary" title={t("dailySummary.regenerate")}>
           <RefreshCw className={`h-3.5 w-3.5 ${generating ? "animate-spin" : ""}`} />
-          Refresh
+          {t("dailySummary.refresh")}
         </Button>
       </div>
 
@@ -124,7 +128,7 @@ export function DailySummaryCard() {
         {body && <p className="text-sm leading-relaxed whitespace-pre-wrap">{body}</p>}
         {!body && (
           <p className="text-xs text-muted-foreground">
-            Old summary with numbers only — press «Refresh» to generate the smart narrative.
+            {t("dailySummary.oldSummary")}
           </p>
         )}
 
@@ -138,20 +142,20 @@ export function DailySummaryCard() {
         <div className="flex flex-wrap gap-2 border-t border-border pt-3" data-numeric>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-xs font-bold">
             <MessageSquare className="h-3 w-3 text-primary" aria-hidden="true" />
-            {summary.total_conversations} محادثة
+            {summary.total_conversations} {t("dailySummary.convUnit")}
           </span>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-negative/10 px-3 py-1 text-xs font-bold text-negative">
             <TrendingDown className="h-3 w-3" aria-hidden="true" />
-            {summary.negative_rate}% سلبية
+            {summary.negative_rate}% {t("dailySummary.negativeUnit")}
           </span>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-positive/10 px-3 py-1 text-xs font-bold text-positive">
             <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-            {summary.resolved_count} محلولة
+            {summary.resolved_count} {t("dailySummary.resolvedUnit")}
           </span>
           {typeof summary.csat_avg === "number" && (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary/15 px-3 py-1 text-xs font-bold">
               <Star className="h-3 w-3 fill-current text-secondary" aria-hidden="true" />
-              {summary.csat_avg}/5 رضا العملاء
+              {summary.csat_avg}/5 {t("dailySummary.csatUnit")}
             </span>
           )}
           {summary.top_categories?.slice(0, 2).map(c => (
