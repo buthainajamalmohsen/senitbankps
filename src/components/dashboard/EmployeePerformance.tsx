@@ -41,17 +41,27 @@ export function EmployeePerformance() {
 
   const fetchPerformance = async () => {
     try {
+      // الموظفون الفعّالون فقط (role=employee, status=active) — حتى يظهر الموظف
+      // الجديد فوراً بالقائمة (بصفر تقييمات) بدل ما يختفي لحد ما يتقيّم أول محادثة
+      const { data: employeeRoles } = await supabase
+        .from('user_roles' as any)
+        .select('user_id')
+        .eq('role', 'employee');
+
+      const employeeIds = (employeeRoles || []).map((r: any) => r.user_id);
+
+      const { data: profiles } = employeeIds.length
+        ? await supabase
+            .from('profiles' as any)
+            .select('user_id, full_name')
+            .in('user_id', employeeIds)
+            .eq('status', 'active')
+        : { data: [] as any[] };
+
       // جلب التقييمات مباشرة من Supabase
       const { data: evals } = await supabase
         .from('evaluations' as any)
         .select('employee_id, overall_score');
-
-      const { data: profiles } = await supabase
-        .from('profiles' as any)
-        .select('user_id, full_name');
-
-      const profileMap: Record<string, string> = {};
-      (profiles || []).forEach((p: any) => { profileMap[p.user_id] = p.full_name; });
 
       // حساب المتوسط لكل موظف
       const agentSums: Record<string, { sum: number; count: number }> = {};
@@ -61,11 +71,14 @@ export function EmployeePerformance() {
         agentSums[e.employee_id].count += 1;
       });
 
-      const mapped = Object.keys(agentSums).map(id => ({
-        name: profileMap[id] || t('perf.unknownEmployee'),
-        score: Math.round((agentSums[id].sum / agentSums[id].count) * 10), // 0-10 → 0-100%
-        messages: agentSums[id].count,
-      })).sort((a, b) => b.score - a.score);
+      const mapped = (profiles || []).map((p: any) => {
+        const s = agentSums[p.user_id];
+        return {
+          name: p.full_name || t('perf.unknownEmployee'),
+          score: s ? Math.round((s.sum / s.count) * 10) : 0, // 0-10 → 0-100%
+          messages: s ? s.count : 0,
+        };
+      }).sort((a, b) => b.score - a.score);
 
       setData(mapped);
     } catch (err) {

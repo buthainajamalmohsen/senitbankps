@@ -29,6 +29,11 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+// تسجيل خروج تلقائي بعد 6 ساعات من وقت تسجيل الدخول (وقت مطلق، وليس خمول)
+const SESSION_MAX_MS = 6 * 60 * 60 * 1000;
+const LOGIN_AT_KEY = "senitbank_login_at";
+const SESSION_CHECK_INTERVAL_MS = 60 * 1000;
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
@@ -74,12 +79,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setSession(session);
         setUser(session?.user ?? null);
 
-        // Defer Supabase calls with setTimeout
         if (session?.user) {
+          // نسجّل وقت بداية الجلسة عند تسجيل دخول فعلي فقط — لا نلمسه عند
+          // تجديد التوكن (TOKEN_REFRESHED) أو استرجاع جلسة قائمة، حتى لا تتجدد
+          // مهلة الـ 6 ساعات بلا داعٍ.
+          if (event === "SIGNED_IN") {
+            localStorage.setItem(LOGIN_AT_KEY, String(Date.now()));
+          }
+          // Defer Supabase calls with setTimeout
           setTimeout(() => {
             fetchUserData(session.user.id);
           }, 0);
         } else {
+          localStorage.removeItem(LOGIN_AT_KEY);
           setProfile(null);
           setRole(null);
         }
@@ -93,6 +105,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setSession(session);
         setUser(session?.user ?? null);
         if (session?.user) {
+          // جلسة قائمة من قبل بلا وقت بداية محفوظ (أول تشغيل بعد هذا التحديث،
+          // أو تصفّح خاص) → نعتبرها بدأت الآن كأفضل تقدير متاح.
+          if (!localStorage.getItem(LOGIN_AT_KEY)) {
+            localStorage.setItem(LOGIN_AT_KEY, String(Date.now()));
+          }
           fetchUserData(session.user.id);
         }
       })
@@ -104,6 +121,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
 
     return () => subscription.unsubscribe();
+  }, []);
+
+  // فحص دوري: تسجيل خروج قسري إذا مرّ 6 ساعات على وقت تسجيل الدخول المحفوظ،
+  // بغض النظر عن النشاط (وقت مطلق وليس مهلة خمول). يفحص فوراً عند التحميل
+  // أيضاً حتى يخرج المستخدم مباشرة لو فتح التبويب بعد انتهاء المهلة أصلاً.
+  useEffect(() => {
+    const checkSessionExpiry = async () => {
+      const loginAt = Number(localStorage.getItem(LOGIN_AT_KEY) || 0);
+      if (loginAt && Date.now() - loginAt >= SESSION_MAX_MS) {
+        await supabase.auth.signOut();
+      }
+    };
+
+    checkSessionExpiry();
+    const interval = setInterval(checkSessionExpiry, SESSION_CHECK_INTERVAL_MS);
+    return () => clearInterval(interval);
   }, []);
 
   const signIn = async (email: string, password: string) => {

@@ -46,10 +46,24 @@ export function useEmployeeEvaluations() {
       setIsLoading(true);
       setError(null);
 
-      // 1. Get ALL accounts from Profiles
-      const { data: profiles, error: profilesError } = await supabase
-        .from("profiles")
-        .select("user_id, full_name, avatar_url, department");
+      // 1. Get active employee accounts only (role=employee, status=active)
+      //    — لا نعرض المدراء/الأدمن، ولا الحسابات المعلّقة قبل موافقة الأدمن
+      const { data: employeeRoles, error: rolesError } = await supabase
+        .from("user_roles")
+        .select("user_id")
+        .eq("role", "employee");
+
+      if (rolesError) throw rolesError;
+
+      const employeeIds = (employeeRoles || []).map((r: any) => r.user_id);
+
+      const { data: profiles, error: profilesError } = employeeIds.length
+        ? await supabase
+            .from("profiles")
+            .select("user_id, full_name, avatar_url, department")
+            .in("user_id", employeeIds)
+            .eq("status", "active")
+        : { data: [] as any[], error: null };
 
       if (profilesError) throw profilesError;
 
@@ -128,7 +142,7 @@ export function useEmployeeEvaluations() {
           improvements: improvements,
           isLoading: false
         };
-      }).filter(emp => emp.totalConversations > 0);
+      });
 
       setEmployees(realEmployees.sort((a, b) => b.overallScore - a.overallScore));
 

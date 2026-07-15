@@ -33,7 +33,21 @@ async function assignAgent() {
             return defaultAgentId;
         }
 
-        const agentIds = employeeRoles.map(r => r.user_id);
+        // 2.5 استبعاد الحسابات غير المفعّلة (pending/rejected) — لا تصلها محادثات عملاء
+        //     قبل موافقة الأدمن (كان assignAgent يوزّع عليها فوراً لأن user_roles يُكتب
+        //     وقت التسجيل، قبل ما التفعيل يصير).
+        const candidateIds = employeeRoles.map(r => r.user_id);
+        const { data: activeProfiles, error: sError } = await supabase
+            .from('profiles')
+            .select('user_id')
+            .in('user_id', candidateIds)
+            .eq('status', 'active');
+
+        if (sError || !activeProfiles || activeProfiles.length === 0) {
+            return defaultAgentId;
+        }
+
+        const agentIds = activeProfiles.map(p => p.user_id);
 
         // 3. احتساب المحادثات المفتوحة لكل موظف لمعرفة الأقل ضغطاً (Round-Robin / Load Balancing)
         const { data: openConvs, error: cError } = await supabase
