@@ -43,6 +43,7 @@ import {
   LayoutList,
   Rows3,
   ListFilter,
+  LayoutGrid,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -165,9 +166,13 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
   const [channelFilter, setChannelFilter] = useState<string>("all");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
 
-  // نمط العرض: مريح (بطاقات كبيرة) أو مضغوط (سطر واحد) — يُحفظ في المتصفح
-  const [viewMode, setViewMode] = useState<'comfortable' | 'compact'>(
-    () => (typeof window !== 'undefined' && localStorage.getItem('conv_view_mode') === 'compact' ? 'compact' : 'comfortable')
+  // نمط العرض: مريح (بطاقات كبيرة) أو مضغوط (سطر واحد) أو شبكي (3 بجانب بعض) — يُحفظ في المتصفح
+  const [viewMode, setViewMode] = useState<'comfortable' | 'compact' | 'grid'>(
+    () => {
+      if (typeof window === 'undefined') return 'comfortable';
+      const saved = localStorage.getItem('conv_view_mode');
+      return saved === 'compact' || saved === 'grid' ? saved : 'comfortable';
+    }
   );
   useEffect(() => {
     try { localStorage.setItem('conv_view_mode', viewMode); } catch { /* ignore */ }
@@ -1499,6 +1504,60 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
       );
     }
 
+    if (viewMode === 'grid') {
+      return (
+        <div
+          key={conv.id}
+          onClick={() => handleViewConversation(conv)}
+          className="group relative flex cursor-pointer flex-col gap-3 p-4 rounded-2xl border transition-all duration-300 animate-slide-up hover:-translate-y-[2px] bg-card shadow-card border-border/60 dark:border-white/[0.06] hover:border-primary/40 hover:shadow-card-hover backdrop-blur-sm"
+          style={delay}
+        >
+          <div className={`absolute inset-x-3 top-0 h-1 rounded-full ${priorityBar(conv)}`} />
+
+          {/* رأس البطاقة: أفاتار + اسم + عدد غير المقروء */}
+          <div className="flex items-start gap-3 pt-1">
+            <div className="relative shrink-0">
+              <div className={`flex h-11 w-11 items-center justify-center rounded-xl font-black text-base text-white ${conv.unreadCount > 0 ? 'pulse-ring' : ''} ${conv.sentiment === 'negative' ? 'gradient-danger' : conv.status === 'active' ? 'gradient-primary' : conv.status === 'resolved' ? 'gradient-gold text-secondary-foreground' : 'bg-muted-foreground/70'}`}>
+                {conv.customerName.charAt(0)}
+              </div>
+              <div className="absolute -left-1 -bottom-1 bg-background p-0.5 rounded-md border border-border">
+                <ChannelIcon channel={conv.channel} size="sm" />
+              </div>
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5">
+                <span className="text-sm font-bold truncate">{conv.customerName}</span>
+                {conv.unreadCount > 0 && (
+                  <span className="flex h-4 min-w-4 px-1 shrink-0 items-center justify-center rounded-full bg-destructive text-[9px] font-black text-white">{conv.unreadCount}</span>
+                )}
+              </div>
+              <span className="text-[11px] font-bold text-muted-foreground" title={conv.time}>{relativeTime(conv.lastMessageAt, currentTime, t)}</span>
+            </div>
+          </div>
+
+          {/* الشارات */}
+          <div className="flex items-center gap-1.5 flex-wrap">{renderBadges(conv, true)}</div>
+
+          {/* آخر رسالة */}
+          <p className="line-clamp-2 text-xs text-foreground/70 font-medium min-h-[2.2em]">
+            {sanitizeMessage(conv.lastMessage) || t("conv.startNew")}
+          </p>
+
+          {/* التذييل: الحالة + المشاعر + الإجراءات */}
+          <div className="mt-auto flex items-center justify-between gap-2 pt-2 border-t border-border/40">
+            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${statusColors[conv.status]}`}>
+              {conv.status === 'active' ? t('conv.status.active') : conv.status === 'resolved' ? t('conv.status.resolved') : t('conv.status.pending')}
+            </span>
+            <div className="flex items-center gap-1 shrink-0">
+              <SentimentBadge sentiment={conv.sentiment} />
+              <QuickActions conv={conv} />
+              <ActionsMenu conv={conv} />
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     // النمط المريح (البطاقة الكبيرة)
     return (
       <div
@@ -1793,17 +1852,26 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
               >
                 <Rows3 className="h-4 w-4" />
               </Button>
+              <Button
+                variant={viewMode === 'grid' ? "secondary" : "ghost"}
+                size="icon"
+                className="h-7 w-7 rounded-md"
+                onClick={() => setViewMode('grid')}
+                title={t("conv.viewGrid")}
+              >
+                <LayoutGrid className="h-4 w-4" />
+              </Button>
             </div>
           </div>
         </div>
 
-        <div className="grid gap-3">
+        <div className={!showGroups && viewMode === 'grid' ? "grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3" : "grid gap-3"}>
             {loading ? (
-              <div className="flex h-60 items-center justify-center">
+              <div className="col-span-full flex h-60 items-center justify-center">
                 <RefreshCw className="h-8 w-8 animate-spin text-primary opacity-50" />
               </div>
             ) : sortedConversations.length === 0 ? (
-              <Card className="border-dashed border-2 bg-muted/20">
+              <Card className="col-span-full border-dashed border-2 bg-muted/20">
                 <CardContent className="flex h-60 flex-col items-center justify-center gap-4 text-center">
                   <div className="p-4 rounded-full bg-muted/50">
                     <MessageSquare className="h-12 w-12 text-muted-foreground/50" />
@@ -1829,7 +1897,7 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
                       <Badge variant="secondary" className="rounded-full px-2 h-5 text-[11px]">{group.items.length}</Badge>
                     </button>
                     {!isCollapsed && (
-                      <div className="grid gap-3">
+                      <div className={viewMode === 'grid' ? "grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3" : "grid gap-3"}>
                         {group.items.map((conv, i2) => renderCard(conv, i2))}
                       </div>
                     )}

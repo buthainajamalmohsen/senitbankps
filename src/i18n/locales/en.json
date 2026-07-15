@@ -652,6 +652,7 @@
     "group": "Group",
     "viewComfortable": "Comfortable view",
     "viewCompact": "Compact view",
+    "viewGrid": "Grid view (3 per row)",
     "emptyTitle": "No conversations match the filters",
     "emptyDesc": "Try changing the search criteria or refreshing the page",
     "showAll": "Show all conversations",
