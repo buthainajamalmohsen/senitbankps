@@ -58,7 +58,7 @@ export function Sidebar({ activeTab, onTabChange }: SidebarProps) {
     <aside
       className={cn(
         "sidebar-gradient sticky top-0 z-30 shrink-0 self-start flex h-screen flex-col transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]",
-        "border-l border-[hsl(148_35%_11%)]",
+        "border-l border-[hsl(212_35%_11%)]",
         collapsed ? "w-[72px]" : "w-[260px]"
       )}
     >
@@ -66,17 +66,17 @@ export function Sidebar({ activeTab, onTabChange }: SidebarProps) {
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         <div
           className="absolute -top-20 -right-20 h-64 w-64 rounded-full opacity-20"
-          style={{ background: "radial-gradient(circle, hsl(148,80%,30%) 0%, transparent 70%)" }}
+          style={{ background: "radial-gradient(circle, hsl(212,90%,32%) 0%, transparent 70%)" }}
         />
         <div
           className="absolute -bottom-16 -left-16 h-48 w-48 rounded-full opacity-15"
-          style={{ background: "radial-gradient(circle, hsl(38,70%,45%) 0%, transparent 70%)" }}
+          style={{ background: "radial-gradient(circle, hsl(3,75%,50%) 0%, transparent 70%)" }}
         />
       </div>
 
       {/* Logo & Brand */}
       <div className={cn(
-        "relative flex h-16 items-center border-b border-[hsl(148_35%_11%)]",
+        "relative flex h-16 items-center border-b border-[hsl(212_35%_11%)]",
         collapsed ? "justify-center px-2" : "justify-between px-4"
       )}>
         {!collapsed ? (
@@ -91,7 +91,7 @@ export function Sidebar({ activeTab, onTabChange }: SidebarProps) {
             </div>
             <div>
               <h1 className="text-base font-bold text-white tracking-wide">
-                Senti<span className="text-amber-400">Bank</span>
+                Senti<span className="text-secondary">Bank</span>
               </h1>
               <p className="text-[10px] text-sidebar-foreground/50 leading-none mt-0.5">{t("common.bankName")}</p>
             </div>
@@ -110,10 +110,10 @@ export function Sidebar({ activeTab, onTabChange }: SidebarProps) {
 
       {/* User Card */}
       {!collapsed && rm && (
-        <div className="relative border-b border-[hsl(148_35%_11%)] px-3 py-3 animate-fade-in">
+        <div className="relative border-b border-[hsl(212_35%_11%)] px-3 py-3 animate-fade-in">
           <div className="flex items-center gap-3 rounded-xl bg-white/5 px-3 py-2.5 ring-1 ring-white/8 backdrop-blur-sm">
             <div className="relative flex-shrink-0">
-              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-emerald-600 to-emerald-800 text-white font-bold text-sm ring-2 ring-white/10">
+              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[hsl(212,90%,24%)] to-[hsl(212,90%,10%)] text-white font-bold text-sm ring-2 ring-white/10">
                 {profile?.full_name ? profile.full_name.charAt(0) : <Shield className="h-4 w-4" />}
               </div>
               <span className={cn("absolute -bottom-0.5 -left-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-sidebar-background", rm.dot)} />
@@ -153,9 +153,9 @@ export function Sidebar({ activeTab, onTabChange }: SidebarProps) {
                   collapsed ? "justify-center px-2" : "justify-start px-3",
                   isActive
                     ? [
-                        "bg-gradient-to-l from-amber-500/15 to-emerald-600/15",
+                        "bg-gradient-to-l from-secondary/15 to-primary/25",
                         "text-white",
-                        "border border-amber-500/20",
+                        "border border-secondary/20",
                       ]
                     : [
                         "text-sidebar-foreground/60",
@@ -167,12 +167,12 @@ export function Sidebar({ activeTab, onTabChange }: SidebarProps) {
               >
                 {/* Active indicator strip */}
                 {isActive && (
-                  <span className="absolute right-0 top-1/2 -translate-y-1/2 w-0.5 h-5 rounded-full bg-amber-400 shadow-[0_0_8px_hsl(38,80%,60%)]" />
+                  <span className="absolute right-0 top-1/2 -translate-y-1/2 w-0.5 h-5 rounded-full bg-secondary shadow-[0_0_8px_hsl(3,75%,58%)]" />
                 )}
 
                 <Icon className={cn(
                   "h-5 w-5 shrink-0 transition-all duration-200",
-                  isActive ? "text-amber-400" : "text-sidebar-foreground/50 group-hover:text-emerald-400"
+                  isActive ? "text-secondary" : "text-sidebar-foreground/50 group-hover:text-[hsl(212,70%,70%)]"
                 )} />
 
                 {!collapsed && (
@@ -181,7 +181,7 @@ export function Sidebar({ activeTab, onTabChange }: SidebarProps) {
 
                 {/* Active dot in collapsed mode */}
                 {collapsed && isActive && (
-                  <span className="absolute left-1 top-1/2 -translate-y-1/2 h-1.5 w-1.5 rounded-full bg-amber-400" />
+                  <span className="absolute left-1 top-1/2 -translate-y-1/2 h-1.5 w-1.5 rounded-full bg-secondary" />
                 )}
               </Button>
             </RoleGate>
@@ -190,7 +190,7 @@ export function Sidebar({ activeTab, onTabChange }: SidebarProps) {
       </nav>
 
       {/* Bottom actions */}
-      <div className="relative border-t border-[hsl(148_35%_11%)] p-2 space-y-1">
+      <div className="relative border-t border-[hsl(212_35%_11%)] p-2 space-y-1">
         <Button
           variant="ghost"
           size="sm"

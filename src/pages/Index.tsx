@@ -287,11 +287,11 @@ function DashboardContent({ stats, recentAlerts, sentimentData }: { stats: any; 
       {/* ── WELCOME HERO BANNER ── */}
       <div className="hero-banner relative overflow-hidden rounded-3xl">
         <div className="absolute inset-0 pointer-events-none opacity-[0.05]"
-          style={{ backgroundImage: "radial-gradient(hsl(148 100% 80%) 1px, transparent 1px)", backgroundSize: "24px 24px" }} />
+          style={{ backgroundImage: "radial-gradient(hsl(212 100% 85%) 1px, transparent 1px)", backgroundSize: "24px 24px" }} />
         <div className="pointer-events-none absolute -top-24 -right-24 h-80 w-80 rounded-full"
-          style={{ background: "radial-gradient(circle, hsl(148,100%,35%) 0%, transparent 60%)", opacity: 0.28 }} />
+          style={{ background: "radial-gradient(circle, hsl(212,90%,35%) 0%, transparent 60%)", opacity: 0.28 }} />
         <div className="pointer-events-none absolute -bottom-12 left-1/4 h-52 w-52 rounded-full"
-          style={{ background: "radial-gradient(circle, hsl(38,90%,60%) 0%, transparent 65%)", opacity: 0.18 }} />
+          style={{ background: "radial-gradient(circle, hsl(3,75%,58%) 0%, transparent 65%)", opacity: 0.18 }} />
         <div className="relative z-10 px-8 py-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
             <p className="text-white/60 text-sm font-medium mb-1 flex items-center gap-1.5">

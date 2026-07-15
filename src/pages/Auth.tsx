@@ -129,11 +129,11 @@ export default function Auth() {
         {/* Decorative orbs */}
         <div className="pointer-events-none absolute inset-0">
           <div className="absolute top-[-10%] right-[-5%] h-[450px] w-[450px] rounded-full opacity-30 blur-3xl"
-            style={{ background: "radial-gradient(circle, hsl(148,80%,40%) 0%, transparent 70%)" }} />
+            style={{ background: "radial-gradient(circle, hsl(212,90%,35%) 0%, transparent 70%)" }} />
           <div className="absolute bottom-[-10%] left-[-8%] h-[380px] w-[380px] rounded-full opacity-25 blur-3xl"
-            style={{ background: "radial-gradient(circle, hsl(38,80%,55%) 0%, transparent 70%)" }} />
+            style={{ background: "radial-gradient(circle, hsl(3,75%,58%) 0%, transparent 70%)" }} />
           <div className="absolute top-[45%] left-[20%] h-[280px] w-[280px] rounded-full opacity-15 blur-3xl"
-            style={{ background: "radial-gradient(circle, hsl(160,90%,40%) 0%, transparent 70%)" }} />
+            style={{ background: "radial-gradient(circle, hsl(183,70%,40%) 0%, transparent 70%)" }} />
         </div>
 
         {/* Geometric pattern overlay */}
@@ -154,13 +154,13 @@ export default function Auth() {
               <div className="h-16 w-16 rounded-2xl bg-white/10 backdrop-blur-sm ring-1 ring-white/20 flex items-center justify-center shadow-[0_8px_32px_hsl(0,0%,0%/0.3)]">
                 <img src={pibLogo} alt="PIB Logo" className="h-12 w-12 object-contain" />
               </div>
-              <div className="absolute -bottom-1 -left-1 h-5 w-5 rounded-full bg-amber-400 flex items-center justify-center shadow-[0_0_12px_hsl(38,80%,60%)]">
-                <Brain className="h-2.5 w-2.5 text-amber-900" />
+              <div className="absolute -bottom-1 -left-1 h-5 w-5 rounded-full bg-secondary flex items-center justify-center shadow-[0_0_12px_hsl(3,75%,58%)]">
+                <Brain className="h-2.5 w-2.5 text-secondary-foreground" />
               </div>
             </div>
             <div>
               <h1 className="text-2xl font-black text-white tracking-wide">
-                Senti<span className="text-amber-400">Bank</span>
+                Senti<span className="text-secondary">Bank</span>
               </h1>
               <p className="text-sm text-white/60">{t("common.bankName")}</p>
             </div>
@@ -172,13 +172,13 @@ export default function Auth() {
               "transition-all duration-700 delay-100",
               mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6"
             )}>
-              <p className="text-sm font-semibold uppercase tracking-[0.2em] text-amber-400/80 mb-3">
+              <p className="text-sm font-semibold uppercase tracking-[0.2em] text-secondary/80 mb-3">
                 {t("auth.tagline")}
               </p>
               <h2 className="text-4xl xl:text-5xl font-black text-white leading-tight">
                 {t("auth.heroLine1")}<br />
                 <span className="text-transparent bg-clip-text"
-                  style={{ backgroundImage: "linear-gradient(135deg, hsl(38,80%,65%) 0%, hsl(45,90%,72%) 100%)" }}>
+                  style={{ backgroundImage: "linear-gradient(135deg, hsl(3,75%,58%) 0%, hsl(8,85%,70%) 100%)" }}>
                   {t("auth.heroLine2")}
                 </span>
               </h2>
@@ -199,7 +199,7 @@ export default function Auth() {
                   style={{ transitionDelay: `${150 + i * 80}ms` }}
                 >
                   <div className="mt-0.5 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-white/8 ring-1 ring-white/12">
-                    <f.icon className="h-4 w-4 text-amber-400" />
+                    <f.icon className="h-4 w-4 text-secondary" />
                   </div>
                   <div>
                     <p className="text-sm font-semibold text-white">{f.label}</p>

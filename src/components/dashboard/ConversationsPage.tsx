@@ -1602,14 +1602,14 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
       <div className="hero-banner relative overflow-hidden rounded-3xl">
         {/* Dot-grid overlay */}
         <div className="absolute inset-0 pointer-events-none opacity-[0.05]"
-          style={{ backgroundImage: "radial-gradient(hsl(148 100% 80%) 1px, transparent 1px)", backgroundSize: "24px 24px" }} />
+          style={{ backgroundImage: "radial-gradient(hsl(212 100% 85%) 1px, transparent 1px)", backgroundSize: "24px 24px" }} />
         {/* Glow orbs */}
         <div className="pointer-events-none absolute -top-24 -right-24 h-80 w-80 rounded-full"
-          style={{ background: "radial-gradient(circle, hsl(148,100%,35%) 0%, transparent 60%)", opacity: 0.28 }} />
+          style={{ background: "radial-gradient(circle, hsl(212,90%,35%) 0%, transparent 60%)", opacity: 0.28 }} />
         <div className="pointer-events-none absolute -bottom-16 left-1/3 h-52 w-52 rounded-full"
-          style={{ background: "radial-gradient(circle, hsl(38,90%,60%) 0%, transparent 65%)", opacity: 0.18 }} />
+          style={{ background: "radial-gradient(circle, hsl(3,75%,58%) 0%, transparent 65%)", opacity: 0.18 }} />
         <div className="pointer-events-none absolute top-1/2 left-[15%] -translate-y-1/2 h-36 w-36 rounded-full"
-          style={{ background: "radial-gradient(circle, hsl(160,80%,40%) 0%, transparent 70%)", opacity: 0.13 }} />
+          style={{ background: "radial-gradient(circle, hsl(183,65%,42%) 0%, transparent 70%)", opacity: 0.13 }} />
 
         <div className="relative z-10 p-8">
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 mb-6">
