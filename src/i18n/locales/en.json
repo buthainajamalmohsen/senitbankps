@@ -409,7 +409,39 @@
     "emptyProblems": "No categorized problems this month",
     "casesCount": "{{value}} cases",
     "countLabel": "Count",
-    "totalConversations": "Total conversations"
+    "totalConversations": "Total conversations",
+    "responseTimeTitle": "Average response time",
+    "responseTimeSubtitle": "Comparing actual response time against the set target (3 minutes)",
+    "emptyResponseTime": "No replies recorded in the last 30 days",
+    "actualLabel": "Actual",
+    "actualResponseTimeLabel": "Actual response time",
+    "targetLabel": "Target",
+    "minutesTooltip": "{{value}} minutes",
+    "minUnit": "{{value}} min",
+    "peakHoursTitle": "Peak hours",
+    "peakHoursSubtitle": "Distribution of customer messages across the hours of the day (last 30 days)",
+    "emptyPeakHours": "No messages in the last 30 days",
+    "messagesTooltip": "{{hour}}: {{count}} messages",
+    "loadLow": "Low",
+    "loadMedium": "Medium",
+    "loadHigh": "High",
+    "loadPeak": "Peak"
+  },
+  "analyticsTabs": {
+    "sentiment": "Sentiment analysis",
+    "problems": "Common problems",
+    "performance": "Performance",
+    "benchmark": "Benchmark comparison",
+    "models": "Model accuracy"
+  },
+  "benchmark": {
+    "avgResponseTime": "Average response time",
+    "satisfaction": "Customer satisfaction",
+    "resolutionRate": "Conversation resolution rate",
+    "yourPerformance": "Your performance",
+    "industryStandard": "Industry standard",
+    "excellent": "Excellent performance - above standard",
+    "needsImprovement": "Needs improvement"
   },
   "settings": {
     "tabs": {
@@ -769,6 +801,8 @@
       "priority": "Conversation marked as priority",
       "priorityFailed": "Failed to set priority",
       "resolved": "Conversation marked as resolved",
+      "csatSent": "A service rating survey was sent to the customer",
+      "csatFailed": "Couldn't send the rating survey: {{reason}}",
       "updateFailed": "Update failed",
       "categorized": "Conversation categorized: {{category}}",
       "categorizeFailed": "Failed to change the classification",

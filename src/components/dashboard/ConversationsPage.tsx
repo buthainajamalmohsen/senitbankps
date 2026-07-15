@@ -1243,7 +1243,7 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
       );
       toast.success(t("conv.toast.resolved"));
 
-      // إرسال استبيان رضا العميل (CSAT) — لا يوقف العملية لو فشل
+      // إرسال استبيان رضا العميل (CSAT) — لا يوقف العملية لو فشل، لكن لازم يظهر الفشل بدل ما يختفي بصمت
       try {
         const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
         const { data: { session } } = await supabase.auth.getSession();
@@ -1251,11 +1251,17 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
           method: 'POST',
           headers: { 'Authorization': `Bearer ${session?.access_token}` }
         });
-        if (res.ok) {
-          const data = await res.json();
-          if (data.sent) toast.info("📊 A service rating survey was sent to the customer");
+        const data = await res.json().catch(() => null);
+        if (!res.ok) {
+          console.error('[CSAT] Request failed:', res.status, data?.error);
+          toast.warning(t("conv.toast.csatFailed", { reason: data?.error || `HTTP ${res.status}` }));
+        } else if (data?.sent) {
+          toast.info(t("conv.toast.csatSent"));
         }
-      } catch { /* silent — الاستبيان تحسين وليس شرطاً */ }
+      } catch (csatErr: any) {
+        console.error('[CSAT] Request error:', csatErr);
+        toast.warning(t("conv.toast.csatFailed", { reason: csatErr?.message || "network error" }));
+      }
     } catch (err: any) {
       toast.error(err.message || t("conv.toast.updateFailed"));
     }

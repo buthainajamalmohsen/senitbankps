@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { fetchRecentMessages, hourLabel } from "@/lib/dashboardData";
 import { ChartEmptyState } from "./ChartEmptyState";
+import { useTranslation } from "react-i18next";
 
 // التلوين نسبةً إلى ساعة الذروة الفعلية
 const getColorClass = (value: number, max: number) => {
@@ -13,6 +14,7 @@ const getColorClass = (value: number, max: number) => {
 };
 
 export function PeakHoursChart() {
+  const { t } = useTranslation();
   const [hoursData, setHoursData] = useState<{ hour: string; value: number }[]>([]);
 
   useEffect(() => {
@@ -39,15 +41,15 @@ export function PeakHoursChart() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-lg">Peak hours</CardTitle>
+        <CardTitle className="text-lg">{t("charts.peakHoursTitle")}</CardTitle>
         <p className="text-sm text-muted-foreground">
-          Distribution of customer messages across the hours of the day (last 30 days)
+          {t("charts.peakHoursSubtitle")}
         </p>
       </CardHeader>
       <CardContent>
         {!hasData ? (
           <div className="h-[200px]">
-            <ChartEmptyState message="No messages in the last 30 days" />
+            <ChartEmptyState message={t("charts.emptyPeakHours")} />
           </div>
         ) : (
         <div className="flex items-end justify-between gap-1 h-[200px]">
@@ -56,7 +58,7 @@ export function PeakHoursChart() {
               <div
                 className={`w-full rounded-t-sm transition-all ${getColorClass(item.value, maxValue)}`}
                 style={{ height: `${(item.value / maxValue) * 160}px` }}
-                title={`${item.hour}: ${item.value} messages`}
+                title={t("charts.messagesTooltip", { hour: item.hour, count: item.value })}
               />
               <span className="mt-2 text-[10px] text-muted-foreground rotate-[-45deg] origin-top-left">
                 {item.hour}
@@ -68,19 +70,19 @@ export function PeakHoursChart() {
         <div className="mt-8 flex items-center justify-center gap-4 text-xs">
           <div className="flex items-center gap-1.5">
             <span className="h-3 w-3 rounded-sm bg-positive/50" />
-            <span>Low</span>
+            <span>{t("charts.loadLow")}</span>
           </div>
           <div className="flex items-center gap-1.5">
             <span className="h-3 w-3 rounded-sm bg-secondary" />
-            <span>Medium</span>
+            <span>{t("charts.loadMedium")}</span>
           </div>
           <div className="flex items-center gap-1.5">
             <span className="h-3 w-3 rounded-sm bg-warning" />
-            <span>High</span>
+            <span>{t("charts.loadHigh")}</span>
           </div>
           <div className="flex items-center gap-1.5">
             <span className="h-3 w-3 rounded-sm bg-negative" />
-            <span>Peak</span>
+            <span>{t("charts.loadPeak")}</span>
           </div>
         </div>
       </CardContent>

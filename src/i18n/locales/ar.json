@@ -409,7 +409,39 @@
     "emptyProblems": "لا توجد مشاكل مصنّفة هذا الشهر",
     "casesCount": "{{value}} حالة",
     "countLabel": "العدد",
-    "totalConversations": "إجمالي المحادثات"
+    "totalConversations": "إجمالي المحادثات",
+    "responseTimeTitle": "متوسط وقت الاستجابة",
+    "responseTimeSubtitle": "مقارنة وقت الاستجابة الفعلي بالهدف المحدد (3 دقائق)",
+    "emptyResponseTime": "لا يوجد ردود مسجّلة خلال آخر 30 يوماً",
+    "actualLabel": "الفعلي",
+    "actualResponseTimeLabel": "وقت الاستجابة الفعلي",
+    "targetLabel": "الهدف",
+    "minutesTooltip": "{{value}} دقيقة",
+    "minUnit": "{{value}} د",
+    "peakHoursTitle": "ساعات الذروة",
+    "peakHoursSubtitle": "توزيع رسائل العملاء عبر ساعات اليوم (آخر 30 يوماً)",
+    "emptyPeakHours": "لا توجد رسائل خلال آخر 30 يوماً",
+    "messagesTooltip": "{{hour}}: {{count}} رسالة",
+    "loadLow": "منخفض",
+    "loadMedium": "متوسط",
+    "loadHigh": "مرتفع",
+    "loadPeak": "ذروة"
+  },
+  "analyticsTabs": {
+    "sentiment": "تحليل المشاعر",
+    "problems": "المشاكل الشائعة",
+    "performance": "الأداء",
+    "benchmark": "مقارنة معيارية",
+    "models": "دقة النموذج"
+  },
+  "benchmark": {
+    "avgResponseTime": "متوسط وقت الاستجابة",
+    "satisfaction": "رضا العملاء",
+    "resolutionRate": "معدل حل المحادثات",
+    "yourPerformance": "أداؤك",
+    "industryStandard": "المعيار الصناعي",
+    "excellent": "أداء ممتاز - أعلى من المعيار",
+    "needsImprovement": "يحتاج تحسين"
   },
   "settings": {
     "tabs": {
@@ -769,6 +801,8 @@
       "priority": "تم تحديد المحادثة كأولوية",
       "priorityFailed": "فشل تحديد الأولوية",
       "resolved": "تم تحديد المحادثة كمحلولة",
+      "csatSent": "تم إرسال استبيان تقييم للعميل",
+      "csatFailed": "تعذّر إرسال استبيان التقييم: {{reason}}",
       "updateFailed": "فشل التحديث",
       "categorized": "تم تصنيف المحادثة: {{category}}",
       "categorizeFailed": "فشل تغيير التصنيف",

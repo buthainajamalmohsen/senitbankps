@@ -377,16 +377,17 @@ function DashboardContent({ stats, recentAlerts, sentimentData }: { stats: any; 
 }
 
 function AnalyticsContent({ stats }: { stats: any }) {
+  const { t } = useTranslation();
   return (
     <div className="space-y-6">
       <ManagerPeriodicReports />
       <Tabs defaultValue="sentiment" className="w-full">
         <TabsList className="mb-6 w-full justify-start">
-          <TabsTrigger value="sentiment">Sentiment analysis</TabsTrigger>
-          <TabsTrigger value="problems">Common problems</TabsTrigger>
-          <TabsTrigger value="performance">Performance</TabsTrigger>
-          <TabsTrigger value="benchmark">Benchmark comparison</TabsTrigger>
-          <TabsTrigger value="models">Model accuracy</TabsTrigger>
+          <TabsTrigger value="sentiment">{t("analyticsTabs.sentiment")}</TabsTrigger>
+          <TabsTrigger value="problems">{t("analyticsTabs.problems")}</TabsTrigger>
+          <TabsTrigger value="performance">{t("analyticsTabs.performance")}</TabsTrigger>
+          <TabsTrigger value="benchmark">{t("analyticsTabs.benchmark")}</TabsTrigger>
+          <TabsTrigger value="models">{t("analyticsTabs.models")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="sentiment" className="space-y-6">
@@ -429,16 +430,16 @@ function AnalyticsContent({ stats }: { stats: any }) {
         <TabsContent value="benchmark">
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {[
-              { label: "Average response time", yours: stats.avgResponseTime, industry: 5, unit: "min", isGood: stats.avgResponseTime <= 5 },
-              { label: "Customer satisfaction", yours: stats.satisfaction, industry: 75, unit: "%", isGood: stats.satisfaction >= 75 },
-              { label: "Conversation resolution rate", yours: stats.resolutionRate, industry: 70, unit: "%", isGood: stats.resolutionRate >= 70 },
+              { label: t("benchmark.avgResponseTime"), yours: stats.avgResponseTime, industry: 5, unit: "min", isGood: stats.avgResponseTime <= 5 },
+              { label: t("benchmark.satisfaction"), yours: stats.satisfaction, industry: 75, unit: "%", isGood: stats.satisfaction >= 75 },
+              { label: t("benchmark.resolutionRate"), yours: stats.resolutionRate, industry: 70, unit: "%", isGood: stats.resolutionRate >= 70 },
             ].map((item) => (
               <div key={item.label} className="rounded-2xl border border-border bg-card p-5 shadow-card">
                 <h4 className="font-bold mb-4">{item.label}</h4>
                 <div className="space-y-3">
                   <div>
                     <div className="flex justify-between text-sm mb-1">
-                      <span className="text-muted-foreground">Your performance</span>
+                      <span className="text-muted-foreground">{t("benchmark.yourPerformance")}</span>
                       <span className={`font-bold ${item.isGood ? 'text-positive' : 'text-negative'}`}>
                         {item.yours}{item.unit}
                       </span>
@@ -452,7 +453,7 @@ function AnalyticsContent({ stats }: { stats: any }) {
                   </div>
                   <div>
                     <div className="flex justify-between text-sm mb-1">
-                      <span className="text-muted-foreground">Industry standard</span>
+                      <span className="text-muted-foreground">{t("benchmark.industryStandard")}</span>
                       <span className="font-bold text-muted-foreground">{item.industry}{item.unit}</span>
                     </div>
                     <div className="h-2 rounded-full bg-muted">
@@ -466,7 +467,7 @@ function AnalyticsContent({ stats }: { stats: any }) {
                     {item.isGood
                       ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       : <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-                    {item.isGood ? 'Excellent performance - above standard' : 'Needs improvement'}
+                    {item.isGood ? t("benchmark.excellent") : t("benchmark.needsImprovement")}
                   </p>
                 </div>
               </div>

@@ -11,8 +11,10 @@ import {
 } from "recharts";
 import { fetchRecentMessages, computeResponseGaps, average, hourLabel } from "@/lib/dashboardData";
 import { ChartEmptyState } from "./ChartEmptyState";
+import { useTranslation } from "react-i18next";
 
 export function ResponseTimeChart() {
+  const { t } = useTranslation();
   const [responseTimeData, setResponseTimeData] = useState<{ hour: string; avgTime: number; target: number }[]>([]);
 
   useEffect(() => {
@@ -41,15 +43,15 @@ export function ResponseTimeChart() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-lg">Average response time</CardTitle>
+        <CardTitle className="text-lg">{t("charts.responseTimeTitle")}</CardTitle>
         <p className="text-sm text-muted-foreground">
-          Comparing actual response time against the set target (3 minutes)
+          {t("charts.responseTimeSubtitle")}
         </p>
       </CardHeader>
       <CardContent>
         <div className="h-[250px] w-full">
           {responseTimeData.length === 0 ? (
-            <ChartEmptyState message="No replies recorded in the last 30 days" />
+            <ChartEmptyState message={t("charts.emptyResponseTime")} />
           ) : (
           <ResponsiveContainer className="notranslate" width="100%" height="100%">
             <LineChart data={responseTimeData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
@@ -67,7 +69,7 @@ export function ResponseTimeChart() {
                 axisLine={false}
                 className="fill-muted-foreground"
                 domain={[0, "auto"]}
-                tickFormatter={(value) => `${value} min`}
+                tickFormatter={(value) => t("charts.minUnit", { value })}
               />
               <Tooltip
                 contentStyle={{
@@ -77,8 +79,8 @@ export function ResponseTimeChart() {
                   direction: "rtl",
                 }}
                 formatter={(value: number, name: string) => [
-                  `${value} minutes`,
-                  name === "avgTime" ? "Actual" : "Target",
+                  t("charts.minutesTooltip", { value }),
+                  name === "avgTime" ? t("charts.actualLabel") : t("charts.targetLabel"),
                 ]}
               />
               <Line
@@ -106,11 +108,11 @@ export function ResponseTimeChart() {
         <div className="mt-4 flex items-center justify-center gap-6">
           <div className="flex items-center gap-2">
             <span className="h-0.5 w-6 bg-primary" />
-            <span className="text-sm">Actual response time</span>
+            <span className="text-sm">{t("charts.actualResponseTimeLabel")}</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="h-0.5 w-6 border-t-2 border-dashed border-positive" />
-            <span className="text-sm">Target</span>
+            <span className="text-sm">{t("charts.targetLabel")}</span>
           </div>
         </div>
       </CardContent>
