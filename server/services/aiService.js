@@ -73,8 +73,15 @@ const AI_PROVIDERS = [
     },
 ];
 
-async function callOpenAIWithFallback(messages, options = {}) {
+/**
+ * @param {Function|null} validate - فحص جودة اختياري async(content) => boolean.
+ *   لو رجّع false نعامل رد المزوّد كفشل وننتقل للتالي (مثلاً نص عربي مخترع/ركيك)،
+ *   بدل ما نكتفي بفحص "فاضي أو لأ" فقط. لو كل المزوّدين فشلوا الفحص، نرجّع آخر رد
+ *   وصلنا (أفضل من لا شيء) بدل ما نرمي خطأ ونصعّد كل رسالة بسبب هفوة صياغة بسيطة.
+ */
+async function callOpenAIWithFallback(messages, options = {}, validate = null) {
     let lastError = null;
+    let lastContent = null;
     for (const provider of AI_PROVIDERS) {
         if (!provider.client) continue;
         for (const model of provider.models) {
@@ -88,6 +95,14 @@ async function callOpenAIWithFallback(messages, options = {}) {
                 const content = response?.choices?.[0]?.message?.content;
                 // الرد الفاضي يُعامل كفشل — ننتقل للموديل التالي بدل إرجاع نص فارغ للبوت
                 if (content && content.trim()) {
+                    if (validate) {
+                        const ok = await validate(content).catch(() => true); // فشل الفحص نفسه لا يوقف الرد
+                        if (!ok) {
+                            console.warn(`⚠️ ${provider.name} / ${model} failed quality check, trying next.`);
+                            lastContent = content;
+                            continue;
+                        }
+                    }
                     console.log(`✅ [AI Success] ${provider.name} / ${model}`);
                     return content;
                 }
@@ -99,6 +114,7 @@ async function callOpenAIWithFallback(messages, options = {}) {
             }
         }
     }
+    if (lastContent) return lastContent;
     throw lastError || new Error("All AI providers failed");
 }
 
@@ -120,6 +136,17 @@ const OBVIOUS_POSITIVE_KEYWORDS = [
 ];
 
 const COMPANY_KEYWORDS = ['شركة', 'مؤسسة', 'تجاري', 'مصنع', 'محل', 'معرض', 'بزنس'];
+
+// ── إشارة استفسار قروض/تمويل ──
+// بيانات التدريب فيها تناقض: أسئلة قروض فردية متطابقة تقريباً مصنَّفة تارة
+// "استفسارات عامة" وتارة "عبث" (راجع pib_training_data_v2.csv). هذا التناقض
+// يخلي المصنّف يصنّف سؤال قروض حقيقي «عبث» أحياناً، فيدخل مباشرة بمسار
+// ضربات العبث بدل ما يجاوب عن بدائل التمويل الإسلامي. نضمن معالجته كاستفسار حقيقي.
+const LOAN_INQUIRY_KEYWORDS = ['قرض', 'قروض', 'استقراض', 'استلاف', 'اقتراض', 'سلفة', 'سلف', 'اسلف'];
+function hasLoanInquirySignal(text) {
+    const t = (text || '').toLowerCase().replace(/[أإآ]/g, 'ا');
+    return LOAN_INQUIRY_KEYWORDS.some(w => t.includes(w));
+}
 
 const GREETING_ONLY_PATTERNS = [
     /^(مرحبا|مرحبًا|أهلا|اهلا|اهلاً|أهلاً|هلا|السلام عليكم|وعليكم السلام|صباح الخير|مساء الخير|كيفك|كيف حالك|هلو|hello|hi)[\s\.\!\?،,]*$/i,
@@ -383,6 +410,12 @@ ${contextText}
             finalCategory = detectCategoryLocally(lowerText) || 'خدمات إلكترونية';
         }
 
+        // سؤال قروض/تمويل حقيقي لا يكون «عبث» أبداً (راجع تعليق LOAN_INQUIRY_KEYWORDS) —
+        // نتركه يمر كاستفسار حقيقي فيرد البوت بتوضيح موقف البنك الشرعي وبدائل التمويل الإسلامي.
+        if (finalCategory === 'عبث' && hasLoanInquirySignal(lowerText)) {
+            finalCategory = isCompany ? 'شركات' : 'استفسارات عامة';
+        }
+
         // العبث ليس شكوى: مشاعره محايدة حتى لا يستهلك إشعاراً عاجلاً ولا يلوّث إحصائيات المشاعر
         if (finalCategory === 'عبث') messageSentiment = 'neutral';
 
@@ -605,10 +638,34 @@ ${isComplaint ? complaintInstructions : inquiryInstructions}
 }
 
 /**
- * توليد رد خام من الـ LLM (يستخدمه الشات بوت) — يعيد استخدام نفس طبقة المزوّدات مع fallback.
+ * فحص جودة سريع لرد البوت النهائي الموجّه للعميل: يستخدم موديل رخيص وسريع (Groq 8B)
+ * ليحكم هل النص عربي سليم بدون كلمات مخترعة/ركيكة (مثل حالة حقيقية شفناها: "اسكتبلي").
+ * فحص لغوي بموديل أوثق من أي regex لأنه يكتشف الركاكة الدلالية وليس فقط الأنماط الشكلية.
+ * فشل الفحص نفسه (تعطّل الشبكة، تعطل Groq...) يُعامل كـ"سليم" — لا نمنع رداً بسبب فحص لم يشتغل.
+ */
+async function isReplyWellFormed(text) {
+    if (!groqClient) return true;
+    try {
+        const check = await groqClient.chat.completions.create({
+            model: "llama-3.1-8b-instant",
+            messages: [{
+                role: "user",
+                content: `دقّق هذا النص العربي الموجّه لعميل بنك:\n"""\n${text}\n"""\nهل هو عربي سليم نحوياً وإملائياً، بدون أي كلمة مخترعة أو مدموجة بشكل خاطئ أو ركيكة أو غير موجودة أصلاً في اللغة العربية؟ أجب بكلمة واحدة فقط بالضبط: سليم — أو — ركيك`
+            }]
+        }, { timeout: 8000 });
+        const verdict = check?.choices?.[0]?.message?.content || '';
+        return /سليم/.test(verdict) && !/ركيك/.test(verdict);
+    } catch (_) {
+        return true;
+    }
+}
+
+/**
+ * توليد رد خام من الـ LLM (يستخدمه الشات بوت) — يعيد استخدام نفس طبقة المزوّدات مع fallback،
+ * مع بوابة جودة إضافية تتجاوز أي مزوّد يرجّع عربية ركيكة/مخترعة إلى التالي بالترتيب.
  */
 async function generateRawCompletion(prompt) {
-    return callOpenAIWithFallback([{ role: 'user', content: prompt }]);
+    return callOpenAIWithFallback([{ role: 'user', content: prompt }], {}, isReplyWellFormed);
 }
 
 /**
