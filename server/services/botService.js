@@ -76,6 +76,25 @@ const MSG = {
     sticker: {
         ar: 'وصلني ملصقك 😊 أنا المساعد الآلي للبنك الإسلامي الفلسطيني، إذا عندك استفسار أو خدمة بنكية اكتبها بالكلمات وبساعدك فوراً.',
         en: "Got your sticker 😊 I'm the automated assistant for Palestine Islamic Bank — if you have a banking question, just type it and I'll help right away."
+    },
+    // رد ثابت مكتوب مسبقاً (بلا أي توليد LLM) لسؤال القروض — موضوع حسّاس شرعياً ومتكرر كتير،
+    // وتوليد الـLLM له كان بيطلّع عربي ركيك أو مخترع رغم كل تحصينات البرومبت. نص ثابت مضبوط
+    // يدوياً يضمن صفر أخطاء إملائية/نحوية بغض النظر عن أي موديل بيرد.
+    loanInquiry: {
+        ar: 'البنك الإسلامي الفلسطيني ما بيقدّم قروضاً بفائدة (ربوية)، لأنها مخالفة لأحكام الشريعة الإسلامية.\n\n' +
+            'بدل القرض التقليدي، في صيغ تمويل إسلامي بديلة:\n' +
+            '• المرابحة — البنك بيشتري السلعة أو العقار وبيبيعه للعميل بالتقسيط بربح متفق عليه من البداية.\n' +
+            '• الإجارة المنتهية بالتمليك — تأجير الأصل مع تملّكه في نهاية المدة.\n' +
+            '• الاستصناع — تمويل بناء أو تصنيع مشروع محدد.\n' +
+            '• المشاركة — تمويل مشروع تجاري بالشراكة في الربح والخسارة.\n\n' +
+            'لمعرفة الصيغة الأنسب حسب احتياجك، ممكن تزور أقرب فرع أو نحوّلك لموظف مختص بالتمويل.',
+        en: "Palestine Islamic Bank doesn't offer interest-based (riba) loans, as they conflict with Islamic Sharia.\n\n" +
+            "Instead, we offer Sharia-compliant financing alternatives:\n" +
+            "• Murabaha — the bank purchases the item or property and resells it to you in installments at an agreed profit margin.\n" +
+            "• Ijara Muntahia Bittamlik — leasing an asset with ownership transferring at the end of the term.\n" +
+            "• Istisna — financing the construction or manufacturing of a specific project.\n" +
+            "• Musharaka — financing a business venture as a profit-and-loss sharing partnership.\n\n" +
+            "To find the option that best fits your needs, you can visit the nearest branch or we can connect you with a financing specialist."
     }
 };
 
@@ -576,6 +595,13 @@ async function handleBotTurn({ conversationId, customerPhone, text, sentiment, c
             }
             // فشل جلب الأسعار → تصعيد بدل إعطاء معلومة قديمة
             return escalateToHuman(conversationId, customerPhone, pick('transferGeneric', lang));
+        }
+
+        // (1.5c) سؤال قروض/تمويل → رد ثابت مكتوب مسبقاً بلا أي توليد LLM (راجع تعليق MSG.loanInquiry)
+        if (aiService.hasLoanInquirySignal(text)) {
+            await sendBotMessage(customerPhone, pick('loanInquiry', lang), conversationId);
+            console.log(`🕌 [Bot] Sent fixed Islamic-financing reply to ${conversationId}.`);
+            return;
         }
 
         if (knowledge.length === 0) {

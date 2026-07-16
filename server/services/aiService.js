@@ -655,6 +655,7 @@ module.exports = {
     generateRawCompletion,
     sendBotEscalationNotification,
     sendNotification,
-    hasFraudSignal
+    hasFraudSignal,
+    hasLoanInquirySignal
 };
 
