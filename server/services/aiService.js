@@ -73,15 +73,8 @@ const AI_PROVIDERS = [
     },
 ];
 
-/**
- * @param {Function|null} validate - فحص جودة اختياري async(content) => boolean.
- *   لو رجّع false نعامل رد المزوّد كفشل وننتقل للتالي (مثلاً نص عربي مخترع/ركيك)،
- *   بدل ما نكتفي بفحص "فاضي أو لأ" فقط. لو كل المزوّدين فشلوا الفحص، نرجّع آخر رد
- *   وصلنا (أفضل من لا شيء) بدل ما نرمي خطأ ونصعّد كل رسالة بسبب هفوة صياغة بسيطة.
- */
-async function callOpenAIWithFallback(messages, options = {}, validate = null) {
+async function callOpenAIWithFallback(messages, options = {}) {
     let lastError = null;
-    let lastContent = null;
     for (const provider of AI_PROVIDERS) {
         if (!provider.client) continue;
         for (const model of provider.models) {
@@ -95,14 +88,6 @@ async function callOpenAIWithFallback(messages, options = {}, validate = null) {
                 const content = response?.choices?.[0]?.message?.content;
                 // الرد الفاضي يُعامل كفشل — ننتقل للموديل التالي بدل إرجاع نص فارغ للبوت
                 if (content && content.trim()) {
-                    if (validate) {
-                        const ok = await validate(content).catch(() => true); // فشل الفحص نفسه لا يوقف الرد
-                        if (!ok) {
-                            console.warn(`⚠️ ${provider.name} / ${model} failed quality check, trying next.`);
-                            lastContent = content;
-                            continue;
-                        }
-                    }
                     console.log(`✅ [AI Success] ${provider.name} / ${model}`);
                     return content;
                 }
@@ -114,7 +99,6 @@ async function callOpenAIWithFallback(messages, options = {}, validate = null) {
             }
         }
     }
-    if (lastContent) return lastContent;
     throw lastError || new Error("All AI providers failed");
 }
 
@@ -638,34 +622,17 @@ ${isComplaint ? complaintInstructions : inquiryInstructions}
 }
 
 /**
- * فحص جودة سريع لرد البوت النهائي الموجّه للعميل: يستخدم موديل رخيص وسريع (Groq 8B)
- * ليحكم هل النص عربي سليم بدون كلمات مخترعة/ركيكة (مثل حالة حقيقية شفناها: "اسكتبلي").
- * فحص لغوي بموديل أوثق من أي regex لأنه يكتشف الركاكة الدلالية وليس فقط الأنماط الشكلية.
- * فشل الفحص نفسه (تعطّل الشبكة، تعطل Groq...) يُعامل كـ"سليم" — لا نمنع رداً بسبب فحص لم يشتغل.
- */
-async function isReplyWellFormed(text) {
-    if (!groqClient) return true;
-    try {
-        const check = await groqClient.chat.completions.create({
-            model: "llama-3.1-8b-instant",
-            messages: [{
-                role: "user",
-                content: `دقّق هذا النص العربي الموجّه لعميل بنك:\n"""\n${text}\n"""\nهل هو عربي سليم نحوياً وإملائياً، بدون أي كلمة مخترعة أو مدموجة بشكل خاطئ أو ركيكة أو غير موجودة أصلاً في اللغة العربية؟ أجب بكلمة واحدة فقط بالضبط: سليم — أو — ركيك`
-            }]
-        }, { timeout: 8000 });
-        const verdict = check?.choices?.[0]?.message?.content || '';
-        return /سليم/.test(verdict) && !/ركيك/.test(verdict);
-    } catch (_) {
-        return true;
-    }
-}
-
-/**
- * توليد رد خام من الـ LLM (يستخدمه الشات بوت) — يعيد استخدام نفس طبقة المزوّدات مع fallback،
- * مع بوابة جودة إضافية تتجاوز أي مزوّد يرجّع عربية ركيكة/مخترعة إلى التالي بالترتيب.
+ * توليد رد خام من الـ LLM (يستخدمه الشات بوت) — يعيد استخدام نفس طبقة المزوّدات مع fallback.
+ *
+ * ملاحظة: جُرِّب هنا فحص جودة إضافي عبر استدعاء LLM ثانٍ (isReplyWellFormed) للتحقق من
+ * سلامة العربية قبل الإرسال، لكنه أُزيل — الموديلات الصغيرة غالباً ما تكتب جملة شرح كاملة
+ * بدل الكلمة الواحدة المطلوبة («سليم» أو «ركيك» معاً بنفس الجملة)، فيفشل الفحص خطأً على
+ * كل رد، ما يضاعف عدد الاستدعاءات لكل رسالة (توليد+تحقق × 4 مزوّدين) ويستنزف حصة Groq/
+ * OpenRouter المجانية بسرعة — سبب توقف البوت كلياً عن الرد بعد نشره. الاعتماد الآن فقط على
+ * تعليمات البرومبت + التنظيف بـregex في botService.js (رخيصة، بلا استدعاءات شبكة إضافية).
  */
 async function generateRawCompletion(prompt) {
-    return callOpenAIWithFallback([{ role: 'user', content: prompt }], {}, isReplyWellFormed);
+    return callOpenAIWithFallback([{ role: 'user', content: prompt }]);
 }
 
 /**
