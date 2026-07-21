@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Loader2, AlertCircle, CheckCircle, Mail, Lock, User, Brain, BarChart3, MessageSquare, Shield, Eye, EyeOff } from "lucide-react";
+import { Loader2, AlertCircle, CheckCircle, Mail, Lock, User, Brain, BarChart3, MessageSquare, Shield, Eye, EyeOff, ArrowRight } from "lucide-react";
 import pibLogo from "@/assets/pib-logo-official.jpg";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useTranslation } from "react-i18next";
@@ -226,9 +226,21 @@ export default function Auth() {
       {/* ── RIGHT PANEL: Auth Form ── */}
       <div className="relative flex w-full lg:w-[45%] xl:w-[42%] flex-col items-center justify-center bg-background px-6 py-12 sm:px-10">
 
-        {/* Theme toggle */}
+        {/* Theme toggle + back to home */}
         <div className="absolute left-4 top-4">
           <ThemeToggle />
+        </div>
+        <div className="absolute right-4 top-4">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="gap-1.5 text-muted-foreground hover:text-foreground"
+            onClick={() => navigate("/")}
+          >
+            <ArrowRight className="h-4 w-4 ltr:-scale-x-100" aria-hidden="true" />
+            {t("common.back")}
+          </Button>
         </div>
 
         {/* Mobile logo */}
