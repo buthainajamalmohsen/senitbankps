@@ -71,6 +71,11 @@ function isAtm(name) {
     return /صراف|atm/i.test(name || '');
 }
 
+// هل السؤال عن الصرافات الآلية تحديداً (لا الفروع/المكاتب)؟ — يحدد أي قائمة نعرض أولاً
+function isAtmQuery(text) {
+    return /صراف|صرّاف|atm/i.test(text || '');
+}
+
 async function fetchBranches() {
     if (cache.data && Date.now() - cache.fetchedAt < CACHE_TTL_MS) {
         return cache.data;
@@ -149,7 +154,13 @@ async function formatBranchMessage(text, lang = 'ar') {
 
             const offices = filtered.filter(b => !isAtm(b.name));
             const atms = filtered.filter(b => isAtm(b.name));
-            const display = (offices.length > 0 ? offices : filtered);
+            // لو سأل عن الصراف الآلي تحديداً، اعرضي قائمة الصرافات (مش الفروع) —
+            // كانت تُعرض الفروع دائماً حتى لو السؤال عن الصراف تحديداً، فيوصل العميل
+            // عنوان فرع بدل عنوان الصراف الآلي يلي طلبه فعلياً.
+            const wantsAtm = isAtmQuery(text);
+            const display = wantsAtm
+                ? (atms.length > 0 ? atms : offices)
+                : (offices.length > 0 ? offices : filtered);
 
             const lines = display.map(b => {
                 let line = `• *${b.name}*`;
