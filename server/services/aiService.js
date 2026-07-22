@@ -312,7 +312,14 @@ async function processMessageWithAI(conversationId, text, customerPhone, isMedia
         const arabertResult = await callAraBERT(text);
         // عتبة 0.50 مضبوطة على المجموعة الذهبية: عند ثقة ≥ 0.5 دقة المصنّف 83-100%،
         // وتحتها تهبط لـ45% فنُحيل للـ LLM (الذي يملك سياق المحادثة في الإنتاج).
-        if (arabertResult && arabertResult.confidence >= 0.50) finalCategory = arabertResult.category;
+        // استثناء "عبث": AraBERT يصنّف الرسالة لحالها بدون سياق محادثة، فرد قصير مكمّل
+        // لسؤال سابق (مثل "اه بدي تفاصيل اكتر") كان يُصنَّف عبث غلط ويوقف الرد فوراً.
+        // لذلك لا نثق بتصنيف "عبث" مباشرة، ونحيله لتأكيد الـ LLM (الذي يرى آخر 5 رسائل).
+        let arabertSaysNonsense = false;
+        if (arabertResult && arabertResult.confidence >= 0.50) {
+            if (arabertResult.category === 'عبث') arabertSaysNonsense = true;
+            else finalCategory = arabertResult.category;
+        }
 
         // (ب) الـ LLM هو العقل الرئيسي — يُستدعى دائماً لملء ما لم تحدّده النماذج المتخصصة
         let llmSucceeded = false;
@@ -385,7 +392,8 @@ ${contextText}
         }
         if (!finalCategory) {
             if (!llmSucceeded) console.log('⚠️ [Fallback] AI did not return category — using keyword heuristics.');
-            finalCategory = detectCategoryLocally(lowerText) || (isCompany ? 'شركات' : 'استفسارات عامة');
+            // لو الـLLM ما أكد "عبث" (فشل الاستدعاء) نرجع لقرار AraBERT الأصلي بدل ما نفقده
+            finalCategory = detectCategoryLocally(lowerText) || (arabertSaysNonsense ? 'عبث' : null) || (isCompany ? 'شركات' : 'استفسارات عامة');
         }
 
         // رسالة وسائط (إيصال/لقطة شاشة) لا تكون «عبث» أبداً — العميل أرسل مستنداً حقيقياً،
