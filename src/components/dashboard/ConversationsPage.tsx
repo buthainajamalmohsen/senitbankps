@@ -113,6 +113,12 @@ interface Conversation {
   botEnabled?: boolean;
   botEscalated?: boolean;
   lastMessageAt: number;
+  userId?: string | null;
+  agentRating?: number | null;
+  agentRatingComment?: string | null;
+  agentRatedBy?: string | null;
+  aiRating?: number | null;
+  aiRatingReason?: string | null;
 }
 
 // Conversations are loaded from Supabase dynamically
@@ -206,6 +212,18 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
   const [isEvaluating, setIsEvaluating] = useState(false);
   const [evaluationResult, setEvaluationResult] = useState<any>(null);
   const [botVotes, setBotVotes] = useState<Record<string, 'up' | 'down'>>({});
+
+  // تقييم الموظف/المشرف لمحادثة مغلقة — نموذج محلي يُعاد تهيئته كلما تغيّرت المحادثة المفتوحة
+  const [agentRatingDraft, setAgentRatingDraft] = useState<{ score: number; comment: string }>({ score: 0, comment: "" });
+  const [isSubmittingAgentRating, setIsSubmittingAgentRating] = useState(false);
+  useEffect(() => {
+    if (selectedConversation) {
+      setAgentRatingDraft({
+        score: selectedConversation.agentRating || 0,
+        comment: selectedConversation.agentRatingComment || ""
+      });
+    }
+  }, [selectedConversation?.id]);
 
   // ملف العميل الموحّد (Customer 360)
   interface CustomerHistory {
@@ -362,26 +380,6 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
     return () => clearInterval(poll);
   }, [isViewDialogOpen, selectedConversation?.id]);
 
-  useEffect(() => {
-    const handleOpenConversation = (event: any) => {
-      const conversationId = event.detail?.id;
-      if (!conversationId) return;
-
-      const conv = conversations.find(c => c.id === conversationId);
-      if (conv) {
-        handleViewConversation(conv);
-      } else {
-        // If not found in current list, wait a bit or could fetch, 
-        // but for now let's hope it's loaded
-        console.log("Conversation not found for ID:", conversationId);
-      }
-    };
-
-    window.addEventListener('open-conversation', handleOpenConversation as EventListener);
-    return () => window.removeEventListener('open-conversation', handleOpenConversation as EventListener);
-  }, [conversations]);
-
-
   const handleRealtimeMessage = (newMsg: any) => {
     const formattedMsg: Message = {
       id: newMsg.id,
@@ -481,7 +479,12 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
           assignedTo: profilesMap[updatedConv.user_id] || conv.assignedTo,
           category: updatedConv.category,
           metadata: updatedConv.metadata,
-          lastMessageAt: new Date(updatedConv.updated_at || updatedConv.created_at || Date.now()).getTime()
+          lastMessageAt: new Date(updatedConv.updated_at || updatedConv.created_at || Date.now()).getTime(),
+          agentRating: updatedConv.agent_rating ?? conv.agentRating ?? null,
+          agentRatingComment: updatedConv.agent_rating_comment ?? conv.agentRatingComment ?? null,
+          agentRatedBy: updatedConv.agent_rated_by ? (profilesMap[updatedConv.agent_rated_by] || conv.agentRatedBy) : conv.agentRatedBy,
+          aiRating: updatedConv.ai_rating ?? conv.aiRating ?? null,
+          aiRatingReason: updatedConv.ai_rating_reason ?? conv.aiRatingReason ?? null
         };
       }
       return conv;
@@ -496,6 +499,11 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
           assignedTo: profilesMap[updatedConv.user_id] || prev.assignedTo,
           category: updatedConv.category,
           metadata: updatedConv.metadata,
+          agentRating: updatedConv.agent_rating ?? prev.agentRating ?? null,
+          agentRatingComment: updatedConv.agent_rating_comment ?? prev.agentRatingComment ?? null,
+          agentRatedBy: updatedConv.agent_rated_by ? (profilesMap[updatedConv.agent_rated_by] || prev.agentRatedBy) : prev.agentRatedBy,
+          aiRating: updatedConv.ai_rating ?? prev.aiRating ?? null,
+          aiRatingReason: updatedConv.ai_rating_reason ?? prev.aiRatingReason ?? null
         };
       }
       return prev;
@@ -724,7 +732,7 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
 
       let query = supabase
         .from('conversations' as any)
-        .select('id, customer_name, customer_phone, channel, sentiment, status, category, metadata, user_id, created_at, bot_enabled, bot_escalated, conversation_messages(id, content, sender_type, sender_name, sent_at, media_type, media_id, media_url, transcription)')
+        .select('id, customer_name, customer_phone, channel, sentiment, status, category, metadata, user_id, created_at, bot_enabled, bot_escalated, agent_rating, agent_rating_comment, agent_rated_by, ai_rating, ai_rating_reason, conversation_messages(id, content, sender_type, sender_name, sent_at, media_type, media_id, media_url, transcription)')
         .order('created_at', { ascending: false })
         .limit(100);
 
@@ -802,7 +810,13 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
             botEscalated: conv.bot_escalated || false,
             lastMessageAt: sortedMsgs.length > 0
               ? new Date(sortedMsgs[sortedMsgs.length - 1].sent_at || 0).getTime()
-              : new Date(conv.created_at || 0).getTime()
+              : new Date(conv.created_at || 0).getTime(),
+            userId: conv.user_id || null,
+            agentRating: conv.agent_rating ?? null,
+            agentRatingComment: conv.agent_rating_comment ?? null,
+            agentRatedBy: conv.agent_rated_by ? (profilesMap[conv.agent_rated_by] || null) : null,
+            aiRating: conv.ai_rating ?? null,
+            aiRatingReason: conv.ai_rating_reason ?? null
           };
         });
         setConversations(mapped);
@@ -1232,10 +1246,19 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
 
   const handleMarkResolved = async (conv: Conversation) => {
     try {
-      await supabase
-        .from('conversations' as any)
-        .update({ status: 'resolved' })
-        .eq('id', conv.id);
+      // الإغلاق يمر من نقطة مركزية بالباك إند (بدل تعديل status مباشرة من الواجهة) حتى
+      // يتولّد تقييم الـAI للمحادثة تلقائياً بنفس لحظة الإغلاق، وتظهر خانة تقييم الموظف/المشرف.
+      const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+      const { data: { session } } = await supabase.auth.getSession();
+      const resolveRes = await fetch(`${API_URL}/api/conversations/${conv.id}/resolve`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${session?.access_token}` }
+      });
+      if (!resolveRes.ok) {
+        const resolveData = await resolveRes.json().catch(() => null);
+        throw new Error(resolveData?.error || `HTTP ${resolveRes.status}`);
+      }
+
       setConversations(prev =>
         prev.map(c =>
           c.id === conv.id ? { ...c, status: "resolved" as const } : c
@@ -1245,8 +1268,6 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
 
       // إرسال استبيان رضا العميل (CSAT) — لا يوقف العملية لو فشل، لكن لازم يظهر الفشل بدل ما يختفي بصمت
       try {
-        const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
-        const { data: { session } } = await supabase.auth.getSession();
         const res = await fetch(`${API_URL}/api/conversations/${conv.id}/csat-request`, {
           method: 'POST',
           headers: { 'Authorization': `Bearer ${session?.access_token}` }
@@ -1264,6 +1285,38 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
       }
     } catch (err: any) {
       toast.error(err.message || t("conv.toast.updateFailed"));
+    }
+  };
+
+  const handleSubmitAgentRating = async () => {
+    if (!selectedConversation || agentRatingDraft.score < 1) return;
+    setIsSubmittingAgentRating(true);
+    try {
+      const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+      const { data: { session } } = await supabase.auth.getSession();
+      const res = await fetch(`${API_URL}/api/conversations/${selectedConversation.id}/agent-rating`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session?.access_token}`
+        },
+        body: JSON.stringify({ score: agentRatingDraft.score, comment: agentRatingDraft.comment })
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+
+      const patch = {
+        agentRating: agentRatingDraft.score,
+        agentRatingComment: agentRatingDraft.comment,
+        agentRatedBy: currentUserName
+      };
+      setSelectedConversation(prev => prev ? { ...prev, ...patch } : prev);
+      setConversations(prev => prev.map(c => c.id === selectedConversation.id ? { ...c, ...patch } : c));
+      toast.success(t("conv.rating.submitted"));
+    } catch (err: any) {
+      toast.error(t("conv.rating.submitFailed", { reason: err.message || "network error" }));
+    } finally {
+      setIsSubmittingAgentRating(false);
     }
   };
 
@@ -1993,6 +2046,67 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
                   {t("conv.repeatComplainer")}
                 </Badge>
               )}
+            </div>
+          )}
+
+          {/* تقييم المحادثة من 3 أطراف: العميل (CSAT)، الـAI (تلقائي عند الإغلاق)، والموظف/المشرف */}
+          {selectedConversation?.status === 'resolved' && (
+            (user?.id === selectedConversation.userId || role === 'manager' || role === 'admin')
+          ) && (
+            <div className="shrink-0 grid gap-3 rounded-xl border border-border bg-muted/30 px-3 py-3 text-xs sm:grid-cols-3">
+              <div>
+                <p className="mb-1 font-bold text-muted-foreground">{t("conv.rating.customerLabel")}</p>
+                <p className="font-bold">
+                  {selectedConversation.metadata?.csat_score ? `${selectedConversation.metadata.csat_score}/5` : "—"}
+                </p>
+              </div>
+
+              <div>
+                <p className="mb-1 font-bold text-muted-foreground">{t("conv.rating.aiLabel")}</p>
+                {selectedConversation.aiRating ? (
+                  <>
+                    <p className="font-bold">{selectedConversation.aiRating}/5</p>
+                    {selectedConversation.aiRatingReason && (
+                      <p className="mt-0.5 text-muted-foreground">{selectedConversation.aiRatingReason}</p>
+                    )}
+                  </>
+                ) : (
+                  <p className="text-muted-foreground">{t("conv.rating.aiPending")}</p>
+                )}
+              </div>
+
+              <div>
+                <p className="mb-1 font-bold text-muted-foreground">{t("conv.rating.agentLabel")}</p>
+                <div className="mb-1.5 flex items-center gap-0.5">
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => setAgentRatingDraft(d => ({ ...d, score: n }))}
+                      aria-label={String(n)}
+                    >
+                      <Star className={`h-4 w-4 ${n <= agentRatingDraft.score ? "fill-secondary text-secondary" : "text-muted-foreground"}`} />
+                    </button>
+                  ))}
+                </div>
+                <Textarea
+                  value={agentRatingDraft.comment}
+                  onChange={(e) => setAgentRatingDraft(d => ({ ...d, comment: e.target.value }))}
+                  placeholder={t("conv.rating.commentPlaceholder")}
+                  className="mb-1.5 min-h-[52px] text-xs"
+                />
+                <Button
+                  size="sm"
+                  className="h-7 text-xs"
+                  disabled={agentRatingDraft.score < 1 || isSubmittingAgentRating}
+                  onClick={handleSubmitAgentRating}
+                >
+                  {t("conv.rating.submit")}
+                </Button>
+                {selectedConversation.agentRatedBy && (
+                  <p className="mt-1 text-muted-foreground">{t("conv.rating.ratedBy", { name: selectedConversation.agentRatedBy })}</p>
+                )}
+              </div>
             </div>
           )}
 

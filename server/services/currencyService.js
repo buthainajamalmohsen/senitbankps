@@ -166,7 +166,17 @@ function convertAmount({ amount, from, to }, rates) {
     if (direct) return { result: amount * direct.buy, rate: direct.buy, label: direct.label };
     const reverse = rates.find(r => r.pair === `${to}_${from}`);
     if (reverse) return { result: amount / reverse.sell, rate: reverse.sell, label: reverse.label };
-    return null; // لا يوجد زوج مباشر (مثلاً يورو↔دينار)
+
+    // لا يوجد زوج مباشر عند البنك (مثلاً يورو↔دولار) — نحوّل عبر الشيكل كعملة وسيطة،
+    // لأنها موجودة بكل أزواج البنك المنشورة تقريباً (USD_ILS، JOD_ILS، EUR_ILS...).
+    if (from !== 'ILS' && to !== 'ILS') {
+        const leg1 = convertAmount({ amount, from, to: 'ILS' }, rates);
+        if (!leg1) return null;
+        const leg2 = convertAmount({ amount: leg1.result, from: 'ILS', to }, rates);
+        if (!leg2) return null;
+        return { result: leg2.result, rate: leg2.result / amount, viaBridge: 'ILS' };
+    }
+    return null;
 }
 
 const CUR_NAMES = { USD: 'دولار', EUR: 'يورو', JOD: 'دينار', ILS: 'شيكل' };
@@ -183,13 +193,18 @@ function tryConversionMessage(text, rates, lang = 'ar') {
 
     if (!calc) {
         return lang === 'en'
-            ? `Sorry, I don't have a direct conversion rate between ${fromName} and ${toName}. You can convert via ILS, or a specialist can help you with the transaction 🙏`
-            : `للأسف ما عندي سعر تحويل مباشر بين ${fromName} و${toName}. تقدر تحوّل عبر الشيكل، أو موظف مختص يساعدك بالعملية 🙏`;
+            ? `Sorry, I don't have a conversion rate between ${fromName} and ${toName}. A specialist can help you with the transaction 🙏`
+            : `للأسف ما عندي سعر تحويل بين ${fromName} و${toName}. موظف مختص بيقدر يساعدك بالعملية 🙏`;
     }
     const result = calc.result >= 1 ? calc.result.toFixed(2) : calc.result.toFixed(4);
+    // تحويل عبر الشيكل (لا يوجد زوج مباشر عند البنك) — نُفصح عن ذلك بدل عرضه كسعر مباشر،
+    // لأنه محسوب من قفزتين (دخول وخروج من الشيكل) وليس سعراً منشوراً من البنك مباشرة.
+    const bridgeNote = calc.viaBridge
+        ? (lang === 'en' ? ` (converted via ${names[calc.viaBridge] || calc.viaBridge}, no direct rate)` : ` (بالتحويل عبر ${names[calc.viaBridge] || calc.viaBridge}، ما في سعر مباشر بينهما)`)
+        : '';
     return lang === 'en'
-        ? `💱 ${parsed.amount} ${fromName} ≈ ${result} ${toName}\n(based on the bank's current rate: ${calc.rate})\n\nThis is approximate and subject to change; the final amount is set at the time of the transaction. A specialist can assist with any exchange 🌟`
-        : `💱 ${parsed.amount} ${fromName} ≈ ${result} ${toName}\n(حسب سعر البنك الحالي: ${calc.rate})\n\nالقيمة تقريبية وقابلة للتغيير، والمبلغ النهائي يتحدّد وقت العملية. لأي تصريف يساعدك موظف مختص 🌟`;
+        ? `💱 ${parsed.amount} ${fromName} ≈ ${result} ${toName}${bridgeNote}\n(based on the bank's current rate: ${calc.rate.toFixed(4)})\n\nThis is approximate and subject to change; the final amount is set at the time of the transaction. A specialist can assist with any exchange 🌟`
+        : `💱 ${parsed.amount} ${fromName} ≈ ${result} ${toName}${bridgeNote}\n(حسب سعر البنك الحالي: ${calc.rate.toFixed(4)})\n\nالقيمة تقريبية وقابلة للتغيير، والمبلغ النهائي يتحدّد وقت العملية. لأي تصريف يساعدك موظف مختص 🌟`;
 }
 
 /** يبني رسالة مرتّبة بكل الأسعار (عربي/إنجليزي). */

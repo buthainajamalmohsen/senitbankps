@@ -270,7 +270,7 @@ const handleIncomingMessage = async (req, res) => {
                     .maybeSingle();
 
                 if (convFlags?.bot_enabled) {
-                    const { handleBotTurn, escalateToHuman, handleUnclearAudio, handleSticker } = require('../services/botService');
+                    const { scheduleBotTurn, escalateToHuman, handleUnclearAudio, handleSticker } = require('../services/botService');
 
                     // ميديا فشل تفريغها (صوت/صورة بلا نص) → البوت ما بقدر يقراها
                     if (mediaInfo && (isPlaceholder || isNoContent)) {
@@ -290,14 +290,17 @@ const handleIncomingMessage = async (req, res) => {
                         return;
                     }
 
-                    await handleBotTurn({
+                    // نجدول الرد بدل الرد الفوري: لو وصلت رسالة تانية بنفس المحادثة خلال ثواني (رشقة
+                    // فويسات متتالية مثلاً)، البوت بينتظر تهدأ الرشقة ويرد مرة وحدة على المحتوى المجمّع
+                    // — بدل ردّين منفصلين ممكن يتزاحموا أو يظهر ترتيبهم مقلوب.
+                    scheduleBotTurn({
                         conversationId: conversation.id,
                         customerPhone: senderPhone,
                         text: textToAnalyze,
                         // قرار البوت يعتمد على مشاعر الرسالة الحالية، مش تاريخ المحادثة كله
                         sentiment: aiResult?.messageSentiment ?? aiResult?.sentiment,
                         category: aiResult?.category,
-                        messageSentAt: savedMsg?.sent_at, // للـ debounce: نتجاهل الرسالة لو وصلت أحدث منها
+                        messageSentAt: savedMsg?.sent_at, // للترتيب داخل الرشقة وللـ debounce القديم إذا رسالة وحيدة
                         isMedia: !!mediaInfo // صورة/صوت مفرّغ → نتخطى فحوص العبث ونعامله كطلب حقيقي
                     });
                     return; // البوت تكفّل بالرد — لا نشغّل الرد الآلي القديم

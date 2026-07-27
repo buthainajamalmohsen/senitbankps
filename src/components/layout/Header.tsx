@@ -148,19 +148,12 @@ export function Header({ title, subtitle, onTabChange }: HeaderProps) {
                       onClick={() => {
                         markAsRead(notification.id);
 
-                        // Extract Conversation ID if present in the title [CID:xxxx]
-                        const cidMatch = notification.title.match(/\[CID:(.*?)\]/);
-                        const conversationId = cidMatch ? cidMatch[1] : null;
-
-                        if (conversationId && onTabChange) {
-                          onTabChange('conversations');
-                          // We can dispatch a custom event to tell ConversationsPage to open this ID
-                          setTimeout(() => {
-                            window.dispatchEvent(new CustomEvent('open-conversation', { detail: { id: conversationId } }));
-                          }, 100);
-                        } else if (onTabChange) {
-                          onTabChange('conversations');
-                        }
+                        // نفس آلية 'navigate' الموجودة أصلاً (تستخدمها قاعدة المعرفة لفتح محادثة من
+                        // "الردود المرفوضة") — بتنتظر تحميل قائمة المحادثات فعلياً قبل فتح المحادثة،
+                        // بعكس محاولة سابقة كانت تفتح بعد 100ms ثابتة بدون فحص إذا خلص التحميل.
+                        window.dispatchEvent(new CustomEvent('navigate', {
+                          detail: { tab: 'conversations', conversationId: notification.conversation_id || undefined }
+                        }));
                       }}
                     >
                       <div className="mt-1">{getNotificationIcon(notification.type)}</div>

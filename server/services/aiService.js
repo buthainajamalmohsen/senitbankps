@@ -241,7 +241,8 @@ async function sendNotification(conversationId, text, type = 'urgent', customTit
             type: type,
             title: finalTitle,
             message: truncatedText,
-            is_read: false
+            is_read: false,
+            conversation_id: conversationId
         }));
 
         await supabase.from('notifications').insert(notifications);

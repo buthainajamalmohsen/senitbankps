@@ -147,18 +147,17 @@ async function tryCaptureCsatReply(senderPhone, text) {
 
         // تسجيل التقييم وإقفال المحادثة (resolved): الجلسة انتهت بالتقييم،
         // وأي رسالة قادمة من نفس الرقم تفتح جلسة/محادثة جديدة نظيفة (انظر metaWhatsappController).
-        await supabase
-            .from('conversations')
-            .update({
-                status: 'resolved',
-                metadata: {
-                    ...meta,
-                    csat_pending: false,
-                    csat_score: rating,
-                    csat_rated_at: new Date().toISOString()
-                }
-            })
-            .eq('id', pending.id);
+        // الإغلاق يمر من resolveConversation المركزية حتى يتولّد تقييم الـAI بنفس اللحظة
+        // وتظهر خانة تقييم الموظف/المشرف بالداشبورد (راجع ratingService).
+        const { resolveConversation } = require('./ratingService');
+        await resolveConversation(pending.id, {
+            metadata: {
+                ...meta,
+                csat_pending: false,
+                csat_score: rating,
+                csat_rated_at: new Date().toISOString()
+            }
+        });
 
         // شكر العميل
         const { sendWhatsAppMessage } = require('./whatsappService');
@@ -224,9 +223,10 @@ async function sweepInactiveForCsat() {
             if (meta.csat_pending) {
                 const requestedAt = meta.csat_requested_at ? new Date(meta.csat_requested_at).getTime() : 0;
                 if (requestedAt && (now - requestedAt) / 60000 >= CSAT_NO_RESPONSE_MINUTES) {
-                    await supabase.from('conversations')
-                        .update({ status: 'resolved', metadata: { ...meta, csat_pending: false, csat_no_response: true } })
-                        .eq('id', conv.id);
+                    const { resolveConversation } = require('./ratingService');
+                    await resolveConversation(conv.id, {
+                        metadata: { ...meta, csat_pending: false, csat_no_response: true }
+                    });
                     console.log(`📊 [CSAT] Survey unanswered ${CSAT_NO_RESPONSE_MINUTES}min for ${conv.id} — closed; next message starts a fresh session.`);
                 }
                 continue;

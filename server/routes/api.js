@@ -199,6 +199,46 @@ router.post('/api/conversations/:id/csat-request', requireAuth, async (req, res)
     } catch (error) { res.status(500).json({ error: error.message }); }
 });
 
+// إغلاق المحادثة يدوياً من الداشبورد: نقطة إغلاق مركزية واحدة (بدل تعديل status مباشرة من
+// الواجهة) حتى يتولّد تقييم الـAI تلقائياً بنفس لحظة الإغلاق مهما كان مصدره.
+router.post('/api/conversations/:id/resolve', requireAuth, async (req, res) => {
+    try {
+        const { resolveConversation } = require('../services/ratingService');
+        const result = await resolveConversation(req.params.id);
+        res.json(result);
+    } catch (error) { res.status(500).json({ error: error.message }); }
+});
+
+// تقييم الموظف/المشرف لمحادثة مغلقة — خانة واحدة مشتركة، يقدر يملأها/يعدّلها الموظف
+// المسؤول عن المحادثة (conversations.user_id) أو أي حد رتبته manager/admin.
+router.post('/api/conversations/:id/agent-rating', requireAuth, async (req, res) => {
+    try {
+        const conversationId = req.params.id;
+        const { score, comment } = req.body;
+
+        const [{ data: conv }, { data: roleRow }] = await Promise.all([
+            supabase.from('conversations').select('id, user_id, status').eq('id', conversationId).maybeSingle(),
+            supabase.from('user_roles').select('role').eq('user_id', req.user.id).maybeSingle()
+        ]);
+
+        if (!conv) return res.status(404).json({ error: 'Conversation not found' });
+        if (conv.status !== 'resolved') {
+            return res.status(400).json({ error: 'لا يمكن تقييم محادثة لسا مفتوحة' });
+        }
+
+        const role = roleRow?.role || 'employee';
+        const isAssignedAgent = conv.user_id === req.user.id;
+        const isSupervisor = role === 'manager' || role === 'admin';
+        if (!isAssignedAgent && !isSupervisor) {
+            return res.status(403).json({ error: 'Forbidden: insufficient permissions' });
+        }
+
+        const { submitAgentRating } = require('../services/ratingService');
+        const result = await submitAgentRating(conversationId, { score, comment, userId: req.user.id });
+        res.json(result);
+    } catch (error) { res.status(400).json({ error: error.message }); }
+});
+
 // تقييم الموظف لرد البوت (👍/👎) — يُخزَّن في metadata المحادثة لتحسين قاعدة المعرفة
 router.post('/api/messages/:messageId/bot-feedback', requireAuth, async (req, res) => {
     try {
