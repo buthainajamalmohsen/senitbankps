@@ -137,8 +137,10 @@ function cleanArabicReply(str) {
     // 2.5) أحرف من لغات أجنبية تتسرّب من النماذج المجانية
     //      (ديفاناغاري، الفيتنامية، الصينية، الكورية، اليابانية، التايلاندية...)
     s = s.replace(/[ऀ-ॿ]+/g, '');
-    s = s.replace(/[Ḁ-ỿ̀-ͯ]/g, c => {
-        // الإبقاء على أحرف لاتينية بسيطة فقط، حذف الـ diacritics الفيتنامية وما شابهها
+    // Ḁ-ỿ: لاتينية ممتدة (فيتنامية...) — À-ÖØ-öø-ÿ: لاتينية-1 (إسبانية/فرنسية/ألمانية...
+    // é è ñ ü)، مستثنى منها × ÷ لأنهما رمزا ضرب/قسمة وليسا حروفاً
+    s = s.replace(/[Ḁ-ỿ̀-ͯÀ-ÖØ-öø-ÿ]/g, c => {
+        // الإبقاء على أحرف لاتينية بسيطة فقط، حذف علامات التشكيل (الفيتنامية والإسبانية وما شابه)
         const base = c.normalize('NFD')[0];
         return /[a-zA-Z]/.test(base) ? base : '';
     });
@@ -226,43 +228,26 @@ function wantsHuman(text) {
 }
 
 /**
- * استرجاع أفضل مدخلات قاعدة المعرفة المرتبطة بالرسالة (RAG بسيط بالكلمات المفتاحية).
+ * استرجاع أفضل مدخلات قاعدة المعرفة المرتبطة بالرسالة (بحث دلالي + كلمات مفتاحية).
  */
 async function retrieveKnowledge(text, category) {
-    // (أ) بحث دلالي عبر pgvector إن توفّرت الـ embeddings (الأدق)
-    try {
-        const { embedOne, toVectorLiteral } = require('./embeddingService');
-        const vec = await embedOne(text);
-        if (vec) {
-            const { data: matches, error } = await supabase.rpc('match_knowledge', {
-                query_embedding: toVectorLiteral(vec),
-                match_count: 6
-            });
-            if (!error && matches && matches.length > 0) {
-                console.log(`🔎 [Bot] Semantic retrieval: ${matches.length} matches (top sim=${matches[0].similarity?.toFixed(2)}).`);
-                return matches;
-            }
-        }
-    } catch (e) {
-        console.warn('⚠️ [Bot] Semantic search failed, using keyword fallback:', e.message);
-    }
-
-    // (ب) رجوع تلقائي: استرجاع بالكلمات المفتاحية (إذا تعطّل الـ embeddings)
+    // (ب) استرجاع بالكلمات المفتاحية — يُحسب دائماً (رخيص، بلا استدعاء خارجي) لأنه المصدر
+    //     الأدق لمدخلات المعرفة المعتمدة يدوياً؛ الموديل الدلالي الصغير أحياناً يرتّب مدخلاً
+    //     مطابقاً حرفياً (زي "كم في حسابي") بترتيب متأخر جداً لضعفه باللهجة المحكية.
     const { data: kb } = await supabase
         .from('knowledge_base')
         .select('title, answer, category, keywords, source, source_url')
         .eq('is_active', true);
 
-    if (!kb || kb.length === 0) return [];
-
     const lower = (text || '').toLowerCase();
     // كلمات سؤال العميل (3 أحرف فأكثر) لمطابقة التداخل مع نص المقطع
     const queryWords = (lower.match(/[؀-ۿa-z]{3,}/g) || []).filter((w, i, a) => a.indexOf(w) === i);
 
-    const scored = kb.map(entry => {
-        let score = 0;
+    const scored = (kb || []).map(entry => {
+        let keywordHit = 0;
         // (1) مطابقة الكلمات المفتاحية
-        (entry.keywords || []).forEach(k => { if (k && lower.includes(k.toLowerCase())) score += 2; });
+        (entry.keywords || []).forEach(k => { if (k && lower.includes(k.toLowerCase())) keywordHit += 2; });
+        let score = keywordHit;
         // (2) مطابقة التصنيف
         if (category && entry.category === category) score += 3;
         // (3) تداخل كلمات السؤال مع عنوان+نص المقطع (مهم لمحتوى الموقع)
@@ -270,14 +255,43 @@ async function retrieveKnowledge(text, category) {
         queryWords.forEach(w => { if (body.includes(w)) score += 1; });
         // (4) أفضلية للمحتوى المعتمد يدوياً على المسحوب من الموقع
         if (entry.source === 'manual') score += 1.5;
-        return { entry, score };
-    });
+        return { entry, score, keywordHit };
+    }).filter(s => s.score > 0).sort((a, b) => b.score - a.score);
 
-    return scored
-        .filter(s => s.score > 0)
-        .sort((a, b) => b.score - a.score)
-        .slice(0, 6)
-        .map(s => ({ ...s.entry, score: s.score }));
+    const keywordResults = scored.slice(0, 6).map(s => ({ ...s.entry, score: s.score }));
+    // مطابقة كلمة مفتاحية صريحة (وسم يدوي دقيق) على مدخل معتمد يدوياً = إشارة موثوقة بحد
+    // ذاتها بغض النظر عن التصنيف الآلي — نضمن ظهورها حتى لو البحث الدلالي رتّبها متأخرة
+    // أو ما لقاها إطلاقاً (الموديل الصغير ضعيف بترتيب اللهجة المحكية).
+    const strongKeywordMatch = scored.find(s => s.keywordHit >= 2 && s.entry.source === 'manual');
+
+    // (أ) بحث دلالي عبر pgvector إن توفّرت الـ embeddings (يكمّل الكلمات المفتاحية، مش بديل عنها)
+    try {
+        const { embedOne, toVectorLiteral } = require('./embeddingService');
+        const vec = await embedOne(text);
+        if (vec) {
+            // filter_category: null إلزامي — الجدول فيه نسختان من الدالة (وحدة قديمة من
+            // apply_migrations.js بتوقيع (vector,int) ووحدة الميجريشن الحالية بتوقيع
+            // (text,int,text))، واستدعاء بلا الوسيط الثالث يطلع PGRST203 (تعارض تحميل زائد)
+            // فيفشل البحث الدلالي بصمت على كل رسالة ويرجع للكلمات المفتاحية دائماً.
+            const { data: matches, error } = await supabase.rpc('match_knowledge', {
+                query_embedding: toVectorLiteral(vec),
+                match_count: 6,
+                filter_category: null
+            });
+            if (!error && matches && matches.length > 0) {
+                console.log(`🔎 [Bot] Semantic retrieval: ${matches.length} matches (top sim=${matches[0].similarity?.toFixed(2)}).`);
+                let results = matches;
+                if (strongKeywordMatch && !results.some(m => m.title === strongKeywordMatch.entry.title)) {
+                    results = [{ ...strongKeywordMatch.entry, score: strongKeywordMatch.score }, ...results].slice(0, 6);
+                }
+                return results;
+            }
+        }
+    } catch (e) {
+        console.warn('⚠️ [Bot] Semantic search failed, using keyword fallback:', e.message);
+    }
+
+    return keywordResults;
 }
 
 /**
@@ -322,7 +336,11 @@ function sendBotVoiceReply(customerPhone, text, conversationId, lang) {
     (async () => {
         try {
             const { synthesizeSpeech } = require('./mediaService');
-            const audio = await synthesizeSpeech(text, lang);
+            // الروابط ما إلها معنى منطوق (بتنقرا حرف حرف) — نحذفها من نسخة الصوت فقط،
+            // النص المكتوب يضل فيه الرابط كامل.
+            const spokenText = text.replace(/https?:\/\/\S+/g, '').replace(/[ \t]{2,}/g, ' ').trim();
+            if (!spokenText) return;
+            const audio = await synthesizeSpeech(spokenText, lang);
             if (!audio) return;
             const { sendWhatsAppVoice } = require('./whatsappService');
             await sendWhatsAppVoice(customerPhone, audio.buffer, audio.mimeType, conversationId, BOT_SENDER_NAME, text);
@@ -640,6 +658,7 @@ async function handleBotTurn({ conversationId, customerPhone, text, sentiment, c
             const msg = await formatBranchMessage(text, lang);
             if (msg) {
                 await sendBotMessage(customerPhone, msg, conversationId);
+                if (isVoiceMessage) sendBotVoiceReply(customerPhone, msg, conversationId, lang);
                 console.log(`🏦 [Bot] Sent live branch info to ${conversationId}.`);
                 return;
             }
@@ -656,6 +675,7 @@ async function handleBotTurn({ conversationId, customerPhone, text, sentiment, c
             const conversionMsg = tryConversionMessage(text, allRates, lang);
             if (conversionMsg) {
                 await sendBotMessage(customerPhone, conversionMsg, conversationId);
+                if (isVoiceMessage) sendBotVoiceReply(customerPhone, conversionMsg, conversationId, lang);
                 console.log(`🧮 [Bot] Sent currency conversion to ${conversationId}.`);
                 return;
             }
@@ -664,6 +684,7 @@ async function handleBotTurn({ conversationId, customerPhone, text, sentiment, c
             const msg = formatRatesMessage(rates, lang);
             if (msg) {
                 await sendBotMessage(customerPhone, msg, conversationId);
+                if (isVoiceMessage) sendBotVoiceReply(customerPhone, msg, conversationId, lang);
                 console.log(`💱 [Bot] Sent live currency rates to ${conversationId}.`);
                 return;
             }
@@ -673,7 +694,9 @@ async function handleBotTurn({ conversationId, customerPhone, text, sentiment, c
 
         // (1.5c) سؤال قروض/تمويل → رد ثابت مكتوب مسبقاً بلا أي توليد LLM (راجع تعليق MSG.loanInquiry)
         if (aiService.hasLoanInquirySignal(text)) {
-            await sendBotMessage(customerPhone, pick('loanInquiry', lang), conversationId);
+            const loanMsg = pick('loanInquiry', lang);
+            await sendBotMessage(customerPhone, loanMsg, conversationId);
+            if (isVoiceMessage) sendBotVoiceReply(customerPhone, loanMsg, conversationId, lang);
             console.log(`🕌 [Bot] Sent fixed Islamic-financing reply to ${conversationId}.`);
             return;
         }
@@ -845,4 +868,4 @@ ${truncate(contextText, 1500)}
     }
 }
 
-module.exports = { handleBotTurn, scheduleBotTurn, BOT_SENDER_NAME, escalateToHuman, handleUnclearAudio, handleSticker, cleanArabicReply, buildDirectKbReply, isSensitiveOp, sendEscalationAck };
+module.exports = { handleBotTurn, scheduleBotTurn, BOT_SENDER_NAME, escalateToHuman, handleUnclearAudio, handleSticker, cleanArabicReply, buildDirectKbReply, isSensitiveOp, sendEscalationAck, retrieveKnowledge };

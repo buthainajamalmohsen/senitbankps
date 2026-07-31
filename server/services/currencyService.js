@@ -126,6 +126,40 @@ function normalizeDigits(s) {
     return (s || '').replace(/[٠-٩]/g, d => map[d]);
 }
 
+// أرقام عربية محكية شائعة بالمبالغ ("خمسة تلاف دينار") بدل الأرقام الرقمية
+const UNIT_WORDS = {
+    'واحد': 1, 'وحدة': 1,
+    'اثنين': 2, 'اثنتين': 2, 'تنين': 2, 'اتنين': 2,
+    'ثلاثة': 3, 'تلاتة': 3, 'ثلاث': 3, 'تلات': 3,
+    'أربعة': 4, 'اربعة': 4, 'أربع': 4, 'اربع': 4,
+    'خمسة': 5, 'خمس': 5,
+    'ستة': 6, 'سته': 6, 'ست': 6,
+    'سبعة': 7, 'سبع': 7,
+    'ثمانية': 8, 'تمانية': 8, 'ثمان': 8, 'تمان': 8,
+    'تسعة': 9, 'تسع': 9,
+    'عشرة': 10, 'عشر': 10,
+};
+const MULTIPLIER_WORDS = {
+    'مية': 100, 'مئة': 100, 'مائة': 100,
+    'الف': 1000, 'ألف': 1000, 'الاف': 1000, 'آلاف': 1000, 'تلاف': 1000,
+    'مليون': 1000000,
+};
+
+/** يفكّ مبلغاً مكتوباً كلمات ("خمسة تلاف" → 5000) عند غياب أرقام رقمية بالنص. */
+function parseArabicWordAmount(text) {
+    const words = (text || '').replace(/[،.,؟!]/g, ' ').split(/\s+/).filter(Boolean);
+    for (let i = 0; i < words.length; i++) {
+        if (MULTIPLIER_WORDS[words[i]]) {
+            const unit = UNIT_WORDS[words[i - 1]] || 1;
+            return unit * MULTIPLIER_WORDS[words[i]];
+        }
+    }
+    for (const w of words) {
+        if (UNIT_WORDS[w]) return UNIT_WORDS[w];
+    }
+    return null;
+}
+
 /**
  * يحلّل طلب تحويل مبلغ: "100 دولار كم شيكل" → { amount, from, to }.
  * أول عملة = المصدر، الثانية = الهدف. لو عملة واحدة فالهدف الافتراضي شيكل (أو دولار لو المصدر شيكل).
@@ -133,8 +167,7 @@ function normalizeDigits(s) {
 function parseConversion(text) {
     const t = normalizeDigits(text || '');
     const numMatch = t.match(/\d+(?:[.,]\d+)?/);
-    if (!numMatch) return null;
-    const amount = parseFloat(numMatch[0].replace(',', '.'));
+    const amount = numMatch ? parseFloat(numMatch[0].replace(',', '.')) : parseArabicWordAmount(t);
     if (!amount || amount <= 0) return null;
 
     const positions = [];
