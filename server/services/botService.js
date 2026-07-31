@@ -314,6 +314,26 @@ async function sendBotMessage(customerPhone, text, conversationId) {
 }
 
 /**
+ * رد صوتي إضافي (فويس نوت) بجانب النص — فقط لما يكون سؤال العميل نفسه فويس، حالياً بالعربي
+ * فقط (راجع mediaService.synthesizeSpeech). لا يُنتظر (fire-and-forget) حتى ما يؤخّر الرد
+ * النصي الأساسي بوقت توليد الصوت، وفشله لا يُظهر أي خطأ للعميل — النص هو الرد المضمون.
+ */
+function sendBotVoiceReply(customerPhone, text, conversationId, lang) {
+    (async () => {
+        try {
+            const { synthesizeSpeech } = require('./mediaService');
+            const audio = await synthesizeSpeech(text, lang);
+            if (!audio) return;
+            const { sendWhatsAppVoice } = require('./whatsappService');
+            await sendWhatsAppVoice(customerPhone, audio.buffer, audio.mimeType, conversationId, BOT_SENDER_NAME, text);
+            console.log(`🔊 [Bot] Sent voice reply to ${conversationId}.`);
+        } catch (e) {
+            console.error('❌ [Bot] Voice reply failed:', e.message);
+        }
+    })();
+}
+
+/**
  * يصعّد المحادثة لموظف بشري: يطفي البوت، يعلّم المحادثة كمصعّدة، يرسل رسالة طمأنة، ويُشعر الموظفين.
  */
 async function escalateToHuman(conversationId, customerPhone, holdingMessage) {
@@ -499,7 +519,7 @@ async function flushBotTurnBatch(items) {
     });
 }
 
-async function handleBotTurn({ conversationId, customerPhone, text, sentiment, category, messageSentAt, isMedia = false }) {
+async function handleBotTurn({ conversationId, customerPhone, text, sentiment, category, messageSentAt, isMedia = false, isVoiceMessage = false }) {
     const { isLowSignal, isGibberish, truncate, detectLang } = require('../utils/textUtils');
     const { getMemory, formatMemoryForPrompt, updateCustomerMemory } = require('./memoryService');
 
@@ -755,6 +775,7 @@ ${truncate(contextText, 1500)}
             const direct = buildDirectKbReply(knowledge, lang);
             if (direct) {
                 await sendBotMessage(customerPhone, direct, conversationId);
+                if (isVoiceMessage) sendBotVoiceReply(customerPhone, direct, conversationId, lang);
                 console.log(`📚 [Bot] Answered ${conversationId} directly from KB (AI unavailable).`);
                 return;
             }
@@ -813,6 +834,7 @@ ${truncate(contextText, 1500)}
         }
 
         await sendBotMessage(customerPhone, reply, conversationId);
+        if (isVoiceMessage) sendBotVoiceReply(customerPhone, reply, conversationId, lang);
         console.log(`🤖 [Bot] Answered conversation ${conversationId} from knowledge base.`);
     } catch (err) {
         console.error('❌ [Bot Turn Error]:', err.message);

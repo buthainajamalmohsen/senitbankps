@@ -77,34 +77,51 @@ function parseRating(text) {
     return null;
 }
 
+// قفل بالذاكرة لمنع إرسال استبيانين متزامنين لنفس المحادثة — المسارين (الزر اليدوي وجولة
+// الخمول التلقائية كل دقيقة) بينداوا نفس requestCsat، ولو تصادف توقيتهم قريب من بعض (سيناريو
+// شائع: الموظف يحلّ محادثة بالضبط لما توصل 7 دقايق خمول، نفس لحظة ما جولة الخمول بتفحصها)
+// كان الاثنين يقروا الحالة "لسا ما انبعت" قبل ما أي منهم يكتب العلم، فيبعتوا استبيانين.
+const csatRequestInProgress = new Set();
+
 /**
  * إرسال طلب التقييم لمحادثة تم حلّها.
  * يتجاهل بصمت إذا سبق التقييم أو سبق إرسال الطلب (idempotent).
  */
 async function requestCsat(conversationId) {
-    const { data: conv, error } = await supabase
-        .from('conversations')
-        .select('id, customer_phone, metadata')
-        .eq('id', conversationId)
-        .single();
-
-    if (error || !conv?.customer_phone) throw new Error('Conversation not found or has no phone');
-
-    const meta = conv.metadata || {};
-    if (meta.csat_score || meta.csat_pending) {
-        return { skipped: true, reason: meta.csat_score ? 'already_rated' : 'already_pending' };
+    if (csatRequestInProgress.has(conversationId)) {
+        return { skipped: true, reason: 'already_pending' };
     }
+    csatRequestInProgress.add(conversationId);
 
-    const { sendWhatsAppMessage } = require('./whatsappService');
-    await sendWhatsAppMessage(conv.customer_phone, SURVEY_TEXT, conversationId, '🤖 المساعد الآلي');
+    try {
+        const { data: conv, error } = await supabase
+            .from('conversations')
+            .select('id, customer_phone, metadata')
+            .eq('id', conversationId)
+            .single();
 
-    await supabase
-        .from('conversations')
-        .update({ metadata: { ...meta, csat_pending: true, csat_requested_at: new Date().toISOString() } })
-        .eq('id', conversationId);
+        if (error || !conv?.customer_phone) throw new Error('Conversation not found or has no phone');
 
-    console.log(`📊 [CSAT] Survey sent for conversation ${conversationId}`);
-    return { sent: true };
+        const meta = conv.metadata || {};
+        if (meta.csat_score || meta.csat_pending) {
+            return { skipped: true, reason: meta.csat_score ? 'already_rated' : 'already_pending' };
+        }
+
+        // نسجّل العلم قبل الإرسال لا بعده: لو الإرسال فشل بعد هيك أسوأ حالة إنه العميل ما
+        // يوصله استبيان (فوت بسيط)، بدل ما يوصله استبيانين لو صار خطأ بعد الإرسال قبل الحفظ.
+        await supabase
+            .from('conversations')
+            .update({ metadata: { ...meta, csat_pending: true, csat_requested_at: new Date().toISOString() } })
+            .eq('id', conversationId);
+
+        const { sendWhatsAppMessage } = require('./whatsappService');
+        await sendWhatsAppMessage(conv.customer_phone, SURVEY_TEXT, conversationId, '🤖 المساعد الآلي');
+
+        console.log(`📊 [CSAT] Survey sent for conversation ${conversationId}`);
+        return { sent: true };
+    } finally {
+        csatRequestInProgress.delete(conversationId);
+    }
 }
 
 /**

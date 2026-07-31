@@ -1,5 +1,10 @@
 const axios = require('axios');
 const FormData = require('form-data');
+const os = require('os');
+const path = require('path');
+const fsp = require('fs/promises');
+const ffmpeg = require('fluent-ffmpeg');
+ffmpeg.setFfmpegPath(require('@ffmpeg-installer/ffmpeg').path);
 const { whatsapp, groq } = require('../config');
 
 /**
@@ -191,4 +196,57 @@ async function processMediaWithGemini(buffer, mimeType, type = 'audio') {
     }
 }
 
-module.exports = { downloadMedia, processMediaWithGemini, transcribeAudioWithGroq };
+// أصوات Orpheus عربي (Groq/canopylabs) — "noura" صوت أنثوي، الأنسب لشخصية المساعد الآلي.
+// الموديل الإنجليزي مو مفعّل حالياً (يحتاج قبول شروط منفصل) — نكتفي بالعربي فقط.
+const TTS_VOICE = { ar: 'noura' };
+
+/**
+ * تحويل نص لصوت (TTS) عبر Groq/Orpheus، ثم تحويل الناتج من WAV (الصيغة الوحيدة المدعومة من
+ * Groq حالياً) إلى OGG/Opus — صيغة الفويس نوت الأصلية بواتساب (بعكسها بيوصل كملف مرفق عادي
+ * مش كفويس نوت). فشل التوليد يرجّع null بصمت — رد صوتي إضافة على النص، مش بديل عنه.
+ */
+async function synthesizeSpeech(text, lang = 'ar') {
+    const voice = TTS_VOICE[lang];
+    if (!voice || !groq.apiKey || !text) return null;
+
+    let wavPath, oggPath;
+    try {
+        const r = await axios.post('https://api.groq.com/openai/v1/audio/speech', {
+            model: 'canopylabs/orpheus-arabic-saudi',
+            input: text.slice(0, 1000),
+            voice,
+            response_format: 'wav'
+        }, {
+            headers: { Authorization: `Bearer ${groq.apiKey}`, 'Content-Type': 'application/json' },
+            responseType: 'arraybuffer',
+            timeout: 30000
+        });
+
+        const tmpId = `tts_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+        wavPath = path.join(os.tmpdir(), `${tmpId}.wav`);
+        oggPath = path.join(os.tmpdir(), `${tmpId}.ogg`);
+        await fsp.writeFile(wavPath, Buffer.from(r.data));
+
+        await new Promise((resolve, reject) => {
+            ffmpeg(wavPath)
+                .audioCodec('libopus')
+                .audioChannels(1)
+                .format('ogg')
+                .on('error', reject)
+                .on('end', resolve)
+                .save(oggPath);
+        });
+
+        const oggBuffer = await fsp.readFile(oggPath);
+        console.log(`✅ [TTS] Synthesized ${text.length} chars → ${oggBuffer.length} bytes (ogg/opus).`);
+        return { buffer: oggBuffer, mimeType: 'audio/ogg; codecs=opus' };
+    } catch (e) {
+        console.error('❌ [TTS] Synthesis failed:', e.response?.data ? Buffer.from(e.response.data).toString() : e.message);
+        return null;
+    } finally {
+        if (wavPath) fsp.unlink(wavPath).catch(() => {});
+        if (oggPath) fsp.unlink(oggPath).catch(() => {});
+    }
+}
+
+module.exports = { downloadMedia, processMediaWithGemini, transcribeAudioWithGroq, synthesizeSpeech };

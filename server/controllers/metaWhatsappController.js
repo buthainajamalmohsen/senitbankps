@@ -301,7 +301,8 @@ const handleIncomingMessage = async (req, res) => {
                         sentiment: aiResult?.messageSentiment ?? aiResult?.sentiment,
                         category: aiResult?.category,
                         messageSentAt: savedMsg?.sent_at, // للترتيب داخل الرشقة وللـ debounce القديم إذا رسالة وحيدة
-                        isMedia: !!mediaInfo // صورة/صوت مفرّغ → نتخطى فحوص العبث ونعامله كطلب حقيقي
+                        isMedia: !!mediaInfo, // صورة/صوت مفرّغ → نتخطى فحوص العبث ونعامله كطلب حقيقي
+                        isVoiceMessage: mediaInfo?.type === 'audio' // فويس ← نرفق رد صوتي مع النص
                     });
                     return; // البوت تكفّل بالرد — لا نشغّل الرد الآلي القديم
                 }
