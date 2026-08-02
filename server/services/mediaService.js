@@ -60,10 +60,14 @@ async function downloadMedia(mediaId) {
     }
 }
 
-// مزوّدات الرؤية (OCR) بالترتيب: Groq (أساسي) ثم OpenRouter (احتياطي)
+// مزوّدات الرؤية (OCR) — كلاهما عبر OpenRouter. موديل Groq السابق (llama-4-scout) توقف تماماً
+// من Groq (رصدنا 2026-08: "does not exist or you do not have access to it" — Groq ما عاد
+// عندها أي موديل رؤية إطلاقاً بقائمة /v1/models)، فكان يفشل بصمت على كل صورة ويأخذ وقت
+// الطلب الأول بلا فايدة قبل ما ينتقل للاحتياطي. مزوّد ثاني احتياطي إضافي (Gemma) بدل الاعتماد
+// على مزوّد وحيد بعد الدرس اليوم.
 const VISION_PROVIDERS = [
-    { name: 'Groq', url: 'https://api.groq.com/openai/v1/chat/completions', key: () => groq.apiKey, model: 'meta-llama/llama-4-scout-17b-16e-instruct' },
-    { name: 'OpenRouter', url: 'https://openrouter.ai/api/v1/chat/completions', key: () => process.env.OPENROUTER_API_KEY, model: 'nvidia/nemotron-nano-12b-v2-vl:free' },
+    { name: 'OpenRouter-Nemotron', url: 'https://openrouter.ai/api/v1/chat/completions', key: () => process.env.OPENROUTER_API_KEY, model: 'nvidia/nemotron-nano-12b-v2-vl:free' },
+    { name: 'OpenRouter-Gemma', url: 'https://openrouter.ai/api/v1/chat/completions', key: () => process.env.OPENROUTER_API_KEY, model: 'google/gemma-4-31b-it:free' },
 ];
 
 /**
@@ -154,7 +158,9 @@ async function processMediaWithGemini(buffer, mimeType, type = 'audio') {
         // ── الصورة: OCR عبر مزوّدات رؤية متعددة (Groq ثم OpenRouter) ──
         const cleanMimeType = mimeType.split(';')[0].trim();
         const base64Data = buffer.toString('base64');
-        const prompt = "استخرج كل النص المكتوب في هذه الصورة بدقة. اكتب النص فقط دون أي شرح. إذا لم يوجد نص مكتوب قل [لا يوجد نص].";
+        // نطلب التركيز على النص الأحمر تحديداً لأنه غالباً رسالة الخطأ على شاشة الصراف/نقطة
+        // البيع (سبب المشكلة الفعلي) وسط نص أسود كثير (إيصال/تعليمات) قد يشتّت الموديل عنه.
+        const prompt = "استخرج كل النص المكتوب في هذه الصورة بدقة. إذا كان فيها نص ملوّن بالأحمر (عادة رسالة خطأ على شاشة صراف آلي أو نقطة بيع)، ابدأ به أولاً لأنه غالباً سبب المشكلة، ثم أكمل بباقي النص. اكتب النص فقط دون أي شرح. إذا لم يوجد نص مكتوب قل [لا يوجد نص].";
         const mediaContent = {
             type: "image_url",
             image_url: { url: `data:${cleanMimeType};base64,${base64Data}` }
@@ -174,7 +180,9 @@ async function processMediaWithGemini(buffer, mimeType, type = 'audio') {
                     ]
                 }, {
                     headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-                    timeout: 45000
+                    // مهلة قصيرة نسبياً: لو المزوّد الأول بطيء/معلّق ننتقل للثاني بسرعة بدل ما ننتظره
+                    // لآخر لحظة (كانت 45 ثانية لكل مزوّد بالتتابع → حتى 90 ثانية بأسوأ حالة على الصور).
+                    timeout: 18000
                 });
 
                 const result = response.data.choices?.[0]?.message?.content || "";
@@ -196,9 +204,9 @@ async function processMediaWithGemini(buffer, mimeType, type = 'audio') {
     }
 }
 
-// أصوات Orpheus عربي (Groq/canopylabs) — "noura" صوت أنثوي، الأنسب لشخصية المساعد الآلي.
+// أصوات Orpheus عربي (Groq/canopylabs) — "lulwa" اختيار المستخدم بعد تجربة الأصوات الستة المتاحة.
 // الموديل الإنجليزي مو مفعّل حالياً (يحتاج قبول شروط منفصل) — نكتفي بالعربي فقط.
-const TTS_VOICE = { ar: 'noura' };
+const TTS_VOICE = { ar: 'lulwa' };
 
 /**
  * تحويل نص لصوت (TTS) عبر Groq/Orpheus، ثم تحويل الناتج من WAV (الصيغة الوحيدة المدعومة من

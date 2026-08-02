@@ -54,46 +54,51 @@ async function callAraBERT(text) {
 }
 
 // مزوّدات الذكاء الاصطناعي بالترتيب: Groq (الأساسي، سريع وثابت) ثم OpenRouter (احتياطي)
+// llama-3.1-8b-instant مُعلَّم weak: موديل صغير سريع مناسب لمهام تصنيف JSON، لكنه ينتج أحياناً
+// عربية مكسّرة/كلمات مخترعة (مثال حقيقي: "تموّلي بياناتك") لو استُخدم بتوليد رد نصي كامل
+// للعميل — لذلك تُستبعد المهام الحسّاسة لجودة الصياغة (skipWeakModels) من الاعتماد عليه.
 const AI_PROVIDERS = [
     {
         name: 'Groq',
         client: groqClient,
         models: [
-            "llama-3.3-70b-versatile",
-            "llama-3.1-8b-instant",
+            { id: "llama-3.3-70b-versatile" },
+            { id: "llama-3.1-8b-instant", weak: true },
         ],
     },
     {
         name: 'OpenRouter',
         client: openai,
         models: [
-            "meta-llama/llama-3.3-70b-instruct:free",
-            "qwen/qwen3-235b-a22b:free",
+            { id: "meta-llama/llama-3.3-70b-instruct:free" },
+            { id: "qwen/qwen3-235b-a22b:free" },
         ],
     },
 ];
 
 async function callOpenAIWithFallback(messages, options = {}) {
+    const { skipWeakModels = false, ...apiOptions } = options;
     let lastError = null;
     for (const provider of AI_PROVIDERS) {
         if (!provider.client) continue;
         for (const model of provider.models) {
+            if (skipWeakModels && model.weak) continue;
             try {
-                console.log(`[AI] 🤖 Trying ${provider.name}: ${model}`);
+                console.log(`[AI] 🤖 Trying ${provider.name}: ${model.id}`);
                 const response = await provider.client.chat.completions.create({
-                    model,
+                    model: model.id,
                     messages,
-                    ...options
+                    ...apiOptions
                 }, { timeout: 15000 });
                 const content = response?.choices?.[0]?.message?.content;
                 // الرد الفاضي يُعامل كفشل — ننتقل للموديل التالي بدل إرجاع نص فارغ للبوت
                 if (content && content.trim()) {
-                    console.log(`✅ [AI Success] ${provider.name} / ${model}`);
+                    console.log(`✅ [AI Success] ${provider.name} / ${model.id}`);
                     return content;
                 }
-                console.warn(`⚠️ ${provider.name} / ${model} returned empty content, trying next.`);
+                console.warn(`⚠️ ${provider.name} / ${model.id} returned empty content, trying next.`);
             } catch (err) {
-                console.warn(`⚠️ ${provider.name} / ${model} failed: ${err.message}`);
+                console.warn(`⚠️ ${provider.name} / ${model.id} failed: ${err.message}`);
                 lastError = err;
                 continue;
             }
@@ -609,7 +614,8 @@ ${isComplaint ? complaintInstructions : inquiryInstructions}
 
 أجب بنص الرد فقط بدون أي إضافات أو تعليقات.`;
 
-        const content = await callOpenAIWithFallback([{ role: "user", content: prompt }]);
+        // نص كامل يوصل للعميل مباشرة → نستبعد الموديل الصغير (skipWeakModels)
+        const content = await callOpenAIWithFallback([{ role: "user", content: prompt }], { skipWeakModels: true });
 
         // نفس منظّف ردود البوت: يزيل الأحرف الأجنبية المتسرّبة ورموز التنسيق
         // قبل وصول الرسالة للعميل (كانت تُرسل خاماً وتسرّبت منها أحرف هندية)
@@ -641,7 +647,9 @@ ${isComplaint ? complaintInstructions : inquiryInstructions}
  * تعليمات البرومبت + التنظيف بـregex في botService.js (رخيصة، بلا استدعاءات شبكة إضافية).
  */
 async function generateRawCompletion(prompt) {
-    return callOpenAIWithFallback([{ role: 'user', content: prompt }]);
+    // نص كامل يوصل للعميل مباشرة → نستبعد الموديل الصغير (skipWeakModels) لأنه ينتج أحياناً
+    // عربية مكسّرة (راجع تعليق AI_PROVIDERS)
+    return callOpenAIWithFallback([{ role: 'user', content: prompt }], { skipWeakModels: true });
 }
 
 /**

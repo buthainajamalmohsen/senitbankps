@@ -1,4 +1,5 @@
 const axios = require('axios');
+const { DateTime } = require('luxon');
 const { supabase } = require('../config');
 
 /**
@@ -8,28 +9,24 @@ const { supabase } = require('../config');
  * ويرسله واتساب لرقم المسؤول (ADMIN_WHATSAPP_NUMBER) إن وُجد.
  */
 
-// مفتاح التاريخ بالتوقيت المحلي — toISOString() ترجع UTC فتُرجع منتصف الليل المحلي يوماً للوراء
-function localDateKey(d) {
-    const pad = n => String(n).padStart(2, '0');
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
+// توقيت فلسطين — السيرفر (Render) يعمل بتوقيت UTC، فحساب "اليوم/أمس" بـ new Date().setHours()
+// كان يستخدم توقيت السيرفر لا توقيت فلسطين، ما يزيح منتصف الليل ساعات وأحياناً يغيّر التاريخ المحسوب
+const TIMEZONE = 'Asia/Gaza';
 
 /**
- * نطاق اليوم المطلوب:
+ * نطاق اليوم المطلوب بتوقيت فلسطين:
  *  forToday=false → أمس كاملاً (من 00:00 أمس حتى 00:00 اليوم) — توليدة منتصف الليل المجدولة.
  *  forToday=true  → اليوم حتى اللحظة (من 00:00 اليوم حتى الآن) — زر «تحديث» في لوحة التحكم.
  */
 function dayRange(forToday = false) {
-    const midnight = new Date();
-    midnight.setHours(0, 0, 0, 0);
+    const todayMidnight = DateTime.now().setZone(TIMEZONE).startOf('day');
 
     if (forToday) {
-        return { start: midnight, end: new Date(), dateKey: localDateKey(midnight) };
+        return { start: todayMidnight.toJSDate(), end: new Date(), dateKey: todayMidnight.toFormat('yyyy-MM-dd') };
     }
 
-    const start = new Date(midnight);
-    start.setDate(start.getDate() - 1);
-    return { start, end: midnight, dateKey: localDateKey(start) };
+    const start = todayMidnight.minus({ days: 1 });
+    return { start: start.toJSDate(), end: todayMidnight.toJSDate(), dateKey: start.toFormat('yyyy-MM-dd') };
 }
 
 async function collectStats(forToday = false) {

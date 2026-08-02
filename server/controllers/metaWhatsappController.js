@@ -270,7 +270,23 @@ const handleIncomingMessage = async (req, res) => {
                     .maybeSingle();
 
                 if (convFlags?.bot_enabled) {
-                    const { scheduleBotTurn, escalateToHuman, handleUnclearAudio, handleSticker } = require('../services/botService');
+                    const { scheduleBotTurn, escalateImageUnclear, handleUnclearAudio, handleSticker, handleResponseCodeImage } = require('../services/botService');
+                    const { resolveCustomerLang } = require('../services/memoryService');
+
+                    // صورة (إيصال صراف/نقطة بيع) نجح تفريغ نصها ولقينا فيها كود استجابة معروف
+                    // (ISO 8583) → رد مباشر بشرح الكود بدل المسار العادي (LLM/قاعدة المعرفة).
+                    if (mediaInfo?.type === 'image' && textToAnalyze && !isPlaceholder && !isNoContent) {
+                        const { detectResponseCode } = require('../services/responseCodeService');
+                        const code = detectResponseCode(textToAnalyze);
+                        if (code) {
+                            // اللغة المحفوظة للعميل، مش كشفها من نص OCR (قد يكون كود/مصطلح إنجليزي
+                            // على شاشة الصراف حتى لو العميل بيحكي عربي فعلياً).
+                            const lang = await resolveCustomerLang(senderPhone, textToAnalyze);
+                            await handleResponseCodeImage(conversation.id, senderPhone, code, lang);
+                            return;
+                        }
+                        // ما لقينا كود معروف → نكمل بالمسار العادي (تحليل الصورة عموماً) بالأسفل
+                    }
 
                     // ميديا فشل تفريغها (صوت/صورة بلا نص) → البوت ما بقدر يقراها
                     if (mediaInfo && (isPlaceholder || isNoContent)) {
@@ -284,9 +300,9 @@ const handleIncomingMessage = async (req, res) => {
                             await handleSticker(conversation.id, senderPhone);
                             return;
                         }
-                        // صورة بلا نص واضح → يطمئن العميل ويصعّد لموظف مختص
-                        await escalateToHuman(conversation.id, senderPhone,
-                            'وصلتني رسالتك، بس للتأكد من التفاصيل رح يطّلع عليها موظف مختص ويردّ عليك 🙏');
+                        // صورة بلا نص واضح → يطمئن العميل ويصعّد لموظف مختص، بلغته الفعلية المحفوظة
+                        const lang = await resolveCustomerLang(senderPhone, displayContent);
+                        await escalateImageUnclear(conversation.id, senderPhone, lang);
                         return;
                     }
 
@@ -316,8 +332,10 @@ const handleIncomingMessage = async (req, res) => {
                     // حتى لا تقابَل أسئلته بعد التصعيد بالصمت التام
                     try {
                         const { sendEscalationAck } = require('../services/botService');
-                        const { detectLang } = require('../utils/textUtils');
-                        await sendEscalationAck(conversation.id, senderPhone, detectLang(textToAnalyze || displayContent));
+                        const { resolveCustomerLang } = require('../services/memoryService');
+                        // اللغة المحفوظة للعميل أولاً — نص وسائط (OCR/تفريغ) ممكن يضلّل الكشف اللحظي
+                        const lang = await resolveCustomerLang(senderPhone, textToAnalyze || displayContent);
+                        await sendEscalationAck(conversation.id, senderPhone, lang);
                     } catch (e) {
                         console.warn('⚠️ [Escalation Ack] failed:', e.message);
                     }

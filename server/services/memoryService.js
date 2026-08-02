@@ -104,4 +104,15 @@ ${transcript}
     }
 }
 
-module.exports = { getMemory, formatMemoryForPrompt, updateCustomerMemory };
+/**
+ * يحدّد لغة الرد للعميل: يفضّل اللغة المحفوظة بذاكرته (متراكمة من رسائله النصية السابقة)
+ * على كشفها من نص وسائط حالي (تفريغ OCR/صوت) — نص الإيصالات وشاشات الصراف غالباً يحوي
+ * مصطلحات أو أكواد إنجليزية حتى لو كان العميل يكتب عربي فعلياً، فيضلّل الكشف اللحظي.
+ */
+async function resolveCustomerLang(customerPhone, fallbackText) {
+    const { detectLang } = require('../utils/textUtils');
+    const mem = await getMemory(customerPhone);
+    return mem?.language || detectLang(fallbackText);
+}
+
+module.exports = { getMemory, formatMemoryForPrompt, updateCustomerMemory, resolveCustomerLang };

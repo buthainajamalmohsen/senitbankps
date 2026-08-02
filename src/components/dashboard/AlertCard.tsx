@@ -10,6 +10,7 @@ interface AlertCardProps {
   channel: "whatsapp" | "facebook" | "livechat";
   sentiment: "positive" | "neutral" | "negative";
   isUrgent?: boolean;
+  onClick?: () => void;
 }
 
 export function AlertCard({
@@ -19,11 +20,14 @@ export function AlertCard({
   channel,
   sentiment,
   isUrgent = false,
+  onClick,
 }: AlertCardProps) {
   return (
     <div
+      onClick={onClick}
       className={cn(
         "card-hover rounded-lg border p-4 shadow-card transition-all",
+        onClick && "cursor-pointer",
         isUrgent
           ? "border-negative/30 bg-negative/5"
           : "border-border bg-card"

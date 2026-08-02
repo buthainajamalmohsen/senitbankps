@@ -62,11 +62,12 @@ async function syncBankWebsite() {
 }
 
 function scheduleMidnightCron() {
-  const now = new Date();
-  const nextMidnight = new Date(now);
-  nextMidnight.setDate(nextMidnight.getDate() + 1);
-  nextMidnight.setHours(0, 0, 0, 0);
-  const msUntilMidnight = nextMidnight.getTime() - now.getTime();
+  // منتصف الليل بتوقيت فلسطين — السيرفر (Render) يعمل بتوقيت UTC، فحساب "منتصف الليل"
+  // بـ new Date().setHours(0,0,0,0) كان يستخدم توقيت السيرفر لا توقيت فلسطين، فيرسل الملخص
+  // بتاريخ خاطئ (انظر services/dailySummaryService)
+  const { DateTime } = require('luxon');
+  const nextMidnight = DateTime.now().setZone('Asia/Gaza').plus({ days: 1 }).startOf('day');
+  const msUntilMidnight = nextMidnight.diff(DateTime.now()).toMillis();
 
   setTimeout(() => {
     generateDailySummary();

@@ -412,6 +412,23 @@ router.post('/api/knowledge/sync-website', requireAuth, requireRole('manager'), 
     } catch (error) { res.status(500).json({ error: error.message }); }
 });
 
+// إضافة رابط خارجي (مكمّل لموقع البنك) وسحب محتواه إلى قاعدة المعرفة تلقائياً (مدراء وآدمن فقط)
+router.post('/api/knowledge/ingest-link', requireAuth, requireRole('manager'), async (req, res) => {
+    try {
+        const { url, category } = req.body;
+        if (!url || typeof url !== 'string') return res.status(400).json({ error: 'url is required' });
+
+        let parsed;
+        try { parsed = new URL(url); } catch { return res.status(400).json({ error: 'invalid url' }); }
+        if (!/^https?:$/.test(parsed.protocol)) return res.status(400).json({ error: 'only http/https urls are supported' });
+
+        const { ingestUrl } = require('../services/webIngestService');
+        const result = await ingestUrl(url, category, 'external');
+        if (result.status === 'empty') return res.status(422).json({ error: 'no usable content found on this link', ...result });
+        res.json({ success: true, ...result });
+    } catch (error) { res.status(500).json({ error: error.message }); }
+});
+
 // ════════════════════════════════════════════════════════════════
 //  إدارة المستخدمين — نظام الموافقة على التسجيل
 // ════════════════════════════════════════════════════════════════

@@ -10,6 +10,7 @@ import {
   FileText,
   Search,
   Loader2,
+  Link2,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -63,11 +64,14 @@ export function KnowledgeBasePage() {
   const [saving, setSaving] = useState(false);
   const [token, setToken] = useState("");
   const [search, setSearch] = useState("");
-  const [sourceFilter, setSourceFilter] = useState<"all" | "manual" | "web">("all");
+  const [sourceFilter, setSourceFilter] = useState<"all" | "manual" | "web" | "external">("all");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<KBEntry | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [autoStart, setAutoStart] = useState(false);
+  const [linkDialogOpen, setLinkDialogOpen] = useState(false);
+  const [linkForm, setLinkForm] = useState({ url: "", category: "استفسارات عامة" });
+  const [ingestingLink, setIngestingLink] = useState(false);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -203,6 +207,42 @@ export function KnowledgeBasePage() {
     }
   };
 
+  const openAddLink = () => {
+    setLinkForm({ url: "", category: "استفسارات عامة" });
+    setLinkDialogOpen(true);
+  };
+
+  const ingestLink = async () => {
+    const url = linkForm.url.trim();
+    if (!url) { toast.error(t("kb.linkRequired")); return; }
+    try {
+      new URL(url);
+    } catch {
+      toast.error(t("kb.linkInvalid"));
+      return;
+    }
+    setIngestingLink(true);
+    try {
+      const res = await fetch(`${API_URL}/api/knowledge/ingest-link`, {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({ url, category: linkForm.category }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.status === "empty" ? t("kb.linkEmpty") : t("kb.linkFailed"));
+        return;
+      }
+      toast.success(t("kb.linkAdded", { chunks: data.chunks }));
+      setLinkDialogOpen(false);
+      fetchEntries();
+    } catch {
+      toast.error(t("kb.linkFailed"));
+    } finally {
+      setIngestingLink(false);
+    }
+  };
+
   const filtered = entries.filter(e => {
     if (sourceFilter !== "all" && e.source !== sourceFilter) return false;
     if (search) {
@@ -234,6 +274,10 @@ export function KnowledgeBasePage() {
           <Button variant="outline" onClick={syncWebsite} disabled={syncing}>
             {syncing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
             <span className="mr-1">{t("kb.syncWebsite")}</span>
+          </Button>
+          <Button variant="outline" onClick={openAddLink}>
+            <Link2 className="h-4 w-4" />
+            <span className="mr-1">{t("kb.addLink")}</span>
           </Button>
           <Button onClick={openAdd}>
             <Plus className="h-4 w-4" />
@@ -277,6 +321,7 @@ export function KnowledgeBasePage() {
             <SelectItem value="all">{t("kb.allSources")}</SelectItem>
             <SelectItem value="manual">{t("kb.manualApproved")}</SelectItem>
             <SelectItem value="web">{t("kb.fromWebsite")}</SelectItem>
+            <SelectItem value="external">{t("kb.fromExternalLink")}</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -304,6 +349,10 @@ export function KnowledgeBasePage() {
                       {e.source === "web" ? (
                         <Badge variant="secondary" className="gap-1 text-xs">
                           <Globe className="h-3 w-3" /> {t("kb.website")}
+                        </Badge>
+                      ) : e.source === "external" ? (
+                        <Badge variant="secondary" className="gap-1 text-xs">
+                          <Link2 className="h-3 w-3" /> {t("kb.externalLink")}
                         </Badge>
                       ) : (
                         <Badge className="gap-1 text-xs">
@@ -394,6 +443,43 @@ export function KnowledgeBasePage() {
             <Button onClick={save} disabled={saving}>
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
               {t("kb.save")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Add external link dialog */}
+      <Dialog open={linkDialogOpen} onOpenChange={setLinkDialogOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{t("kb.addLinkTitle")}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <label className="text-sm font-medium mb-1.5 block">{t("kb.linkUrlLabel")}</label>
+              <Input
+                value={linkForm.url}
+                onChange={e => setLinkForm({ ...linkForm, url: e.target.value })}
+                placeholder={t("kb.linkUrlPlaceholder")}
+                dir="ltr"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium mb-1.5 block">{t("kb.classification")}</label>
+              <Select value={linkForm.category} onValueChange={v => setLinkForm({ ...linkForm, category: v })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {CATEGORIES.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <p className="text-xs text-muted-foreground">{t("kb.linkHint")}</p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setLinkDialogOpen(false)}>{t("kb.cancel")}</Button>
+            <Button onClick={ingestLink} disabled={ingestingLink}>
+              {ingestingLink && <Loader2 className="h-4 w-4 animate-spin" />}
+              {t("kb.addLinkSubmit")}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -1,6 +1,8 @@
 const axios = require('axios');
 const cheerio = require('cheerio');
 const crypto = require('crypto');
+const dns = require('dns');
+const net = require('net');
 const { supabase } = require('../config');
 
 /**
@@ -82,13 +84,52 @@ function chunkText(text, maxLen = 700) {
     return chunks;
 }
 
+/** يتحقق إن كان عنوان IP داخلياً/خاصاً (SSRF) — نرفض الاتصال به من رابط يضيفه مستخدم. */
+function isPrivateIp(ip) {
+    if (!ip) return true;
+    if (net.isIP(ip) === 4) {
+        const p = ip.split('.').map(Number);
+        if (p[0] === 10 || p[0] === 127 || p[0] === 0) return true;
+        if (p[0] === 169 && p[1] === 254) return true;
+        if (p[0] === 172 && p[1] >= 16 && p[1] <= 31) return true;
+        if (p[0] === 192 && p[1] === 168) return true;
+        return false;
+    }
+    if (net.isIP(ip) === 6) {
+        const l = ip.toLowerCase();
+        if (l === '::1' || l === '::') return true;
+        if (l.startsWith('fe80:') || l.startsWith('fc') || l.startsWith('fd')) return true;
+        if (l.startsWith('::ffff:')) return isPrivateIp(l.replace('::ffff:', ''));
+        return false;
+    }
+    return true; // نوع غير معروف — نرفض تحفظاً
+}
+
 /** يجلب صفحة ويستخرج نصها النظيف وعنوانها. */
 async function fetchPage(url) {
+    const parsed = new URL(url);
+    if (!/^https?:$/.test(parsed.protocol)) {
+        throw new Error('نوع الرابط غير مدعوم — يجب أن يبدأ بـ http أو https');
+    }
     const { data: html } = await axios.get(url, {
         timeout: 20000,
+        maxRedirects: 3,
         // موقع البنك يرسل هيدر غير قياسي يرفضه parser الصارم في Node — نتساهل بقراءته
         insecureHTTPParser: true,
-        headers: { 'User-Agent': 'SenitBankPS-KB-Bot/1.0 (+customer support knowledge sync)' }
+        headers: { 'User-Agent': 'SenitBankPS-KB-Bot/1.0 (+customer support knowledge sync)' },
+        // منع SSRF: نتحقق من عنوان الـIP الفعلي وقت الاتصال (وليس فقط اسم النطاق) لأن روابط
+        // خارجية يضيفها مستخدمون ممكن تشير لشبكة داخلية (127.0.0.1، 169.254.169.254...)؛
+        // الفحص هون بيصير أثناء الـlookup الفعلي فما في ثغرة DNS rebinding بين الفحص والاتصال.
+        lookup: (hostname, options, callback) => {
+            dns.lookup(hostname, options, (err, address, family) => {
+                if (err) return callback(err);
+                const addresses = Array.isArray(address) ? address : [{ address, family }];
+                if (addresses.some(a => isPrivateIp(a.address || address))) {
+                    return callback(new Error('هذا الرابط يشير لعنوان شبكة داخلي غير مسموح'));
+                }
+                callback(null, address, family);
+            });
+        }
     });
     const $ = cheerio.load(html);
 
@@ -105,8 +146,49 @@ async function fetchPage(url) {
 }
 
 /**
+ * يسحب رابطاً واحداً، يحوّل محتواه لمقاطع معرفة، ويحدّثها بجدول knowledge_base.
+ * يحذف المقاطع القديمة لنفس الرابط قبل إدراج الجديدة → إعادة سحب نفس الرابط يحدّثه دائماً.
+ * @param {string} url
+ * @param {string} category - تصنيف افتراضي للمقاطع المستخرجة
+ * @param {string} source - 'web' لصفحات البنك الرسمية الثابتة، 'external' لرابط يضيفه مستخدم
+ */
+async function ingestUrl(url, category, source = 'external') {
+    const { title, text } = await fetchPage(url);
+    if (!text || text.length < 80) {
+        return { url, title, chunks: 0, status: 'empty' };
+    }
+
+    const chunks = chunkText(text);
+
+    // حذف المقاطع القديمة لهذا الرابط (تحديث كامل)
+    await supabase.from('knowledge_base').delete().eq('source_url', url);
+
+    // embeddings لكل مقطع (للبحث الدلالي) — نضمّن عنوان الصفحة ليكون الموضوع أوضح للبحث
+    const { embedTexts, toVectorLiteral } = require('./embeddingService');
+    const vectors = await embedTexts(chunks.map(c => `${title || ''}\n${c}`));
+
+    const rows = chunks.map((chunk, i) => ({
+        title: `${title || url} (${i + 1})`,
+        answer: chunk,
+        category: category || 'استفسارات عامة',
+        keywords: extractKeywords(chunk),
+        source,
+        source_url: url,
+        content_hash: hash(chunk),
+        is_active: true,
+        embedding: vectors?.[i] ? toVectorLiteral(vectors[i]) : null
+    }));
+
+    if (rows.length) {
+        const { error } = await supabase.from('knowledge_base').insert(rows);
+        if (error) throw error;
+    }
+
+    return { url, title, chunks: rows.length, status: 'ok' };
+}
+
+/**
  * يسحب كل صفحات البنك، يحوّلها لمقاطع معرفة، ويحدّث جدول knowledge_base (مصدر 'web').
- * يحذف مقاطع الموقع القديمة لكل رابط قبل إدراج الجديدة → يبقى المحتوى محدّثاً دائماً.
  */
 async function ingestBankWebsite() {
     console.log('🌐 [Web Ingest] Starting bank website sync...');
@@ -115,42 +197,14 @@ async function ingestBankWebsite() {
 
     for (const page of BANK_PAGES) {
         try {
-            const { title, text } = await fetchPage(page.url);
-            if (!text || text.length < 80) {
+            const result = await ingestUrl(page.url, page.category, 'web');
+            totalChunks += result.chunks;
+            results.push(result);
+            if (result.status === 'empty') {
                 console.warn(`⚠️ [Web Ingest] Skipped (empty): ${page.url}`);
-                results.push({ url: page.url, chunks: 0, status: 'empty' });
-                continue;
+            } else {
+                console.log(`✅ [Web Ingest] ${page.url} → ${result.chunks} chunks`);
             }
-
-            const chunks = chunkText(text);
-
-            // حذف المقاطع القديمة لهذا الرابط (تحديث كامل)
-            await supabase.from('knowledge_base').delete().eq('source', 'web').eq('source_url', page.url);
-
-            // embeddings لكل مقطع (للبحث الدلالي) — نضمّن عنوان الصفحة ليكون الموضوع أوضح للبحث
-            const { embedTexts, toVectorLiteral } = require('./embeddingService');
-            const vectors = await embedTexts(chunks.map(c => `${title || ''}\n${c}`));
-
-            const rows = chunks.map((chunk, i) => ({
-                title: `${title || 'موقع البنك'} (${i + 1})`,
-                answer: chunk,
-                category: page.category,
-                keywords: extractKeywords(chunk),
-                source: 'web',
-                source_url: page.url,
-                content_hash: hash(chunk),
-                is_active: true,
-                embedding: vectors?.[i] ? toVectorLiteral(vectors[i]) : null
-            }));
-
-            if (rows.length) {
-                const { error } = await supabase.from('knowledge_base').insert(rows);
-                if (error) throw error;
-            }
-
-            totalChunks += rows.length;
-            results.push({ url: page.url, chunks: rows.length, status: 'ok' });
-            console.log(`✅ [Web Ingest] ${page.url} → ${rows.length} chunks`);
         } catch (e) {
             console.error(`❌ [Web Ingest] ${page.url}:`, e.message);
             results.push({ url: page.url, chunks: 0, status: 'error', error: e.message });
@@ -161,4 +215,4 @@ async function ingestBankWebsite() {
     return { totalChunks, pages: results, syncedAt: new Date().toISOString() };
 }
 
-module.exports = { ingestBankWebsite, BANK_PAGES };
+module.exports = { ingestBankWebsite, ingestUrl, BANK_PAGES };

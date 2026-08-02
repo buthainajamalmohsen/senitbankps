@@ -117,11 +117,18 @@ const Index = () => {
       const weekAgo = new Date(now - 7 * 24 * 60 * 60 * 1000);
       const twoWeeksAgo = new Date(now - 14 * 24 * 60 * 60 * 1000);
 
-      // --- الرسائل: آخر 24 ساعة مقابل الـ 24 التي قبلها ---
-      const totalMessagesToday = messages.filter(m => new Date(m.sent_at) >= oneDayAgo).length;
+      // اليوم الفعلي (منتصف الليل حتى الآن) بتوقيت المتصفح — يطابق تسمية "اليوم" في البطاقة،
+      // بعكس نافذة الـ 24 ساعة المتحركة اللي كانت بتحسب آخر يوم كامل بالساعات مش اليوم التقويمي
+      const todayStart = new Date();
+      todayStart.setHours(0, 0, 0, 0);
+      const yesterdayStart = new Date(todayStart);
+      yesterdayStart.setDate(yesterdayStart.getDate() - 1);
+
+      // --- الرسائل: اليوم التقويمي مقابل أمس ---
+      const totalMessagesToday = messages.filter(m => new Date(m.sent_at) >= todayStart).length;
       const totalMessagesYesterday = messages.filter(m => {
         const d = new Date(m.sent_at);
-        return d >= twoDaysAgo && d < oneDayAgo;
+        return d >= yesterdayStart && d < todayStart;
       }).length;
       const msgTrend = totalMessagesYesterday > 0
         ? ((totalMessagesToday - totalMessagesYesterday) / totalMessagesYesterday) * 100
@@ -222,6 +229,7 @@ const Index = () => {
             diffMins < 1440 ? `${Math.floor(diffMins / 60)} hours ago` : `${Math.floor(diffMins / 1440)} days ago`;
 
           return {
+            conversationId: c.id,
             customerName: c.customer_name || c.customer_phone || "Customer",
             message: lastMsg,
             time: timeAgo,
@@ -365,7 +373,13 @@ function DashboardContent({ stats, recentAlerts, sentimentData }: { stats: any; 
           </div>
           <div className="space-y-2 p-4">
             {recentAlerts.map((alert, index) => (
-              <AlertCard key={index} {...alert} />
+              <AlertCard
+                key={index}
+                {...alert}
+                onClick={() => window.dispatchEvent(new CustomEvent('navigate', {
+                  detail: { tab: 'conversations', conversationId: alert.conversationId || undefined }
+                }))}
+              />
             ))}
           </div>
         </div>
