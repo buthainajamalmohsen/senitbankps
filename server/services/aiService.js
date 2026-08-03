@@ -67,43 +67,73 @@ const AI_PROVIDERS = [
         ],
     },
     {
+        // ملاحظة: قوائم موديلات OpenRouter المجانية تتغيّر باستمرار (سحب/إعادة تسمية) — سلسلتنا
+        // القديمة (llama-3.3-70b-instruct:free و qwen3-235b-a22b:free) صارت 404 "غير متاحة
+        // مجاناً" فعلياً، فكان أي استنفاد لحصة Groq اليومية يعطّل البوت كلياً (كل سؤال حتى
+        // البسيط كان يُصعَّد فوراً لموظف). استُبدلت بموديلات تأكّدنا إنها شغالة فعلياً الآن.
         name: 'OpenRouter',
         client: openai,
         models: [
-            { id: "meta-llama/llama-3.3-70b-instruct:free" },
-            { id: "qwen/qwen3-235b-a22b:free" },
+            { id: "openai/gpt-oss-20b:free" },
+            { id: "nvidia/nemotron-3-super-120b-a12b:free" },
         ],
     },
 ];
 
+async function tryModel(provider, model, messages, apiOptions) {
+    console.log(`[AI] 🤖 Trying ${provider.name}: ${model.id}`);
+    const response = await provider.client.chat.completions.create({
+        model: model.id,
+        messages,
+        ...apiOptions
+    }, { timeout: 15000 });
+    const content = response?.choices?.[0]?.message?.content;
+    if (content && content.trim()) {
+        console.log(`✅ [AI Success] ${provider.name} / ${model.id}`);
+        return content;
+    }
+    console.warn(`⚠️ ${provider.name} / ${model.id} returned empty content, trying next.`);
+    return null;
+}
+
 async function callOpenAIWithFallback(messages, options = {}) {
     const { skipWeakModels = false, ...apiOptions } = options;
     let lastError = null;
+
+    // مرحلة أولى: كل الموديلات "القوية" بترتيبها عبر كل المزوّدات.
     for (const provider of AI_PROVIDERS) {
         if (!provider.client) continue;
         for (const model of provider.models) {
             if (skipWeakModels && model.weak) continue;
             try {
-                console.log(`[AI] 🤖 Trying ${provider.name}: ${model.id}`);
-                const response = await provider.client.chat.completions.create({
-                    model: model.id,
-                    messages,
-                    ...apiOptions
-                }, { timeout: 15000 });
-                const content = response?.choices?.[0]?.message?.content;
-                // الرد الفاضي يُعامل كفشل — ننتقل للموديل التالي بدل إرجاع نص فارغ للبوت
-                if (content && content.trim()) {
-                    console.log(`✅ [AI Success] ${provider.name} / ${model.id}`);
-                    return content;
-                }
-                console.warn(`⚠️ ${provider.name} / ${model.id} returned empty content, trying next.`);
+                const content = await tryModel(provider, model, messages, apiOptions);
+                if (content) return content;
             } catch (err) {
                 console.warn(`⚠️ ${provider.name} / ${model.id} failed: ${err.message}`);
                 lastError = err;
-                continue;
             }
         }
     }
+
+    // مرحلة ثانية (فقط لو استُبعدت الموديلات الضعيفة أعلاه وفشلت كل الموديلات القوية):
+    // نجرّب الموديلات الضعيفة كملاذ أخير. رد بجودة أقل أفضل من تصعيد كل سؤال بنكي حقيقي
+    // لموظف بشري بسبب استنفاد حصة موديل واحد يومياً — وهو ما حصل فعلياً وأوقف البوت كلياً عن الرد.
+    if (skipWeakModels) {
+        for (const provider of AI_PROVIDERS) {
+            if (!provider.client) continue;
+            for (const model of provider.models) {
+                if (!model.weak) continue;
+                try {
+                    const content = await tryModel(provider, model, messages, apiOptions);
+                    if (content) return content;
+                } catch (err) {
+                    console.warn(`⚠️ ${provider.name} / ${model.id} failed: ${err.message}`);
+                    lastError = err;
+                }
+            }
+        }
+    }
+
     throw lastError || new Error("All AI providers failed");
 }
 
