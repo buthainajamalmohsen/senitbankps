@@ -459,6 +459,23 @@ router.post('/api/admin/notify-registration', async (req, res) => {
             }
         }
 
+        // إشعار داخل لوحة التحكم (جرس الإشعارات) لكل الأدمنز — الموافقة صلاحية أدمن فقط
+        // (راجع TeamManagement.tsx: تبويب "طلبات التسجيل" ظاهر لدور admin فقط)
+        try {
+            const { data: admins } = await supabase.from('user_roles').select('user_id').eq('role', 'admin');
+            if (admins?.length) {
+                const rows = admins.map(a => ({
+                    user_id: a.user_id,
+                    type: 'urgent',
+                    title: 'طلب تسجيل جديد بانتظار الموافقة',
+                    message: `${name} (${email})`,
+                    is_read: false,
+                    action_tab: 'team'
+                }));
+                await supabase.from('notifications').insert(rows);
+            }
+        } catch (e) { console.warn('[Admin Notify Bell]:', e.message); }
+
         res.json({ success: true });
     } catch (err) {
         console.error('[Notify Registration]:', err.message);

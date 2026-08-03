@@ -151,8 +151,13 @@ export function Header({ title, subtitle, onTabChange }: HeaderProps) {
                         // نفس آلية 'navigate' الموجودة أصلاً (تستخدمها قاعدة المعرفة لفتح محادثة من
                         // "الردود المرفوضة") — بتنتظر تحميل قائمة المحادثات فعلياً قبل فتح المحادثة،
                         // بعكس محاولة سابقة كانت تفتح بعد 100ms ثابتة بدون فحص إذا خلص التحميل.
+                        // إشعارات بلا محادثة (مثل طلب تسجيل جديد) بتحمل action_tab صريح بدل
+                        // الافتراض الثابت لتبويب "المحادثات".
                         window.dispatchEvent(new CustomEvent('navigate', {
-                          detail: { tab: 'conversations', conversationId: notification.conversation_id || undefined }
+                          detail: {
+                            tab: notification.action_tab || 'conversations',
+                            conversationId: notification.conversation_id || undefined
+                          }
                         }));
                       }}
                     >

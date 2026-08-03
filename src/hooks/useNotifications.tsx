@@ -11,6 +11,7 @@ export interface Notification {
   is_read: boolean;
   created_at: string;
   conversation_id: string | null;
+  action_tab: string | null;
 }
 
 // Generate notification sound using Web Audio API (pleasant 2-tone chime)
