@@ -133,8 +133,11 @@ async function fetchPage(url) {
     });
     const $ = cheerio.load(html);
 
-    // إزالة العناصر غير المفيدة
-    $('script, style, nav, footer, header, noscript, iframe, svg').remove();
+    // إزالة العناصر غير المفيدة — aside: قائمة "روابط سريعة" جانبية (accordion) مكرّرة حرفياً
+    // بكل صفحات موقع البنك (مش داخل <nav> فما كانت تُزال)، وكانت تُلحق نص كل صفحات الموقع
+    // بنفس قائمة روابط الخدمات كاملة (كل البطاقات، كل برامج التمويل...) بغض النظر عن موضوعها
+    // الفعلي، ما يُغرق التطابق بالكلمات المفتاحية ويمنع استرجاع المحتوى الحقيقي لكل صفحة.
+    $('script, style, nav, footer, header, aside, noscript, iframe, svg').remove();
 
     const title = ($('title').first().text() || $('h1').first().text() || '').trim();
 
