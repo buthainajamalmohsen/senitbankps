@@ -183,6 +183,20 @@ function worstSentiment(existing, incoming) {
     return 'positive';
 }
 
+function todayStr() {
+    return new Date().toISOString().slice(0, 10);
+}
+
+// يطبّق فعلياً نية التعليق أعلاه ("داخل نفس اليوم") التي كانت غير مطبّقة: بدونها، محادثة
+// طويلة العمر (شهور) تضل معلَّمة «سلبي» للأبد بعد أول شكوى فيها حتى لو صارت كل الرسائل
+// اللاحقة عادية تماماً (شوهد فعلياً: سؤال بريء عن عنوان فرع صار يُعرض كمحادثة سلبية بسبب
+// شكوى قديمة من أيام سابقة). نتتبّع آخر يوم تحدّث فيه sentiment عبر metadata.sentiment_day،
+// ولو اليوم مختلف عن اليوم الحالي نعتبر السجل القديم منتهي الصلاحية ونبدأ من neutral.
+function effectiveExistingSentiment(existingSentiment, metadata) {
+    if (metadata?.sentiment_day && metadata.sentiment_day !== todayStr()) return 'neutral';
+    return existingSentiment || 'neutral';
+}
+
 // ── التصنيفات الجديدة ──
 const APP_KEYWORDS = ['تطبيق', 'app', 'التطبيق', 'البرنامج', 'تطبيق البنك', 'موبايل', 'الجوال', 'لا يفتح', 'يتعطل', 'لا يشتغل', 'ما بتشغل'];
 const TRANSFER_KEYWORDS = ['تحويل', 'تحويلات', 'حول', 'ما وصل', 'ما وصلت', 'تأخر التحويل', 'تأخير التحويل', 'تحويل متأخر', 'حوالة', 'حوالات', 'شفف الحوالات', 'أسأل عن حوالة', 'اسأل عن حوالة'];
@@ -298,11 +312,11 @@ async function processMessageWithAI(conversationId, text, customerPhone, isMedia
         // ── تحيات بسيطة: لا تغيّر الـ sentiment ──
         if (isGreetingOnly(text)) {
             const { data: greetConv } = await supabase.from('conversations').select('sentiment, metadata').eq('id', conversationId).single();
-            const greetFinal = worstSentiment(greetConv?.sentiment || 'neutral', 'neutral');
+            const greetFinal = worstSentiment(effectiveExistingSentiment(greetConv?.sentiment, greetConv?.metadata), 'neutral');
             await supabase.from('conversations').update({
                 sentiment: greetFinal,
                 category: greetConv?.sentiment ? undefined : 'استفسارات عامة',
-                metadata: { ...(greetConv?.metadata || {}), current_sentiment: 'neutral' }
+                metadata: { ...(greetConv?.metadata || {}), current_sentiment: 'neutral', sentiment_day: todayStr() }
             }).eq('id', conversationId);
             return { sentiment: greetFinal, category: 'استفسارات عامة', messageSentiment: 'neutral' };
         }
@@ -311,17 +325,17 @@ async function processMessageWithAI(conversationId, text, customerPhone, isMedia
         const { isLowSignal, isGibberish } = require('../utils/textUtils');
         if (isLowSignal(text) || isGibberish(text)) {
             const { data: gibConv } = await supabase.from('conversations').select('sentiment, category, metadata').eq('id', conversationId).single();
-            const gibFinal = worstSentiment(gibConv?.sentiment || 'neutral', 'neutral');
+            const gibFinal = worstSentiment(effectiveExistingSentiment(gibConv?.sentiment, gibConv?.metadata), 'neutral');
             await supabase.from('conversations').update({
                 sentiment: gibFinal,
                 category: gibConv?.category || 'استفسارات عامة',
-                metadata: { ...(gibConv?.metadata || {}), current_sentiment: 'neutral' }
+                metadata: { ...(gibConv?.metadata || {}), current_sentiment: 'neutral', sentiment_day: todayStr() }
             }).eq('id', conversationId);
             return { sentiment: gibFinal, category: gibConv?.category || 'استفسارات عامة', messageSentiment: 'neutral' };
         }
 
         const { data: currentConv } = await supabase.from('conversations').select('sentiment, category, metadata').eq('id', conversationId).single();
-        const existingSentiment = currentConv?.sentiment;
+        const existingSentiment = effectiveExistingSentiment(currentConv?.sentiment, currentConv?.metadata);
         const existingIsFraud = currentConv?.metadata?.is_fraud || false;
 
         // قاعدة أمان: الاحتيال يبقى تجاوزاً صريحاً مهما قال الـ AI
@@ -450,14 +464,14 @@ ${contextText}
         // قاعدة الأمان: الاحتيال دائماً سلبي
         if (isFraud) messageSentiment = 'negative';
 
-        const conversationSentiment = worstSentiment(existingSentiment || 'neutral', messageSentiment);
+        const conversationSentiment = worstSentiment(existingSentiment, messageSentiment);
 
         console.log(`✅ [Final] sentiment=${messageSentiment} | category=${finalCategory} | conv=${conversationSentiment}`);
 
         await supabase.from('conversations').update({
             sentiment: conversationSentiment,
             category: finalCategory,
-            metadata: { is_company: isCompany, is_fraud: isFraud, current_sentiment: messageSentiment }
+            metadata: { is_company: isCompany, is_fraud: isFraud, current_sentiment: messageSentiment, sentiment_day: todayStr() }
         }).eq('id', conversationId);
 
         if (isFraud && !existingIsFraud) {

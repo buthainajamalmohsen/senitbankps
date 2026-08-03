@@ -873,13 +873,21 @@ ${truncate(contextText, 1500)}
             return escalateToHuman(conversationId, customerPhone, pick(isComplaint ? 'negative' : 'transferGeneric', lang));
         }
 
+        // صورة حقيقية (إيصال/لقطة شاشة، ليست فويس): النموذج بيحكم على نص OCR فقط، وممكن يطلّع
+        // مشوّشاً أو ناقصاً بغض النظر عن محتوى الصورة الفعلي — فحكم NONSENSE/OFFTOPIC هون مش
+        // موثوق بما يكفي عشان نرسل رداً نصياً جامداً بدل ما موظف يشوف الصورة نفسها فعلياً.
+        // (شوهد فعلياً: صورة غير واضحة صارت تاخد رد "هذا مش من اختصاصي" بدل التصعيد المعتاد).
+        const isRealImage = isMedia && !isVoiceMessage;
+
         // رمز العبث: النموذج حكم أن الرسالة لغز/نكتة/تلاعب بلا قصد بنكي → رد متدرج بلا تصعيد
         if (/\bNONSENSE\b/.test(raw)) {
+            if (isRealImage) return escalateImageUnclear(conversationId, customerPhone, lang);
             return registerTrollStrike(conversationId, customerPhone, lang);
         }
 
         // سؤال بعيد كلياً عن خدمات البنك → رد ثابت واحد، بلا تصعيد وبلا أي محتوى حر من النموذج
         if (/\bOFFTOPIC\b/.test(raw)) {
+            if (isRealImage) return escalateImageUnclear(conversationId, customerPhone, lang);
             const offTopicMsg = pick('offTopic', lang);
             await sendBotMessage(customerPhone, offTopicMsg, conversationId);
             if (isVoiceMessage) sendBotVoiceReply(customerPhone, offTopicMsg, conversationId, lang);
