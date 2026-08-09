@@ -49,6 +49,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { useTranslation } from "react-i18next";
+import { fetchRecentMessages, computeResponseGaps, average } from "@/lib/dashboardData";
 
 // ===== Types =====
 interface TeamMember {
@@ -161,10 +162,14 @@ export function TeamManagement() {
         .from("user_roles" as any)
         .select("user_id, role");
 
-      // جلب إحصائيات المحادثات لكل موظف
-      const { data: conversations } = await supabase
-        .from("conversations" as any)
-        .select("user_id, status, sentiment, overall_score");
+      // جلب إحصائيات المحادثات لكل موظف + رسائلها (لحساب وقت أول استجابة فعلي)
+      const [{ data: conversations }, messages] = await Promise.all([
+        supabase.from("conversations" as any).select("id, user_id, status, sentiment, overall_score"),
+        fetchRecentMessages(),
+      ]);
+
+      // فجوة أول استجابة فعلية لكل محادثة (نفس منطق SLA — من أول رسالة عميل لأول رد)
+      const responseGapByConv = new Map(computeResponseGaps(messages).map(g => [g.conversationId, g.minutes]));
 
       const rolesMap: Record<string, string> = {};
       (roles || []).forEach((r: any) => {
@@ -175,10 +180,12 @@ export function TeamManagement() {
         const userConvs = (conversations || []).filter((c: any) => c.user_id === p.user_id);
         const totalConversations = userConvs.length;
 
-        // حساب وقت الاستجابة (بيانات افتراضية واقعية لأن الحقل غير موجود بالداتابيز حالياً)
-        const avgResponseTime = totalConversations > 0
-          ? `${(2 + Math.random() * 2).toFixed(1)} min`
-          : "—";
+        // وقت الاستجابة الحقيقي من فروقات الرسائل الفعلية (آخر 30 يوماً — نطاق fetchRecentMessages)
+        const responseMinutes = userConvs
+          .map((c: any) => responseGapByConv.get(c.id))
+          .filter((m: number | undefined): m is number => m !== undefined);
+        const avgMinutes = average(responseMinutes);
+        const avgResponseTime = avgMinutes !== null ? `${avgMinutes.toFixed(1)} min` : "—";
 
         const scores = userConvs.filter((c: any) => c.overall_score).map((c: any) => parseFloat(c.overall_score));
 

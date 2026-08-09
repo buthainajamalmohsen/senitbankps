@@ -20,9 +20,14 @@ export function EmployeeEvaluationList() {
       (emp.department?.toLowerCase() || "").includes(searchQuery.toLowerCase())
     )
     .sort((a, b) => {
-      if (sortBy === "score") return b.overallScore - a.overallScore;
+      if (sortBy === "score") {
+        if (a.overallScore === null && b.overallScore === null) return 0;
+        if (a.overallScore === null) return 1;
+        if (b.overallScore === null) return -1;
+        return b.overallScore - a.overallScore;
+      }
       if (sortBy === "conversations") return b.totalConversations - a.totalConversations;
-      if (sortBy === "trend") return b.trend - a.trend;
+      if (sortBy === "trend") return (b.trend ?? -Infinity) - (a.trend ?? -Infinity);
       return 0;
     });
 
@@ -61,8 +66,9 @@ export function EmployeeEvaluationList() {
     );
   }
 
-  const averageScore = employees.length > 0
-    ? employees.reduce((sum, e) => sum + e.overallScore, 0) / employees.length
+  const scoredEmployees = employees.filter((e) => e.overallScore !== null);
+  const averageScore = scoredEmployees.length > 0
+    ? scoredEmployees.reduce((sum, e) => sum + (e.overallScore as number), 0) / scoredEmployees.length
     : 0;
 
   return (
@@ -116,19 +122,19 @@ export function EmployeeEvaluationList() {
         </div>
         <div className="rounded-lg border border-border bg-card p-4 text-center">
           <div className="text-2xl font-bold text-positive">
-            {employees.filter((e) => e.overallScore >= 8).length}
+            {scoredEmployees.filter((e) => (e.overallScore as number) >= 8).length}
           </div>
           <p className="text-sm text-muted-foreground">{t("eval.excellent")}</p>
         </div>
         <div className="rounded-lg border border-border bg-card p-4 text-center">
           <div className="text-2xl font-bold text-warning">
-            {employees.filter((e) => e.overallScore >= 6 && e.overallScore < 8).length}
+            {scoredEmployees.filter((e) => (e.overallScore as number) >= 6 && (e.overallScore as number) < 8).length}
           </div>
           <p className="text-sm text-muted-foreground">{t("eval.good")}</p>
         </div>
         <div className="rounded-lg border border-border bg-card p-4 text-center">
           <div className="text-2xl font-bold text-negative">
-            {employees.filter((e) => e.overallScore < 6 && e.overallScore > 0).length}
+            {scoredEmployees.filter((e) => (e.overallScore as number) < 6).length}
           </div>
           <p className="text-sm text-muted-foreground">{t("eval.needsImprovement")}</p>
         </div>

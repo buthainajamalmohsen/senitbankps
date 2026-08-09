@@ -24,15 +24,31 @@ interface EmployeeEvaluationData {
   name: string;
   avatar?: string;
   department: string;
-  overallScore: number;
+  overallScore: number | null;
   totalConversations: number;
   avgResponseTime: string;
-  trend: number;
+  trend: number | null;
   messages: MessageEvaluation[];
   isLoading?: boolean;
   aiSummary?: string;
   strengths?: string[];
   improvements?: string[];
+}
+
+const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000";
+
+async function authHeaders(): Promise<Record<string, string> | null> {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) return null;
+  return {
+    Authorization: `Bearer ${session.access_token}`,
+    'ngrok-skip-browser-warning': 'true',
+  };
+}
+
+function formatResponseTime(minutes: number | null): string {
+  if (minutes === null) return "-";
+  return `${minutes.toFixed(1)} min`;
 }
 
 export function useEmployeeEvaluations() {
@@ -46,107 +62,64 @@ export function useEmployeeEvaluations() {
       setIsLoading(true);
       setError(null);
 
-      // 1. Get active employee accounts only (role=employee, status=active)
-      //    — لا نعرض المدراء/الأدمن، ولا الحسابات المعلّقة قبل موافقة الأدمن
-      const { data: employeeRoles, error: rolesError } = await supabase
-        .from("user_roles")
-        .select("user_id")
-        .eq("role", "employee");
+      const headers = await authHeaders();
+      if (!headers) { setIsLoading(false); return; }
 
-      if (rolesError) throw rolesError;
+      // 1. لوحة كل الموظفين — السكور جاهز 0-100 من معادلة حتمية (agent_rating/ai_rating/csat/SLA/resolution)
+      const listRes = await fetch(`${API_BASE}/api/employees/performance?period=month`, { headers });
+      if (!listRes.ok) throw new Error(`Failed to fetch employees (${listRes.status})`);
+      const { employees: scorecards } = await listRes.json();
 
-      const employeeIds = (employeeRoles || []).map((r: any) => r.user_id);
+      // 2. تفاصيل كل موظف (آخر محادثاته الحقيقية بترانسكريبت كامل) بالتوازي
+      const detailed: EmployeeEvaluationData[] = await Promise.all((scorecards || []).map(async (s: any) => {
+        let recentConversations: any[] = [];
+        let avgResponseMinutes: number | null = null;
+        try {
+          const detailRes = await fetch(`${API_BASE}/api/employees/${s.employeeId}/performance?period=month`, { headers });
+          if (detailRes.ok) {
+            const detail = await detailRes.json();
+            recentConversations = detail.recentConversations || [];
+            avgResponseMinutes = detail.scorecard?.avgResponseMinutes ?? null;
+          }
+        } catch { /* نكمل بلا تفاصيل — السكور الأساسي يبقى معروض */ }
 
-      const { data: profiles, error: profilesError } = employeeIds.length
-        ? await supabase
-            .from("profiles")
-            .select("user_id, full_name, avatar_url, department")
-            .in("user_id", employeeIds)
-            .eq("status", "active")
-        : { data: [] as any[], error: null };
-
-      if (profilesError) throw profilesError;
-
-      // 2. Get ALL conversations with their messages
-      const { data: conversations, error: convsError } = await supabase
-        .from("conversations")
-        .select("*, conversation_messages(content, sender_type, sent_at)")
-        .order("created_at", { ascending: false });
-
-      if (convsError) throw convsError;
-
-      // Group conversations by user_id
-      const conversationsByUser = (conversations || []).reduce((acc, conv) => {
-        const uid = conv.user_id;
-        if (!uid) return acc;
-        if (!acc[uid]) acc[uid] = [];
-        acc[uid].push(conv);
-        return acc;
-      }, {} as Record<string, any[]>);
-
-      const realEmployees: EmployeeEvaluationData[] = (profiles || []).map((p: any) => {
-        const userConvs = conversationsByUser[p.user_id] || [];
-
-        // استخدام العمود الصحيح overall_score
-        const scores = userConvs
-          .filter(c => c.overall_score != null)
-          .map(c => Number(c.overall_score));
-
-        const avgRawScore = scores.length > 0
-          ? (scores.reduce((a, b) => a + b, 0) / scores.length)
-          : 3;
-
-        const mappedOverallScore = avgRawScore * 2; // تحويل من 5 إلى 10
-
-        // جلب آخر التوصيات من قاعدة البيانات للموظف
-        const latestConv = userConvs[0] || {};
-        const strengths = latestConv.strengths && latestConv.strengths.length > 0
-          ? latestConv.strengths
-          : ["Conversation etiquette", "Timeliness"];
-        const improvements = latestConv.improvements && latestConv.improvements.length > 0
-          ? latestConv.improvements
-          : ["Improve response speed"];
-
-        const mappedMessages = userConvs.slice(0, 10).map(c => {
+        const mappedMessages: MessageEvaluation[] = recentConversations.map((c: any) => {
           const sortedMsgs = (c.conversation_messages || []).sort((a: any, b: any) =>
             new Date(a.sent_at).getTime() - new Date(b.sent_at).getTime()
           );
+          // سكور المحادثة المعروض: تقييم مشرف حقيقي، وإلا تقييم AI، وإلا تقييم عميل — أول متاح فعلياً
+          const realRating = c.agent_rating ?? c.ai_rating ?? c.metadata?.csat_score ?? null;
 
           return {
             id: c.id,
             transcript: sortedMsgs,
-            summary: c.summary || `${c.category || 'Service'} conversation - ref #${c.id.slice(-4)}`,
-            score: Number(c.overall_score || 3 * 2), // DB stores 1-5, we show 1-10
-            sentiment: (c.sentiment || 'neutral') as any,
-            customerMessage: sortedMsgs.filter((m: any) => m.sender_type === 'customer')[0]?.content || "...",
-            employeeResponse: sortedMsgs.filter((m: any) => m.sender_type === 'employee')[0]?.content || "..."
+            summary: c.ai_rating_reason || `${c.category || 'خدمة عملاء'} — #${String(c.id).slice(-4)}`,
+            score: realRating !== null ? realRating * 2 : 0, // 1-5 → 1-10 لعرض النجوم بنفس نمط الكرت
+            sentiment: (c.metadata?.sentiment || 'neutral') as any,
+            customerMessage: sortedMsgs.find((m: any) => m.sender_type === 'customer')?.content || "",
+            employeeResponse: sortedMsgs.find((m: any) => m.sender_type !== 'customer')?.content || "",
           };
         });
 
         return {
-          id: p.user_id,
-          name: p.full_name || "Employee",
-          avatar: p.avatar_url,
-          department: p.department || "Customer service",
-          overallScore: Number(mappedOverallScore.toFixed(1)),
-          totalConversations: userConvs.length,
-          avgResponseTime: `${(2 + Math.random() * 2).toFixed(1)} min`,
-          trend: Math.round(Math.random() * 20 - 10),
+          id: s.employeeId,
+          name: s.name || "Employee",
+          department: s.department || "خدمة العملاء",
+          overallScore: s.reliable ? s.score / 10 : null,
+          totalConversations: s.totalConversations || 0,
+          avgResponseTime: formatResponseTime(avgResponseMinutes),
+          trend: s.trend,
           messages: mappedMessages,
-          aiSummary: latestConv.summary
-            ? latestConv.summary
-              .replace(/بثينة|أدهم|جمال/g, p.full_name?.split(" ")[0] || "")
-              .replace(/تعتبر/g, p.full_name?.includes("Mansour") || p.full_name?.includes("Khaled") ? "considered" : "considered")
-            : `${p.full_name?.split(" ")[0]} shows outstanding performance in managing conversations and serving customers quickly and efficiently.`,
-          strengths: strengths,
-          improvements: improvements,
-          isLoading: false
+          // ما في نص AI وصفي بهاي المرحلة — يتولّد فقط لما المدير يطلب مراجعة رسمية (generateReview)
+          aiSummary: undefined,
+          strengths: undefined,
+          improvements: undefined,
+          isLoading: false,
         };
-      });
+      }));
 
-      setEmployees(realEmployees.sort((a, b) => b.overallScore - a.overallScore));
-
-    } catch (err) {
+      setEmployees(detailed);
+    } catch (err: any) {
       console.error("Fetch Data Error:", err);
       setError("Failed to fetch staff data");
     } finally {
@@ -154,93 +127,37 @@ export function useEmployeeEvaluations() {
     }
   };
 
-  const evaluateWithAI = async (employeeId: string) => {
+  /**
+   * يولّد مراجعة أداء رسمية (draft بجدول evaluations) من السكور المحسوب حتمياً —
+   * مش تخمين LLM حر. يحتاج على الأقل الحد الأدنى من المحادثات (افتراضياً 5) وإلا يرجع خطأ واضح.
+   */
+  const generateReview = async (employeeId: string) => {
     const employee = employees.find(e => e.id === employeeId);
     if (!employee) return;
 
     try {
-      // 1. Mark as loading
       setEmployees(prev => prev.map(e => e.id === employeeId ? { ...e, isLoading: true } : e));
-      toast.info("Analyzing employee performance with AI...");
 
-      // 2. Format conversations for the API
-      const conversationsForAI = employee.messages.map(m => ({
-        id: m.id,
-        summary: m.summary,
-        sentiment: m.sentiment,
-        messages: m.transcript.map(t => ({
-          role: t.sender_type === 'customer' ? 'user' : 'assistant',
-          content: t.content
-        }))
-      }));
+      const headers = await authHeaders();
+      if (!headers) throw new Error("لا توجد جلسة نشطة");
 
-      // 3. Get session for auth
-      const { data: { session } } = await supabase.auth.getSession();
-
-      // 4. Call backend API
-      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/evaluate-conversation`, {
+      const response = await fetch(`${API_BASE}/api/employees/${employeeId}/reviews`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${session?.access_token}`
-        },
-        body: JSON.stringify({
-          employee_name: employee.name,
-          conversations: conversationsForAI
-        })
+        headers: { ...headers, 'Content-Type': 'application/json' },
       });
-
-      if (!response.ok) throw new Error("Failed to connect to the evaluation server");
-
       const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'فشل توليد المراجعة');
 
-      if (result.success && result.evaluation) {
-        const evalData = result.evaluation;
-
-        // 5. Update local state
-        setEmployees(prev => prev.map(e => {
-          if (e.id === employeeId) {
-            return {
-              ...e,
-              overallScore: evalData.overall_score,
-              aiSummary: evalData.summary,
-              strengths: evalData.strengths || e.strengths,
-              improvements: evalData.improvements || e.improvements,
-              messages: e.messages.map(m => {
-                const msgEval = evalData.message_evaluations?.find((me: any) => me.id === m.id);
-                return msgEval ? { ...m, score: msgEval.score, summary: msgEval.summary } : m;
-              }),
-              isLoading: false
-            };
-          }
-          return e;
-        }));
-
-        toast.success(`Evaluation of ${employee.name} completed successfully!`);
-
-        // 6. Optional: Sync score back to Supabase conversations
-        // This is usually done in the backend, but we do it here for total consistency
-        for (const msgEval of (evalData.message_evaluations || [])) {
-          if (msgEval.id) {
-            await (supabase
-              .from("conversations" as any)
-              .update({
-                overall_score: msgEval.score / 2, // Convert back to 5-star scale for DB
-                summary: msgEval.summary
-              } as any)
-              .eq("id", msgEval.id));
-          }
-        }
-      }
-
+      toast.success(`تم توليد مراجعة أداء رسمية لـ ${employee.name} (${result.review?.overall_score?.toFixed?.(1) ?? '-'}/10)`);
     } catch (err: any) {
-      console.error("AI Evaluation Error:", err);
-      toast.error(`Evaluation failed: ${err.message}`);
+      console.error("Review Generation Error:", err);
+      toast.error(`فشل توليد المراجعة: ${err.message}`);
+    } finally {
       setEmployees(prev => prev.map(e => e.id === employeeId ? { ...e, isLoading: false } : e));
     }
   };
 
   useEffect(() => { fetchEmployeeData(); }, [role]);
 
-  return { employees, isLoading, error, refetch: fetchEmployeeData, evaluateWithAI };
+  return { employees, isLoading, error, refetch: fetchEmployeeData, evaluateWithAI: generateReview };
 }

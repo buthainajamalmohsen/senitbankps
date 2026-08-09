@@ -4,7 +4,19 @@ const { handleEvaluation, handleSuggestReplies } = require('../controllers/whats
 const { verifyWebhook, handleIncomingMessage, sendMessage, getMedia } = require('../controllers/metaWhatsappController');
 const { requireAuth, requireRole } = require('../middleware/authMiddleware');
 const { getGlobalStats, getPeriodicReports } = require('../controllers/AnalyticsController');
+const { createReview, listReviews, updateReview } = require('../controllers/reviewController');
+const { listAllEmployeeScorecards, computeScorecardWithTrend } = require('../services/employeePerformanceService');
 const { supabase } = require('../config');
+
+const VALID_PERFORMANCE_PERIODS = ['week', 'month', 'quarter', 'all'];
+
+/** المدير/الأدمن يقدر يشوف بيانات أي موظف، الموظف يشوف بيانات نفسه بس */
+async function isSelfOrSupervisor(req, targetEmployeeId) {
+    if (targetEmployeeId === req.user.id) return true;
+    const { data: roleRow } = await supabase.from('user_roles').select('role').eq('user_id', req.user.id).maybeSingle();
+    const role = roleRow?.role || 'employee';
+    return role === 'manager' || role === 'admin';
+}
 
 // Auto Reply Settings (managers and admins only)
 router.get('/api/settings/auto-reply', requireAuth, requireRole('manager'), async (_req, res) => {
@@ -77,6 +89,52 @@ router.get('/api/media/:mediaId', requireAuth, getMedia);
 // Global Analytics (managers and admins only)
 router.get('/api/analytics', requireAuth, requireRole('manager'), getGlobalStats);
 router.get('/api/analytics/reports', requireAuth, requireRole('manager'), getPeriodicReports);
+
+// ════════════════════════════════════════════════════════════════
+//  أداء الموظفين — معادلة موزونة حتمية (CSAT + تقييم مشرف + تقييم AI + SLA + نسبة حل)
+//  مصدر الحقيقة الوحيد لأي رقم أداء يظهر بالداشبورد؛ راجع employeePerformanceService.js
+// ════════════════════════════════════════════════════════════════
+
+// لوحة أداء كل الموظفين (مدراء/آدمن فقط)
+router.get('/api/employees/performance', requireAuth, requireRole('manager'), async (req, res) => {
+    try {
+        const period = VALID_PERFORMANCE_PERIODS.includes(req.query.period) ? req.query.period : 'month';
+        const employees = await listAllEmployeeScorecards(period);
+        res.json({ employees, period });
+    } catch (error) { res.status(500).json({ error: error.message }); }
+});
+
+// أداء موظف واحد — نفسه أو مدير/آدمن. يرجع السكور المحسوب + آخر محادثاته الحقيقية
+// (بترانسكريبت كامل) لعرضها بالكرت — بدل نص/سكور وهمي.
+router.get('/api/employees/:id/performance', requireAuth, async (req, res) => {
+    try {
+        if (!(await isSelfOrSupervisor(req, req.params.id))) {
+            return res.status(403).json({ error: 'Forbidden: insufficient permissions' });
+        }
+        const period = VALID_PERFORMANCE_PERIODS.includes(req.query.period) ? req.query.period : 'month';
+        const scorecard = await computeScorecardWithTrend(req.params.id, period);
+
+        const { data: recentConversations } = await supabase
+            .from('conversations')
+            .select('id, created_at, status, category, agent_rating, ai_rating, ai_rating_reason, metadata, conversation_messages(content, sender_type, sent_at)')
+            .eq('user_id', req.params.id)
+            .gte('created_at', scorecard.periodStart)
+            .order('created_at', { ascending: false })
+            .limit(15);
+
+        res.json({ scorecard, period, recentConversations: recentConversations || [] });
+    } catch (error) { res.status(500).json({ error: error.message }); }
+});
+
+// مراجعات الأداء الرسمية الدورية (جدول evaluations)
+router.post('/api/employees/:id/reviews', requireAuth, requireRole('manager'), createReview);
+router.get('/api/employees/:id/reviews', requireAuth, async (req, res, next) => {
+    if (!(await isSelfOrSupervisor(req, req.params.id))) {
+        return res.status(403).json({ error: 'Forbidden: insufficient permissions' });
+    }
+    next();
+}, listReviews);
+router.patch('/api/reviews/:reviewId', requireAuth, requireRole('manager'), updateReview);
 
 // ── Close Period: save snapshot then archive all conversations ──
 router.post('/api/close-period', requireAuth, requireRole('manager'), async (req, res) => {

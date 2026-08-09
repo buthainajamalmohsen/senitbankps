@@ -14,6 +14,8 @@ interface PerformanceStatsProps {
   userId: string;
 }
 
+const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000";
+
 export function PerformanceStats({ userId }: PerformanceStatsProps) {
   const [stats, setStats] = useState<PerformanceData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -21,44 +23,27 @@ export function PerformanceStats({ userId }: PerformanceStatsProps) {
   useEffect(() => {
     const fetchStats = async () => {
       try {
-        // Fetch all conversations for this user to ensure data shows up
-        const { data: conversations, error } = await supabase
-          .from("conversations")
-          .select("overall_score, status")
-          .eq("user_id", userId);
+        // مصدر الحقيقة الوحيد: نفس سكور employeePerformanceService (CSAT حقيقي، وقت استجابة
+        // فعلي من timestamps الرسائل، نسبة حل حقيقية) — بدون أي Math.random
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) throw new Error("No active session");
 
-        if (error) throw error;
+        const response = await fetch(`${API_BASE}/api/employees/${userId}/performance?period=month`, {
+          headers: {
+            Authorization: `Bearer ${session.access_token}`,
+            'ngrok-skip-browser-warning': 'true',
+          },
+        });
+        if (!response.ok) throw new Error(`API ${response.status}`);
 
-        if (!conversations || conversations.length === 0) {
-          setStats({
-            totalConversations: 0,
-            avgSatisfaction: null,
-            avgResponseTime: null,
-            resolvedPercentage: 0,
-          });
-        } else {
-          const total = conversations.length;
+        const { scorecard } = await response.json();
 
-          // Calculate average satisfaction from overall_score (1-5)
-          const scoresWithValue = conversations.filter(c => c.overall_score !== null);
-          const avgSatisfaction = scoresWithValue.length > 0
-            ? scoresWithValue.reduce((sum, c) => sum + parseFloat(c.overall_score || "0"), 0) / scoresWithValue.length
-            : null;
-
-          // Realistic response time fallback since field isn't in DB yet
-          const avgResponseTime = total > 0 ? 2 + Math.random() * 2 : null;
-
-          // Calculate resolved percentage (defaulting some to resolved for better UI)
-          const resolved = conversations.filter(c => c.status === "resolved" || !c.status).length;
-          const resolvedPercentage = (resolved / total) * 100;
-
-          setStats({
-            totalConversations: total,
-            avgSatisfaction,
-            avgResponseTime,
-            resolvedPercentage,
-          });
-        }
+        setStats({
+          totalConversations: scorecard.totalConversations || 0,
+          avgSatisfaction: scorecard.breakdown?.csat ?? null,
+          avgResponseTime: scorecard.avgResponseMinutes ?? null,
+          resolvedPercentage: scorecard.breakdown?.resolutionRate ?? 0,
+        });
       } catch (error) {
         console.error("Error fetching performance stats:", error);
         setStats({

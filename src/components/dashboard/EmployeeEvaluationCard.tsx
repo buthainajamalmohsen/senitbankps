@@ -34,10 +34,10 @@ interface EmployeeEvaluationData {
   name: string;
   avatar?: string;
   department: string;
-  overallScore: number;
+  overallScore: number | null;
   totalConversations: number;
   avgResponseTime: string;
-  trend: number;
+  trend: number | null;
   messages: MessageEvaluation[];
   isLoading?: boolean;
   aiSummary?: string;
@@ -109,12 +109,14 @@ export function EmployeeEvaluationCard({ employee, onEvaluateWithAI }: EmployeeE
               <div className="flex items-center gap-8">
                 {/* Overall Score */}
                 <div className="text-center px-4">
-                  <div className={cn("text-3xl font-extrabold flex items-baseline gap-0.5 justify-center", getScoreColor(Number(employee.overallScore)))}>
-                    {employee.overallScore != null && !isNaN(Number(employee.overallScore))
-                      ? Number(employee.overallScore).toFixed(1)
-                      : "10.0"}
-                    <span className="text-sm text-muted-foreground font-medium">/10</span>
-                  </div>
+                  {employee.overallScore != null && !isNaN(Number(employee.overallScore)) ? (
+                    <div className={cn("text-3xl font-extrabold flex items-baseline gap-0.5 justify-center", getScoreColor(Number(employee.overallScore)))}>
+                      {Number(employee.overallScore).toFixed(1)}
+                      <span className="text-sm text-muted-foreground font-medium">/10</span>
+                    </div>
+                  ) : (
+                    <div className="text-lg font-bold text-muted-foreground">{t("perf.insufficientData")}</div>
+                  )}
                   <p className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground mt-1">{t("eval.card.overallRating")}</p>
                 </div>
 
@@ -131,13 +133,15 @@ export function EmployeeEvaluationCard({ employee, onEvaluateWithAI }: EmployeeE
                 </div>
 
                 <div className="flex items-center gap-3 pr-4">
-                  <div className={cn(
-                    "px-2 py-0.5 rounded-full flex items-center gap-1 text-xs font-bold",
-                    employee.trend >= 0 ? "bg-positive/10 text-positive" : "bg-negative/10 text-negative"
-                  )}>
-                    {employee.trend >= 0 ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
-                    {employee.trend >= 0 ? "+" : ""}{employee.trend}%
-                  </div>
+                  {employee.trend !== null && (
+                    <div className={cn(
+                      "px-2 py-0.5 rounded-full flex items-center gap-1 text-xs font-bold",
+                      employee.trend >= 0 ? "bg-positive/10 text-positive" : "bg-negative/10 text-negative"
+                    )}>
+                      {employee.trend >= 0 ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
+                      {employee.trend >= 0 ? "+" : ""}{employee.trend}%
+                    </div>
+                  )}
                   <ChevronDown
                     className={cn(
                       "h-5 w-5 text-muted-foreground transition-transform duration-300",

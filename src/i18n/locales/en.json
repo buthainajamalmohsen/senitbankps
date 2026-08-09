@@ -546,14 +546,15 @@
   },
   "perf": {
     "title": "Staff performance (live)",
-    "subtitle": "Ranking staff based on actual AI evaluations",
+    "subtitle": "Ranking staff by a weighted formula of CSAT, supervisor rating, AI rating and response-time compliance",
     "ratingLabel": "Aesthetic rating",
     "leaderboard": "Real leaderboard",
     "noEvals": "No completed evaluations yet",
     "ratingsCount": "{{count}} ratings",
     "aggregating": "Aggregating...",
     "avgPerformance": "Average performance",
-    "unknownEmployee": "Unknown employee"
+    "unknownEmployee": "Unknown employee",
+    "insufficientData": "Insufficient data"
   },
   "eval": {
     "title": "Evaluate staff performance",

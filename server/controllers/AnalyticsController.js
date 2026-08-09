@@ -1,20 +1,19 @@
 const { supabase } = require('../config');
+const { listAllEmployeeScorecards } = require('../services/employeePerformanceService');
 
 /**
  * جلب الإحصائيات العامة بلوحة المعلومات
  */
 const getGlobalStats = async (req, res) => {
     try {
-        // جلب المحادثات والتقييمات
+        // جلب المحادثات
         const { data: convs } = await supabase.from('conversations').select('*');
-        const { data: evals } = await supabase.from('evaluations').select('employee_id, overall_score');
 
-        console.log(`📊 [Analytics] Fetched ${convs?.length || 0} convs and ${evals?.length || 0} evals`);
+        // أداء الموظفين: نفس المصدر الموحّد اللي بتستخدمه لوحة "أداء الموظفين"
+        // (employeePerformanceService) — مش قراءة مباشرة لجدول evaluations، حتى الرقمين يتفقوا دايماً.
+        const agentScorecards = await listAllEmployeeScorecards('month');
 
-        // جلب أسماء الموظفين (Agents)
-        const { data: profiles } = await supabase.from('profiles').select('user_id, full_name');
-        console.log(`👤 [Analytics] Found ${profiles?.length || 0} profiles`);
-        const profileMap = (profiles || []).reduce((acc, p) => ({ ...acc, [p.user_id]: p.full_name }), {});
+        console.log(`📊 [Analytics] Fetched ${convs?.length || 0} convs and ${agentScorecards.length} employee scorecards`);
 
         // 1. توزيع المشاعر
         const sentiment = (convs || []).reduce((acc, c) => {
@@ -30,20 +29,14 @@ const getGlobalStats = async (req, res) => {
             return acc;
         }, {});
 
-        // 3. أداء الموظفين (متوسط الدرجات)
-        const agentSums = (evals || []).reduce((acc, e) => {
-            if (!acc[e.employee_id]) acc[e.employee_id] = { sum: 0, count: 0 };
-            acc[e.employee_id].sum += parseFloat(e.overall_score || 0);
-            acc[e.employee_id].count += 1;
-            return acc;
-        }, {});
-
-        const agentPerformance = Object.keys(agentSums).map(id => ({
-            id,
-            name: profileMap[id] || 'موظف غير معروف',
-            avgScore: Math.round((agentSums[id].sum / agentSums[id].count) * 10), // Convert 0-10 to 0-100%
-            totalEvaluations: agentSums[id].count
-        })).sort((a, b) => b.avgScore - a.avgScore);
+        // 3. أداء الموظفين (سكور 0-100 محسوب حتمياً، آخر 30 يوم)
+        const agentPerformance = agentScorecards.map(s => ({
+            id: s.employeeId,
+            name: s.name,
+            avgScore: s.score, // null لو بيانات غير كافية — الواجهة تعرض "بيانات غير كافية" بدل رقم مضلل
+            reliable: s.reliable,
+            totalConversations: s.totalConversations
+        }));
 
         res.json({
             success: true,

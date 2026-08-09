@@ -41,44 +41,27 @@ export function EmployeePerformance() {
 
   const fetchPerformance = async () => {
     try {
-      // الموظفون الفعّالون فقط (role=employee, status=active) — حتى يظهر الموظف
-      // الجديد فوراً بالقائمة (بصفر تقييمات) بدل ما يختفي لحد ما يتقيّم أول محادثة
-      const { data: employeeRoles } = await supabase
-        .from('user_roles' as any)
-        .select('user_id')
-        .eq('role', 'employee');
+      // مصدر الحقيقة الوحيد: سكور موزون حتمي (CSAT + تقييم مشرف + تقييم AI + SLA + نسبة حل)
+      // محسوب من محادثات الموظف الحقيقية على الباك اند — راجع employeePerformanceService.js
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) { setLoading(false); return; }
 
-      const employeeIds = (employeeRoles || []).map((r: any) => r.user_id);
-
-      const { data: profiles } = employeeIds.length
-        ? await supabase
-            .from('profiles' as any)
-            .select('user_id, full_name')
-            .in('user_id', employeeIds)
-            .eq('status', 'active')
-        : { data: [] as any[] };
-
-      // جلب التقييمات مباشرة من Supabase
-      const { data: evals } = await supabase
-        .from('evaluations' as any)
-        .select('employee_id, overall_score');
-
-      // حساب المتوسط لكل موظف
-      const agentSums: Record<string, { sum: number; count: number }> = {};
-      (evals || []).forEach((e: any) => {
-        if (!agentSums[e.employee_id]) agentSums[e.employee_id] = { sum: 0, count: 0 };
-        agentSums[e.employee_id].sum += parseFloat(e.overall_score || 0);
-        agentSums[e.employee_id].count += 1;
+      const url = `${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/employees/performance?period=month`;
+      const response = await fetch(url, {
+        headers: {
+          'Authorization': `Bearer ${session.access_token}`,
+          'ngrok-skip-browser-warning': 'true',
+        },
       });
+      if (!response.ok) throw new Error(`API ${response.status}`);
 
-      const mapped = (profiles || []).map((p: any) => {
-        const s = agentSums[p.user_id];
-        return {
-          name: p.full_name || t('perf.unknownEmployee'),
-          score: s ? Math.round((s.sum / s.count) * 10) : 0, // 0-10 → 0-100%
-          messages: s ? s.count : 0,
-        };
-      }).sort((a, b) => b.score - a.score);
+      const { employees } = await response.json();
+
+      const mapped = (employees || []).map((e: any) => ({
+        name: e.name || t('perf.unknownEmployee'),
+        score: e.reliable ? e.score : null, // null = بيانات غير كافية، مش صفر مضلل
+        messages: e.totalConversations || 0,
+      }));
 
       setData(mapped);
     } catch (err) {
@@ -126,7 +109,7 @@ export function EmployeePerformance() {
                   borderRadius: "8px",
                   direction: "rtl",
                 }}
-                formatter={(value: number) => [`${value}%`, t("perf.ratingLabel")]}
+                formatter={(value: number | null) => [value === null ? t("perf.insufficientData") : `${value}%`, t("perf.ratingLabel")]}
               />
               <Bar
                 dataKey="score"
@@ -163,7 +146,9 @@ export function EmployeePerformance() {
                 </div>
               </div>
               <div className="text-left">
-                <p className="text-lg font-bold text-positive">{employee.score}%</p>
+                <p className={cn("text-lg font-bold", employee.score === null ? "text-muted-foreground" : "text-positive")}>
+                  {employee.score === null ? t("perf.insufficientData") : `${employee.score}%`}
+                </p>
                 <p className="text-xs text-muted-foreground">{t("perf.avgPerformance")}</p>
               </div>
             </div>
