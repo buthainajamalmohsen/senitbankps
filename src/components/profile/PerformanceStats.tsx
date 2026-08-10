@@ -28,7 +28,8 @@ export function PerformanceStats({ userId }: PerformanceStatsProps) {
         const { data: { session } } = await supabase.auth.getSession();
         if (!session) throw new Error("No active session");
 
-        const response = await fetch(`${API_BASE}/api/employees/${userId}/performance?period=month`, {
+        // "all": بيانات المنصة تراكمية من فترة طويلة — راجع نفس التعليق بـEmployeePerformance.tsx
+        const response = await fetch(`${API_BASE}/api/employees/${userId}/performance?period=all`, {
           headers: {
             Authorization: `Bearer ${session.access_token}`,
             'ngrok-skip-browser-warning': 'true',

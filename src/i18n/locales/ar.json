@@ -554,7 +554,13 @@
     "aggregating": "جاري التجميع...",
     "avgPerformance": "متوسط الأداء",
     "unknownEmployee": "موظف غير معروف",
-    "insufficientData": "بيانات غير كافية"
+    "insufficientData": "بيانات غير كافية",
+    "period": {
+      "week": "آخر أسبوع",
+      "month": "آخر شهر",
+      "quarter": "آخر 3 أشهر",
+      "all": "كل الفترات"
+    }
   },
   "eval": {
     "title": "تقييم أداء الفريق",

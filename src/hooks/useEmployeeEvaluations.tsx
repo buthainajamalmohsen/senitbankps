@@ -36,6 +36,9 @@ interface EmployeeEvaluationData {
 }
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000";
+// "all": بيانات هاي المنصة تراكمية من فترة طويلة — تضييقها لآخر شهر بيخلي أغلب الموظفين
+// يبينوا بلا بيانات كافية رغم إنه عندهم محادثات حقيقية كتير. نفس الافتراضي بـEmployeePerformance.tsx.
+const DEFAULT_PERIOD = "all";
 
 async function authHeaders(): Promise<Record<string, string> | null> {
   const { data: { session } } = await supabase.auth.getSession();
@@ -66,7 +69,7 @@ export function useEmployeeEvaluations() {
       if (!headers) { setIsLoading(false); return; }
 
       // 1. لوحة كل الموظفين — السكور جاهز 0-100 من معادلة حتمية (agent_rating/ai_rating/csat/SLA/resolution)
-      const listRes = await fetch(`${API_BASE}/api/employees/performance?period=month`, { headers });
+      const listRes = await fetch(`${API_BASE}/api/employees/performance?period=${DEFAULT_PERIOD}`, { headers });
       if (!listRes.ok) throw new Error(`Failed to fetch employees (${listRes.status})`);
       const { employees: scorecards } = await listRes.json();
 
@@ -75,7 +78,7 @@ export function useEmployeeEvaluations() {
         let recentConversations: any[] = [];
         let avgResponseMinutes: number | null = null;
         try {
-          const detailRes = await fetch(`${API_BASE}/api/employees/${s.employeeId}/performance?period=month`, { headers });
+          const detailRes = await fetch(`${API_BASE}/api/employees/${s.employeeId}/performance?period=${DEFAULT_PERIOD}`, { headers });
           if (detailRes.ok) {
             const detail = await detailRes.json();
             recentConversations = detail.recentConversations || [];

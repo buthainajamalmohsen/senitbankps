@@ -12,6 +12,9 @@ import { Trophy, Medal, Award, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { useTranslation } from "react-i18next";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
+type Period = "week" | "month" | "quarter" | "all";
 
 const getRankIcon = (index: number) => {
   switch (index) {
@@ -34,19 +37,23 @@ export function EmployeePerformance() {
   const { t } = useTranslation();
   const [data, setData] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  // افتراضياً "كل الفترات": بيانات هاي المنصة تراكمية من فترة طويلة، وتضييق النافذة لآخر
+  // شهر بيخلي أغلب الموظفين يبينوا "بيانات غير كافية" رغم إنه عندهم عشرات المحادثات فعلياً
+  const [period, setPeriod] = useState<Period>("all");
 
   useEffect(() => {
-    fetchPerformance();
-  }, []);
+    fetchPerformance(period);
+  }, [period]);
 
-  const fetchPerformance = async () => {
+  const fetchPerformance = async (p: Period) => {
+    setLoading(true);
     try {
       // مصدر الحقيقة الوحيد: سكور موزون حتمي (CSAT + تقييم مشرف + تقييم AI + SLA + نسبة حل)
       // محسوب من محادثات الموظف الحقيقية على الباك اند — راجع employeePerformanceService.js
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) { setLoading(false); return; }
 
-      const url = `${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/employees/performance?period=month`;
+      const url = `${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/employees/performance?period=${p}`;
       const response = await fetch(url, {
         headers: {
           'Authorization': `Bearer ${session.access_token}`,
@@ -81,15 +88,30 @@ export function EmployeePerformance() {
 
   return (
     <div className="rounded-lg border border-border bg-card shadow-card">
-      <div className="border-b border-border p-5">
-        <h3 className="text-lg font-bold text-right">{t("perf.title")}</h3>
-        <p className="text-sm text-muted-foreground text-right">
-          {t("perf.subtitle")}
-        </p>
+      <div className="flex items-start justify-between gap-3 border-b border-border p-5">
+        <div>
+          <h3 className="text-lg font-bold text-right">{t("perf.title")}</h3>
+          <p className="text-sm text-muted-foreground text-right">
+            {t("perf.subtitle")}
+          </p>
+        </div>
+        <Select value={period} onValueChange={(v) => setPeriod(v as Period)}>
+          <SelectTrigger className="w-[140px] shrink-0">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="week">{t("perf.period.week")}</SelectItem>
+            <SelectItem value="month">{t("perf.period.month")}</SelectItem>
+            <SelectItem value="quarter">{t("perf.period.quarter")}</SelectItem>
+            <SelectItem value="all">{t("perf.period.all")}</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
       <div className="p-5">
-        <div className="h-[250px] w-full">
+        {/* recharts ما بيدعم RTL أصلاً — بدون dir="ltr" هون، الشجرة الأب RTL (dir على html)
+            بتخلي نص تسميات YAxis ينرسم بنفس منطقة الأعمدة فتنغطي بالـBar. */}
+        <div className="h-[250px] w-full" dir="ltr">
           <ResponsiveContainer className="notranslate" width="100%" height="100%">
             <BarChart data={data} layout="vertical" margin={{ left: 10, right: 20, top: 5, bottom: 5 }}>
               <CartesianGrid strokeDasharray="3 3" className="stroke-border" horizontal={false} />

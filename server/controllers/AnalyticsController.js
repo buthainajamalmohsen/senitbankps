@@ -11,7 +11,8 @@ const getGlobalStats = async (req, res) => {
 
         // أداء الموظفين: نفس المصدر الموحّد اللي بتستخدمه لوحة "أداء الموظفين"
         // (employeePerformanceService) — مش قراءة مباشرة لجدول evaluations، حتى الرقمين يتفقوا دايماً.
-        const agentScorecards = await listAllEmployeeScorecards('month');
+        // period='all': بيانات المنصة تراكمية من فترة طويلة (راجع EmployeePerformance.tsx)
+        const agentScorecards = await listAllEmployeeScorecards('all');
 
         console.log(`📊 [Analytics] Fetched ${convs?.length || 0} convs and ${agentScorecards.length} employee scorecards`);
 

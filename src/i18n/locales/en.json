@@ -554,7 +554,13 @@
     "aggregating": "Aggregating...",
     "avgPerformance": "Average performance",
     "unknownEmployee": "Unknown employee",
-    "insufficientData": "Insufficient data"
+    "insufficientData": "Insufficient data",
+    "period": {
+      "week": "Last week",
+      "month": "Last month",
+      "quarter": "Last quarter",
+      "all": "All time"
+    }
   },
   "eval": {
     "title": "Evaluate staff performance",
