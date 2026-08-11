@@ -449,7 +449,15 @@
       "system": "النظام",
       "appearance": "المظهر",
       "security": "الأمان",
-      "periods": "إغلاق الدورة"
+      "periods": "إغلاق الدورة",
+      "evalWeights": "أوزان التقييم"
+    },
+    "evalWeights": {
+      "title": "معادلة تقييم أداء الموظف",
+      "desc": "عدّلي وزن كل معيار بحساب سكور أداء الموظف. لازم مجموعهم يساوي 100%.",
+      "sum": "المجموع: {{value}}% (لازم يساوي 100%)",
+      "minConversations": "أدنى عدد محادثات لاعتبار السكور موثوقاً",
+      "minConversationsDesc": "تحت هالعدد، سكور الموظف يظهر \"بيانات غير كافية\" بدل رقم مضلّل."
     },
     "notifications": {
       "title": "إعدادات الإشعارات",
@@ -555,11 +563,19 @@
     "avgPerformance": "متوسط الأداء",
     "unknownEmployee": "موظف غير معروف",
     "insufficientData": "بيانات غير كافية",
+    "downloadCsv": "تنزيل التقرير (CSV)",
     "period": {
       "week": "آخر أسبوع",
       "month": "آخر شهر",
       "quarter": "آخر 3 أشهر",
       "all": "كل الفترات"
+    },
+    "facts": {
+      "totalConversations": "إجمالي المحادثات",
+      "avgCsat": "متوسط رضا العملاء",
+      "avgResponseTime": "متوسط وقت الاستجابة",
+      "resolutionRate": "نسبة الحل",
+      "noData": "لا توجد بيانات"
     }
   },
   "eval": {
@@ -583,7 +599,7 @@
       "conversation": "محادثة",
       "responseTime": "وقت الاستجابة",
       "documentedConvs": "محادثات موثّقة قابلة للتحليل",
-      "runFullEval": "إجراء تقييم شامل (Gemini AI)",
+      "runFullEval": "توليد مراجعة أداء",
       "aiInsights": "رؤى الأداء بالذكاء الاصطناعي",
       "strengths": "نقاط التميّز والأداء:",
       "improvements": "توصيات للتطوير:",
@@ -591,6 +607,39 @@
       "serviceDept": "قسم الخدمة",
       "noRecords": "لا توجد سجلات محادثات حقيقية لهذا الموظف بعد",
       "noRecordsDesc": "ستُؤرشف المحادثات هنا فور اكتمالها"
+    },
+    "reviews": {
+      "title": "المراجعات الرسمية",
+      "generate": "توليد مراجعة جديدة",
+      "refresh": "تحديث",
+      "empty": "ما في مراجعات مولّدة بعد",
+      "period": "الفترة",
+      "score": "السكور",
+      "edit": "تعديل",
+      "save": "حفظ",
+      "cancel": "إلغاء",
+      "saveSuccess": "تم تحديث المراجعة",
+      "saveFailed": "فشل تحديث المراجعة",
+      "summaryLabel": "الملخص",
+      "summaryPlaceholder": "اكتب ملخصاً مختصراً لأداء الموظف...",
+      "strengthsLabel": "نقاط القوة (كل نقطة بسطر)",
+      "improvementsLabel": "نقاط التحسين (كل نقطة بسطر)",
+      "status": {
+        "draft": "مسودة",
+        "reviewed": "تمت المراجعة",
+        "confirmed": "معتمدة"
+      },
+      "breakdown": {
+        "csat": "رضا العملاء",
+        "agentRating": "تقييم المشرف",
+        "aiRating": "تقييم الذكاء الاصطناعي",
+        "slaCompliance": "الالتزام بوقت الاستجابة",
+        "resolutionRate": "نسبة الحل"
+      }
+    },
+    "history": {
+      "title": "اتجاه الأداء الشهري",
+      "empty": "لا توجد بيانات تاريخية كافية بعد — رح تتعبّى تدريجياً مع تراكم الاستخدام الفعلي"
     }
   },
   "reports": {

@@ -116,25 +116,25 @@ export function EmployeeEvaluationList() {
       <div className="grid gap-4 sm:grid-cols-4">
         <div className="rounded-lg border border-border bg-card p-4 text-center">
           <div className="text-2xl font-bold text-primary">
-            {averageScore > 0 ? averageScore.toFixed(1) : "-"}
+            {averageScore > 0 ? `${averageScore.toFixed(1)}%` : "-"}
           </div>
           <p className="text-sm text-muted-foreground">{t("eval.avgRating")}</p>
         </div>
         <div className="rounded-lg border border-border bg-card p-4 text-center">
           <div className="text-2xl font-bold text-positive">
-            {scoredEmployees.filter((e) => (e.overallScore as number) >= 8).length}
+            {scoredEmployees.filter((e) => (e.overallScore as number) >= 80).length}
           </div>
           <p className="text-sm text-muted-foreground">{t("eval.excellent")}</p>
         </div>
         <div className="rounded-lg border border-border bg-card p-4 text-center">
           <div className="text-2xl font-bold text-warning">
-            {scoredEmployees.filter((e) => (e.overallScore as number) >= 6 && (e.overallScore as number) < 8).length}
+            {scoredEmployees.filter((e) => (e.overallScore as number) >= 60 && (e.overallScore as number) < 80).length}
           </div>
           <p className="text-sm text-muted-foreground">{t("eval.good")}</p>
         </div>
         <div className="rounded-lg border border-border bg-card p-4 text-center">
           <div className="text-2xl font-bold text-negative">
-            {scoredEmployees.filter((e) => (e.overallScore as number) < 6).length}
+            {scoredEmployees.filter((e) => (e.overallScore as number) < 60).length}
           </div>
           <p className="text-sm text-muted-foreground">{t("eval.needsImprovement")}</p>
         </div>

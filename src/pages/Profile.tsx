@@ -13,6 +13,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { AvatarUpload } from "@/components/profile/AvatarUpload";
 import { PerformanceStats } from "@/components/profile/PerformanceStats";
+import { EmployeeReviewHistory } from "@/components/dashboard/EmployeeReviewHistory";
 import {
   Dialog,
   DialogContent,
@@ -206,6 +207,9 @@ const Profile = () => {
         <div className="grid gap-6">
           {/* Performance Summary - Moved below header */}
           <PerformanceStats userId={user.id} />
+
+          {/* المراجعات الرسمية الخاصة بالمستخدم — قراءة فقط، التعديل صلاحية مدير */}
+          <EmployeeReviewHistory employeeId={user.id} readOnly />
 
           <div className="grid gap-6 md:grid-cols-2">
             {/* Personal Information */}

@@ -4,7 +4,9 @@
 
 -- conversation_id: كانت الكتابة القديمة (whatsappController.js) تحاول تخزّنه بدون
 -- ما يكون معرّف بأي migration سابقة — عمود كامن ناقص.
-ALTER TABLE public.evaluations ADD COLUMN IF NOT EXISTS conversation_id UUID REFERENCES public.conversations(id);
+-- ملاحظة: conversations.id من نوع TEXT وليس UUID رغم أن قيمه بصيغة UUID (نفس ملاحظة
+-- migration 20260727130000_add_notification_conversation_id.sql) — لازم نطابقه بنفس النوع.
+ALTER TABLE public.evaluations ADD COLUMN IF NOT EXISTS conversation_id TEXT REFERENCES public.conversations(id);
 
 -- فترة المراجعة (بدل ما تبقى مربوطة فقط بلحظة الإنشاء created_at)
 ALTER TABLE public.evaluations ADD COLUMN IF NOT EXISTS period_start DATE;

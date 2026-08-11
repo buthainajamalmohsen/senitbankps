@@ -61,6 +61,16 @@ async function syncBankWebsite() {
   }
 }
 
+// ── تنبيهات تراجع أداء الموظفين (يومياً) — انظر services/performanceAlertService ──
+async function checkPerformanceAlerts() {
+  try {
+    const { checkPerformanceAlerts: run } = require('./services/performanceAlertService');
+    await run();
+  } catch (e) {
+    console.error('[Performance Alerts Error]:', e.message);
+  }
+}
+
 function scheduleMidnightCron() {
   // منتصف الليل بتوقيت فلسطين — السيرفر (Render) يعمل بتوقيت UTC، فحساب "منتصف الليل"
   // بـ new Date().setHours(0,0,0,0) كان يستخدم توقيت السيرفر لا توقيت فلسطين، فيرسل الملخص
@@ -72,8 +82,10 @@ function scheduleMidnightCron() {
   setTimeout(() => {
     generateDailySummary();
     syncBankWebsite();
+    checkPerformanceAlerts();
     setInterval(generateDailySummary, 24 * 60 * 60 * 1000);
     setInterval(syncBankWebsite, 24 * 60 * 60 * 1000);
+    setInterval(checkPerformanceAlerts, 24 * 60 * 60 * 1000);
   }, msUntilMidnight);
 
   // تشغيلة أولى بعد دقيقة من الإقلاع لتعبئة/تحديث محتوى الموقع

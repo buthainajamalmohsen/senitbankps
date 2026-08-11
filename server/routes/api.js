@@ -5,7 +5,7 @@ const { verifyWebhook, handleIncomingMessage, sendMessage, getMedia } = require(
 const { requireAuth, requireRole } = require('../middleware/authMiddleware');
 const { getGlobalStats, getPeriodicReports } = require('../controllers/AnalyticsController');
 const { createReview, listReviews, updateReview } = require('../controllers/reviewController');
-const { listAllEmployeeScorecards, computeScorecardWithTrend } = require('../services/employeePerformanceService');
+const { listAllEmployeeScorecards, computeScorecardWithTrend, computeTeamSummary, computeScoreHistory, getSampleConversations, getWeights } = require('../services/employeePerformanceService');
 const { supabase } = require('../config');
 
 const VALID_PERFORMANCE_PERIODS = ['week', 'month', 'quarter', 'all'];
@@ -17,6 +17,47 @@ async function isSelfOrSupervisor(req, targetEmployeeId) {
     const role = roleRow?.role || 'employee';
     return role === 'manager' || role === 'admin';
 }
+
+// أوزان معادلة تقييم أداء الموظف (مدراء/آدمن فقط) — راجع employeePerformanceService.js
+const WEIGHT_FIELDS = ['csat', 'agent_rating', 'ai_rating', 'sla_compliance', 'resolution_rate'];
+
+router.get('/api/settings/employee-weights', requireAuth, requireRole('manager'), async (_req, res) => {
+    try {
+        res.json({ weights: await getWeights() });
+    } catch (error) { res.status(500).json({ error: error.message }); }
+});
+
+router.post('/api/settings/employee-weights', requireAuth, requireRole('manager'), async (req, res) => {
+    try {
+        const body = req.body || {};
+        const values = WEIGHT_FIELDS.map(k => Number(body[k]));
+        if (values.some(n => !Number.isFinite(n) || n < 0)) {
+            return res.status(400).json({ error: 'كل الأوزان لازم تكون أرقام موجبة' });
+        }
+        const sum = values.reduce((a, b) => a + b, 0);
+        if (Math.abs(sum - 1) > 0.02) {
+            return res.status(400).json({ error: `مجموع الأوزان لازم يساوي 100% (الحالي: ${Math.round(sum * 100)}%)` });
+        }
+        const minConversations = Number(body.min_conversations);
+        if (!Number.isInteger(minConversations) || minConversations < 1) {
+            return res.status(400).json({ error: 'أدنى عدد محادثات لازم يكون رقم صحيح 1 فأكثر' });
+        }
+
+        const value = {
+            csat: values[0], agent_rating: values[1], ai_rating: values[2],
+            sla_compliance: values[3], resolution_rate: values[4],
+            min_conversations: minConversations
+        };
+
+        const { data: existing } = await supabase.from('system_settings').select('key').eq('key', 'employee_evaluation_weights').maybeSingle();
+        if (existing) {
+            await supabase.from('system_settings').update({ value }).eq('key', 'employee_evaluation_weights');
+        } else {
+            await supabase.from('system_settings').insert({ key: 'employee_evaluation_weights', value, description: 'أوزان معادلة تقييم أداء الموظف' });
+        }
+        res.json({ success: true, weights: value });
+    } catch (error) { res.status(500).json({ error: error.message }); }
+});
 
 // Auto Reply Settings (managers and admins only)
 router.get('/api/settings/auto-reply', requireAuth, requireRole('manager'), async (_req, res) => {
@@ -104,6 +145,15 @@ router.get('/api/employees/performance', requireAuth, requireRole('manager'), as
     } catch (error) { res.status(500).json({ error: error.message }); }
 });
 
+// حقائق مجمّعة لكامل الفريق (إجمالي محادثات، متوسط رضا عملاء حقيقي، وقت استجابة، نسبة حل) — مدراء/آدمن فقط
+router.get('/api/employees/performance/summary', requireAuth, requireRole('manager'), async (req, res) => {
+    try {
+        const period = VALID_PERFORMANCE_PERIODS.includes(req.query.period) ? req.query.period : 'month';
+        const summary = await computeTeamSummary(period);
+        res.json({ summary, period });
+    } catch (error) { res.status(500).json({ error: error.message }); }
+});
+
 // أداء موظف واحد — نفسه أو مدير/آدمن. يرجع السكور المحسوب + آخر محادثاته الحقيقية
 // (بترانسكريبت كامل) لعرضها بالكرت — بدل نص/سكور وهمي.
 router.get('/api/employees/:id/performance', requireAuth, async (req, res) => {
@@ -113,16 +163,21 @@ router.get('/api/employees/:id/performance', requireAuth, async (req, res) => {
         }
         const period = VALID_PERFORMANCE_PERIODS.includes(req.query.period) ? req.query.period : 'month';
         const scorecard = await computeScorecardWithTrend(req.params.id, period);
+        const recentConversations = await getSampleConversations(req.params.id, new Date(scorecard.periodStart));
 
-        const { data: recentConversations } = await supabase
-            .from('conversations')
-            .select('id, created_at, status, category, agent_rating, ai_rating, ai_rating_reason, metadata, conversation_messages(content, sender_type, sent_at)')
-            .eq('user_id', req.params.id)
-            .gte('created_at', scorecard.periodStart)
-            .order('created_at', { ascending: false })
-            .limit(15);
+        res.json({ scorecard, period, recentConversations });
+    } catch (error) { res.status(500).json({ error: error.message }); }
+});
 
-        res.json({ scorecard, period, recentConversations: recentConversations || [] });
+// سلسلة زمنية أسبوعية لسكور موظف (للرسم البياني بكرت الموظف) — نفسه أو مدير/آدمن
+router.get('/api/employees/:id/performance/history', requireAuth, async (req, res) => {
+    try {
+        if (!(await isSelfOrSupervisor(req, req.params.id))) {
+            return res.status(403).json({ error: 'Forbidden: insufficient permissions' });
+        }
+        const points = Math.min(Math.max(parseInt(req.query.points, 10) || 6, 2), 12);
+        const history = await computeScoreHistory(req.params.id, points);
+        res.json({ history });
     } catch (error) { res.status(500).json({ error: error.message }); }
 });
 

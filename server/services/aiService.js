@@ -604,6 +604,80 @@ ${fullTranscript}
 }
 
 /**
+ * يبني نصاً وصفياً (ملخص + نقاط قوة/تحسين) لمراجعة أداء رسمية، مبني حصراً على السكور
+ * المحسوب حتمياً (scorecard) وعيّنة محادثات حقيقية — لا يُطلب من الموديل درجة رقمية إطلاقاً
+ * (السكور مثبّت مسبقاً بمعادلة employeePerformanceService)، فقط صياغة نص يعكس الأرقام الفعلية.
+ * يُستدعى من reviewController.createReview؛ فشله لا يوقف إنشاء المراجعة (نص فاضٍ بدل استثناء).
+ */
+async function generateReviewNarrative(employeeName, scorecard, sampleConversations = []) {
+    try {
+        const b = scorecard.breakdown || {};
+        const fmt = (v, suffix = '') => (v === null || v === undefined) ? 'غير متوفر' : `${Number(v).toFixed(1)}${suffix}`;
+
+        const metricsBlock = [
+            `عدد المحادثات بالفترة: ${scorecard.totalConversations}`,
+            `متوسط رضا العملاء (CSAT من 5): ${fmt(b.csat)}`,
+            `متوسط تقييم المشرف (من 5): ${fmt(b.agentRating)}`,
+            `متوسط تقييم الذكاء الاصطناعي لكل محادثة (من 5): ${fmt(b.aiRating)}`,
+            `نسبة الالتزام بوقت الاستجابة: ${fmt(b.slaCompliance, '%')}`,
+            `نسبة حل المحادثات: ${fmt(b.resolutionRate, '%')}`,
+            `متوسط وقت أول استجابة: ${fmt(scorecard.avgResponseMinutes, ' دقيقة')}`,
+        ].join('\n');
+
+        let transcriptsBlock = '';
+        sampleConversations.slice(0, 8).forEach((conv, i) => {
+            transcriptsBlock += `\n--- محادثة ${i + 1} (${conv.category || 'عام'}) ---\n`;
+            (conv.conversation_messages || []).slice(0, 12).forEach(m => {
+                transcriptsBlock += `${m.sender_type === 'customer' ? 'العميل' : 'الموظف'}: ${m.content}\n`;
+            });
+        });
+
+        const prompt = `أنت مساعد يكتب مراجعة أداء موجزة لموظف خدمة عملاء ببنك، بالاعتماد حصراً على الأرقام والمحادثات المعطاة أدناه — لا تخترع معلومات غير موجودة فيها، ولا تعطِ درجة رقمية أو تقييماً من 10 (السكور محسوب ومثبّت مسبقاً خارج هذا النص).
+
+اسم الموظف: ${employeeName}
+
+الأرقام الفعلية للفترة:
+${metricsBlock}
+
+عيّنة من محادثات حقيقية للموظف:
+${transcriptsBlock || '(لا توجد نصوص محادثات كافية بهذه الفترة)'}
+
+اكتب:
+1. summary: ملخص أداء مختصر (جملتان-ثلاث) يعكس الأرقام أعلاه فعلياً، بدون أي درجة رقمية بداخله.
+2. strengths: نقطتان-أربع نقاط قوة قصيرة مبنية على الأرقام أو المحادثات فقط.
+3. improvements: نقطتان-أربع نقاط للتحسين — إن كانت كل الأرقام ممتازة اكتب توصية عامة للحفاظ على المستوى بدل اختلاق مشكلة غير موجودة.
+
+أجب بصيغة JSON فقط بدون أي نص إضافي: {"summary": "...", "strengths": ["...", "..."], "improvements": ["...", "..."]}`;
+
+        const content = await generateRawCompletion(prompt);
+        const jsonMatch = (content || '').match(/\{[\s\S]*\}/);
+        if (!jsonMatch) return null;
+
+        // النماذج المجانية أحياناً تسرّب أحرف من لغات تانية (صيني/فيتنامي/كيريلي...) داخل
+        // النص العربي — نفس التسرّب اللي ردود البوت بتتعرّضله، فنستخدم نفس المنظّف المجرّب.
+        const { cleanArabicReply } = require('./botService');
+        // cleanArabicReply بتشيل كلمة لاتينية شاردة وحدة بين حرفين عربيين، بس أحياناً بيتسرّب
+        // أكتر من كلمة متتالية (مثال حقيقي: "بشكل piu sau لتقديم") — تغطية إضافية هون بس.
+        const stripResidualLatinNoise = (s) => s.replace(/(?<=[؀-ۿ])(?:\s+[A-Za-z]{1,20}){1,4}\s+(?=[؀-ۿ])/g, ' ');
+        const clean = (s) => stripResidualLatinNoise(cleanArabicReply(s)).replace(/\s{2,}/g, ' ').trim();
+
+        const parsed = JSON.parse(jsonMatch[0]);
+        return {
+            summary: clean((parsed.summary || '').toString()).slice(0, 1000),
+            strengths: Array.isArray(parsed.strengths)
+                ? parsed.strengths.slice(0, 6).map(s => clean(String(s))).filter(Boolean)
+                : [],
+            improvements: Array.isArray(parsed.improvements)
+                ? parsed.improvements.slice(0, 6).map(s => clean(String(s))).filter(Boolean)
+                : [],
+        };
+    } catch (error) {
+        console.error('❌ [Review Narrative] generation failed:', error.message);
+        return null;
+    }
+}
+
+/**
  * توليد وإرسال رد آلي للعميل في حالة الشكاوى وعدم رد الموظف
  */
 async function generateAutoReply(conversationId, customerPhone) {
@@ -724,6 +798,7 @@ async function sendBotEscalationNotification(conversationId, customerPhone) {
 module.exports = {
     processMessageWithAI,
     evaluatePerformance,
+    generateReviewNarrative,
     generateSuggestedReplies,
     generateAutoReply,
     generateRawCompletion,

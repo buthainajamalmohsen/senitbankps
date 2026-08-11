@@ -108,7 +108,9 @@ export function useEmployeeEvaluations() {
           id: s.employeeId,
           name: s.name || "Employee",
           department: s.department || "خدمة العملاء",
-          overallScore: s.reliable ? s.score / 10 : null,
+          // 0-100 نفس مقياس صفحة "أداء الموظفين" — بدون هيك كان نفس الرقم يظهر 93% بصفحة
+          // وبصيغة 9.3/10 بهاي الصفحة، فيبين وكأنه رقمين مختلفين رغم إنه نفس القيمة بالضبط.
+          overallScore: s.reliable ? s.score : null,
           totalConversations: s.totalConversations || 0,
           avgResponseTime: formatResponseTime(avgResponseMinutes),
           trend: s.trend,
@@ -147,6 +149,9 @@ export function useEmployeeEvaluations() {
       const response = await fetch(`${API_BASE}/api/employees/${employeeId}/reviews`, {
         method: 'POST',
         headers: { ...headers, 'Content-Type': 'application/json' },
+        // نفس الفترة المعروضة بالشاشة (DEFAULT_PERIOD) — بدون هذا كان الباك اند يفترض
+        // آخر 30 يوم بس فيفشل التوليد لموظفين بياناتهم أقدم رغم ظهور سكورهم بالشاشة
+        body: JSON.stringify({ period: DEFAULT_PERIOD }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'فشل توليد المراجعة');

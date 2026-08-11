@@ -12,6 +12,8 @@ import { ChevronDown, Star, MessageSquare, TrendingUp, TrendingDown, Sparkles, L
 import { cn } from "@/lib/utils";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
+import { EmployeeReviewHistory } from "./EmployeeReviewHistory";
+import { EmployeeScoreHistoryChart } from "./EmployeeScoreHistoryChart";
 
 interface ChatMessage {
   content: string;
@@ -110,9 +112,11 @@ export function EmployeeEvaluationCard({ employee, onEvaluateWithAI }: EmployeeE
                 {/* Overall Score */}
                 <div className="text-center px-4">
                   {employee.overallScore != null && !isNaN(Number(employee.overallScore)) ? (
-                    <div className={cn("text-3xl font-extrabold flex items-baseline gap-0.5 justify-center", getScoreColor(Number(employee.overallScore)))}>
-                      {Number(employee.overallScore).toFixed(1)}
-                      <span className="text-sm text-muted-foreground font-medium">/10</span>
+                    // getScoreColor مبني على مقياس 0-10 (نفس المستخدم لسكور كل محادثة بالأسفل) —
+                    // overallScore هون 0-100 (نفس مقياس صفحة "أداء الموظفين")، فنقسمه على 10 هون بس لتحديد اللون
+                    <div className={cn("text-3xl font-extrabold flex items-baseline gap-0.5 justify-center", getScoreColor(Number(employee.overallScore) / 10))}>
+                      {Math.round(Number(employee.overallScore))}
+                      <span className="text-sm text-muted-foreground font-medium">%</span>
                     </div>
                   ) : (
                     <div className="text-lg font-bold text-muted-foreground">{t("perf.insufficientData")}</div>
@@ -227,6 +231,11 @@ export function EmployeeEvaluationCard({ employee, onEvaluateWithAI }: EmployeeE
                   </div>
                 </div>
               )}
+
+              {/* سجل المراجعات الرسمية — draft/reviewed/confirmed، قابلة للتعديل والاعتماد */}
+              <EmployeeScoreHistoryChart employeeId={employee.id} />
+
+              <EmployeeReviewHistory employeeId={employee.id} refreshSignal={employee.isLoading} />
 
               {/* Messages / Conversations */}
               {(employee?.messages?.length || 0) > 0 ? (

@@ -15,6 +15,7 @@ import {
   ArchiveX,
   AlertTriangle,
   History,
+  SlidersHorizontal,
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
@@ -33,6 +34,7 @@ import {
 import { Slider } from "@/components/ui/slider";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
 import { useTranslation } from "react-i18next";
 
 // مفاتيح الإعدادات في system_settings
@@ -84,9 +86,32 @@ const defaultSettings: DashboardSettings = {
   },
 };
 
+// أوزان معادلة تقييم أداء الموظف — راجع server/services/employeePerformanceService.js
+interface EvalWeights {
+  csat: number;
+  agent_rating: number;
+  ai_rating: number;
+  sla_compliance: number;
+  resolution_rate: number;
+  min_conversations: number;
+}
+
+const defaultEvalWeights: EvalWeights = {
+  csat: 0.35, agent_rating: 0.25, ai_rating: 0.15, sla_compliance: 0.15, resolution_rate: 0.10, min_conversations: 5
+};
+
+const WEIGHT_FIELDS: { key: keyof Omit<EvalWeights, "min_conversations">; labelKey: string }[] = [
+  { key: "csat", labelKey: "eval.reviews.breakdown.csat" },
+  { key: "agent_rating", labelKey: "eval.reviews.breakdown.agentRating" },
+  { key: "ai_rating", labelKey: "eval.reviews.breakdown.aiRating" },
+  { key: "sla_compliance", labelKey: "eval.reviews.breakdown.slaCompliance" },
+  { key: "resolution_rate", labelKey: "eval.reviews.breakdown.resolutionRate" },
+];
+
 export function SettingsPage() {
   const { toast } = useToast();
   const { t } = useTranslation();
+  const { role } = useAuth();
   const [settings, setSettings] = useState<DashboardSettings>(defaultSettings);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -95,6 +120,55 @@ export function SettingsPage() {
   const [closingPeriod, setClosingPeriod] = useState(false);
   const [snapshots, setSnapshots] = useState<any[]>([]);
   const [loadingSnapshots, setLoadingSnapshots] = useState(false);
+  const [evalWeights, setEvalWeights] = useState<EvalWeights>(defaultEvalWeights);
+  const [loadingWeights, setLoadingWeights] = useState(true);
+  const [savingWeights, setSavingWeights] = useState(false);
+
+  const canManageWeights = role === "manager" || role === "admin";
+  const weightsSum = WEIGHT_FIELDS.reduce((s, f) => s + (evalWeights[f.key] || 0), 0);
+  const weightsSumOk = Math.abs(weightsSum - 1) <= 0.02;
+
+  const fetchEvalWeights = async () => {
+    setLoadingWeights(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+      const res = await fetch(`${API_URL}/api/settings/employee-weights`, {
+        headers: { Authorization: `Bearer ${session?.access_token}` }
+      });
+      if (res.ok) {
+        const { weights } = await res.json();
+        setEvalWeights({ ...defaultEvalWeights, ...weights });
+      }
+    } catch (e) { console.error(e); }
+    finally { setLoadingWeights(false); }
+  };
+
+  useEffect(() => { if (canManageWeights) fetchEvalWeights(); }, [canManageWeights]);
+
+  const updateWeight = (key: keyof EvalWeights, value: number) =>
+    setEvalWeights((prev) => ({ ...prev, [key]: value }));
+
+  const handleSaveWeights = async () => {
+    if (!weightsSumOk) return;
+    setSavingWeights(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+      const res = await fetch(`${API_URL}/api/settings/employee-weights`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session?.access_token}` },
+        body: JSON.stringify(evalWeights),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      toast({ title: t("settings.toastSaved"), description: t("settings.toastSavedDesc") });
+    } catch (e: any) {
+      toast({ title: t("settings.toastError"), description: e.message || t("settings.toastSaveFailed"), variant: "destructive" });
+    } finally {
+      setSavingWeights(false);
+    }
+  };
 
   const fetchSnapshots = async () => {
     setLoadingSnapshots(true);
@@ -240,6 +314,12 @@ export function SettingsPage() {
             <ArchiveX className="h-4 w-4" />
             {t("settings.tabs.periods")}
           </TabsTrigger>
+          {canManageWeights && (
+            <TabsTrigger value="evalWeights" className="gap-2">
+              <SlidersHorizontal className="h-4 w-4" />
+              {t("settings.tabs.evalWeights")}
+            </TabsTrigger>
+          )}
         </TabsList>
 
         {/* ─── Notifications ─── */}
@@ -603,6 +683,68 @@ export function SettingsPage() {
             </CardContent>
           </Card>
         </TabsContent>
+
+        {/* ─── أوزان تقييم أداء الموظف ─── */}
+        {canManageWeights && (
+          <TabsContent value="evalWeights" className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <SlidersHorizontal className="h-5 w-5" />
+                  {t("settings.evalWeights.title")}
+                </CardTitle>
+                <CardDescription>{t("settings.evalWeights.desc")}</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                {loadingWeights ? (
+                  <div className="flex justify-center py-8">
+                    <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                  </div>
+                ) : (
+                  <>
+                    {WEIGHT_FIELDS.map(({ key, labelKey }) => (
+                      <div key={key} className="space-y-2">
+                        <div className="flex items-center justify-between text-sm">
+                          <Label>{t(labelKey)}</Label>
+                          <span className="font-bold">{Math.round(evalWeights[key] * 100)}%</span>
+                        </div>
+                        <Slider
+                          value={[Math.round(evalWeights[key] * 100)]}
+                          onValueChange={([v]) => updateWeight(key, v / 100)}
+                          max={100}
+                          step={1}
+                        />
+                      </div>
+                    ))}
+
+                    <p className={weightsSumOk ? "text-sm font-bold text-positive" : "text-sm font-bold text-destructive"}>
+                      {t("settings.evalWeights.sum", { value: Math.round(weightsSum * 100) })}
+                    </p>
+
+                    <Separator />
+
+                    <div className="space-y-2">
+                      <Label>{t("settings.evalWeights.minConversations")}</Label>
+                      <Input
+                        type="number"
+                        min={1}
+                        value={evalWeights.min_conversations}
+                        onChange={(e) => updateWeight("min_conversations", Math.max(1, parseInt(e.target.value, 10) || 1))}
+                        className="max-w-[160px]"
+                      />
+                      <p className="text-xs text-muted-foreground">{t("settings.evalWeights.minConversationsDesc")}</p>
+                    </div>
+
+                    <Button onClick={handleSaveWeights} disabled={!weightsSumOk || savingWeights} className="gap-2">
+                      {savingWeights ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                      {t("settings.save")}
+                    </Button>
+                  </>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+        )}
       </Tabs>
 
       {/* ─── Save Button ─── */}

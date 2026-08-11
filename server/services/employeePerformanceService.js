@@ -17,14 +17,33 @@ const DEFAULT_WEIGHTS = {
     min_conversations: 5
 };
 
+// كاش قصير بالذاكرة للأوزان وعتبة SLA — computeScorecard بينادي عليهم بكل استدعاء، ولوحة
+// أداء الموظفين بتحسب سكور 7 موظفين × فترتين (حالية/سابقة) = 14 استدعاء بنفس الطلب،
+// فبدون كاش كنا نعمل 14+ رحلة DB لإعدادات ما بتتغيّر إلا نادراً. TTL قصير (30 ثانية) حتى
+// لا يتأخر ظهور تعديل حقيقي للأوزان من صفحة الإعدادات أكتر من هيك.
+const SETTINGS_CACHE_TTL_MS = 30_000;
+let weightsCache = null;
+let slaCache = null;
+
 async function getWeights() {
-    return getSystemSetting('employee_evaluation_weights', DEFAULT_WEIGHTS);
+    if (weightsCache && Date.now() - weightsCache.at < SETTINGS_CACHE_TTL_MS) return weightsCache.value;
+    const value = await getSystemSetting('employee_evaluation_weights', DEFAULT_WEIGHTS);
+    weightsCache = { value, at: Date.now() };
+    return value;
+}
+
+/** يُستدعى بعد حفظ أوزان جديدة من واجهة الإعدادات حتى ينعكس التغيير فوراً بدل انتظار TTL */
+function invalidateWeightsCache() {
+    weightsCache = null;
 }
 
 async function getSlaWarnMinutes() {
+    if (slaCache && Date.now() - slaCache.at < SETTINGS_CACHE_TTL_MS) return slaCache.value;
     const settings = await getSystemSetting('sla_settings', { warn_minutes: 5, critical_minutes: 15 });
     const warn = Number(settings.warn_minutes);
-    return warn > 0 ? warn : 5;
+    const value = warn > 0 ? warn : 5;
+    slaCache = { value, at: Date.now() };
+    return value;
 }
 
 function average(values) {
@@ -76,6 +95,41 @@ async function fetchEmployeeConversations(employeeId, start, end) {
     return data || [];
 }
 
+/** عيّنة محادثات حقيقية بترانسكريبت كامل — لعرض تفاصيل الكرت أو لتغذية نص AI الوصفي بمراجعة رسمية */
+async function getSampleConversations(employeeId, start, limit = 15) {
+    const { data, error } = await supabase
+        .from('conversations')
+        .select('id, created_at, status, category, agent_rating, ai_rating, ai_rating_reason, metadata, conversation_messages(content, sender_type, sent_at)')
+        .eq('user_id', employeeId)
+        .gte('created_at', start.toISOString())
+        .order('created_at', { ascending: false })
+        .limit(limit);
+    if (error) throw error;
+    return data || [];
+}
+
+/** الأرقام الخام (متوسطات/نسب) من قائمة محادثات — يشترك فيها سكور موظف واحد وملخّص الفريق الكامل */
+function aggregateMetrics(conversations, warnMinutes) {
+    const total = conversations.length;
+
+    const csatAvg = average(conversations.map(c => c.metadata?.csat_score).filter(v => typeof v === 'number' && v >= 1 && v <= 5));
+    const agentRatingAvg = average(conversations.map(c => c.agent_rating).filter(v => typeof v === 'number'));
+    const aiRatingAvg = average(conversations.map(c => c.ai_rating).filter(v => typeof v === 'number'));
+
+    const responseMinutesList = conversations
+        .map(c => firstResponseMinutes(c.conversation_messages))
+        .filter(v => v !== null);
+    const avgResponseMinutes = average(responseMinutesList);
+    const slaCompliance = responseMinutesList.length
+        ? (responseMinutesList.filter(m => m <= warnMinutes).length / responseMinutesList.length) * 100
+        : null;
+
+    const resolvedCount = conversations.filter(c => c.status === 'resolved').length;
+    const resolutionRate = total ? (resolvedCount / total) * 100 : null;
+
+    return { total, csatAvg, agentRatingAvg, aiRatingAvg, avgResponseMinutes, slaCompliance, resolutionRate };
+}
+
 /**
  * يحسب سكور موظف واحد لفترة زمنية محددة.
  * كل معيار ناقص (مثلاً ولا محادثة عليها agent_rating) يُستبعد من المعادلة وتُعاد
@@ -99,20 +153,7 @@ async function computeScorecard(employeeId, start, end) {
         };
     }
 
-    const csatAvg = average(conversations.map(c => c.metadata?.csat_score).filter(v => typeof v === 'number' && v >= 1 && v <= 5));
-    const agentRatingAvg = average(conversations.map(c => c.agent_rating).filter(v => typeof v === 'number'));
-    const aiRatingAvg = average(conversations.map(c => c.ai_rating).filter(v => typeof v === 'number'));
-
-    const responseMinutesList = conversations
-        .map(c => firstResponseMinutes(c.conversation_messages))
-        .filter(v => v !== null);
-    const avgResponseMinutes = average(responseMinutesList);
-    const slaCompliance = responseMinutesList.length
-        ? (responseMinutesList.filter(m => m <= warnMinutes).length / responseMinutesList.length) * 100
-        : null;
-
-    const resolvedCount = conversations.filter(c => c.status === 'resolved').length;
-    const resolutionRate = (resolvedCount / total) * 100;
+    const { csatAvg, agentRatingAvg, aiRatingAvg, avgResponseMinutes, slaCompliance, resolutionRate } = aggregateMetrics(conversations, warnMinutes);
 
     const components = [
         { value: csatAvg !== null ? csatAvg * 20 : null, weight: Number(weights.csat) || 0 },
@@ -156,6 +197,72 @@ async function computeScorecardWithTrend(employeeId, period = 'month') {
     const trend = (current.reliable && previous?.reliable) ? current.score - previous.score : null;
 
     return { ...current, trend, periodStart: start.toISOString(), periodEnd: end.toISOString() };
+}
+
+/**
+ * سلسلة زمنية لسكور موظف عبر نوافذ شهرية متتالية (30 يوم لكل نقطة، للرسم البياني بكرت
+ * الموظف). نوافذ شهرية لا أسبوعية عمداً: بيانات المنصة الحالية مستوردة دفعة وحدة بتاريخ
+ * واحد تقريباً (مش استخدام يومي عضوي متدرّج)، فنافذة أسبوعية ضيقة كانت تطلع كلها فاضية.
+ * كل نقطة سكور مستقل محسوب بنفس معادلة computeScorecard — null لو الشهر دون بيانات كافية.
+ */
+async function computeScoreHistory(employeeId, points = 6) {
+    const now = new Date();
+    const DAYS = 30;
+
+    const windows = [];
+    for (let i = points - 1; i >= 0; i--) {
+        const end = new Date(now.getTime() - i * DAYS * 24 * 60 * 60 * 1000);
+        const start = new Date(end.getTime() - DAYS * 24 * 60 * 60 * 1000);
+        windows.push({ start, end });
+    }
+
+    return Promise.all(windows.map(async ({ start, end }) => {
+        const sc = await computeScorecard(employeeId, start, end);
+        return {
+            periodEnd: end.toISOString().slice(0, 10),
+            score: sc.reliable ? sc.score : null,
+            totalConversations: sc.totalConversations
+        };
+    }));
+}
+
+/**
+ * ملخّص حقائق لكامل الفريق: يجمع محادثات كل الموظفين الفعّالين بنداء واحد ويحسب أرقاماً
+ * حقيقية مجمّعة (مش متوسط لمتوسطات الموظفين — فرق مهم لو أحد الموظفين حجم محادثاته أكبر بكتير).
+ */
+async function computeTeamSummary(period = 'month') {
+    const employees = await getActiveEmployees();
+    const employeeIds = employees.map(e => e.user_id);
+
+    if (!employeeIds.length) {
+        return { totalConversations: 0, employeeCount: 0, csat: null, agentRating: null, aiRating: null, avgResponseMinutes: null, slaCompliance: null, resolutionRate: null };
+    }
+
+    const { start, end } = periodRange(period);
+    const [warnMinutes] = await Promise.all([getSlaWarnMinutes()]);
+
+    let query = supabase
+        .from('conversations')
+        .select('id, status, agent_rating, ai_rating, metadata, conversation_messages(sender_type, sent_at)')
+        .in('user_id', employeeIds)
+        .gte('created_at', start.toISOString());
+    if (end) query = query.lt('created_at', end.toISOString());
+
+    const { data: conversations, error } = await query;
+    if (error) throw error;
+
+    const { total, csatAvg, agentRatingAvg, aiRatingAvg, avgResponseMinutes, slaCompliance, resolutionRate } = aggregateMetrics(conversations || [], warnMinutes);
+
+    return {
+        totalConversations: total,
+        employeeCount: employees.length,
+        csat: csatAvg,
+        agentRating: agentRatingAvg,
+        aiRating: aiRatingAvg,
+        avgResponseMinutes,
+        slaCompliance,
+        resolutionRate
+    };
 }
 
 /** الموظفون الفعّالون فقط (role=employee, status=active) */
@@ -203,7 +310,12 @@ async function listAllEmployeeScorecards(period = 'month') {
 module.exports = {
     computeScorecard,
     computeScorecardWithTrend,
+    computeTeamSummary,
+    computeScoreHistory,
     listAllEmployeeScorecards,
     getActiveEmployees,
-    getWeights
+    getSampleConversations,
+    getWeights,
+    invalidateWeightsCache,
+    periodRange
 };

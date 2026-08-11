@@ -1,12 +1,23 @@
 const { supabase } = require('../config');
-const { computeScorecard } = require('../services/employeePerformanceService');
+const { computeScorecard, periodRange, getSampleConversations } = require('../services/employeePerformanceService');
+const { generateReviewNarrative } = require('../services/aiService');
 
 const VALID_STATUSES = ['draft', 'reviewed', 'confirmed'];
-const DEFAULT_PERIOD_DAYS = 30;
+const VALID_PERIODS = ['week', 'month', 'quarter', 'all'];
 
-function resolvePeriodDates(periodStart, periodEnd) {
-    const end = periodEnd ? new Date(periodEnd) : new Date();
-    const start = periodStart ? new Date(periodStart) : new Date(end.getTime() - DEFAULT_PERIOD_DAYS * 24 * 60 * 60 * 1000);
+/**
+ * تواريخ الفترة: إما صريحة (periodStart/periodEnd من المدير) أو عبر كلمة period
+ * (نفس منطق periodRange المستخدم بلوحة الأداء وGetGlobalStats — حتى ما ينكرر افتراضي
+ * مختلف هون يخلي المراجعة تفشل بسبب نافذة زمنية أضيق مما هو معروض فعلياً بالشاشة).
+ * افتراضياً 'all': بيانات المنصة تراكمية من فترة طويلة (راجع نفس الملاحظة بـEmployeePerformance.tsx).
+ */
+function resolvePeriodDates({ periodStart, periodEnd, period } = {}) {
+    if (periodStart || periodEnd) {
+        const end = periodEnd ? new Date(periodEnd) : new Date();
+        const start = periodStart ? new Date(periodStart) : new Date(0);
+        return { start, end };
+    }
+    const { start, end } = periodRange(VALID_PERIODS.includes(period) ? period : 'all');
     return { start, end };
 }
 
@@ -14,12 +25,14 @@ function resolvePeriodDates(periodStart, periodEnd) {
  * ينشئ مراجعة أداء رسمية (draft) للموظف: السكور والتفصيل محسوبان حتمياً من
  * employeePerformanceService، مش تخمين نص حر — employee_id جاي من route param
  * دايماً معرّف (يصلّح باغ الحفظ الصامت القديم بـwhatsappController.handleEvaluation).
+ * النص الوصفي (summary/strengths/improvements) يتولّد من الذكاء الاصطناعي بالاعتماد على
+ * نفس الأرقام المحسوبة + عيّنة محادثات حقيقية — بدون درجة رقمية منه (السكور مثبّت مسبقاً).
+ * فشل توليد النص لا يوقف إنشاء المراجعة (نص فاضٍ يقدر المدير يعبّيه يدوياً بدلاً منه).
  */
 const createReview = async (req, res) => {
     try {
         const employeeId = req.params.id;
-        const { periodStart, periodEnd } = req.body || {};
-        const { start, end } = resolvePeriodDates(periodStart, periodEnd);
+        const { start, end } = resolvePeriodDates(req.body);
 
         const scorecard = await computeScorecard(employeeId, start, end);
         if (!scorecard.reliable) {
@@ -29,6 +42,13 @@ const createReview = async (req, res) => {
             });
         }
 
+        const [{ data: profile }, sampleConversations] = await Promise.all([
+            supabase.from('profiles').select('full_name').eq('user_id', employeeId).maybeSingle(),
+            getSampleConversations(employeeId, start).catch(() => [])
+        ]);
+
+        const narrative = await generateReviewNarrative(profile?.full_name || 'الموظف', scorecard, sampleConversations);
+
         const { data, error } = await supabase.from('evaluations').insert({
             employee_id: employeeId,
             supervisor_id: req.user.id,
@@ -36,6 +56,9 @@ const createReview = async (req, res) => {
             score_breakdown: scorecard.breakdown,
             period_start: start.toISOString().slice(0, 10),
             period_end: end.toISOString().slice(0, 10),
+            summary: narrative?.summary || null,
+            strengths: narrative?.strengths || null,
+            improvements: narrative?.improvements || null,
             status: 'draft'
         }).select().single();
 

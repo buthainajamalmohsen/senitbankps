@@ -449,7 +449,15 @@
       "system": "System",
       "appearance": "Appearance",
       "security": "Security",
-      "periods": "Close the period"
+      "periods": "Close the period",
+      "evalWeights": "Performance weights"
+    },
+    "evalWeights": {
+      "title": "Employee evaluation formula",
+      "desc": "Adjust how much each metric counts toward the employee performance score. Must add up to 100%.",
+      "sum": "Total: {{value}}% (must equal 100%)",
+      "minConversations": "Minimum conversations for a reliable score",
+      "minConversationsDesc": "Below this number, an employee's score is shown as \"insufficient data\" instead of a misleading number."
     },
     "notifications": {
       "title": "Notification settings",
@@ -555,11 +563,19 @@
     "avgPerformance": "Average performance",
     "unknownEmployee": "Unknown employee",
     "insufficientData": "Insufficient data",
+    "downloadCsv": "Download report (CSV)",
     "period": {
       "week": "Last week",
       "month": "Last month",
       "quarter": "Last quarter",
       "all": "All time"
+    },
+    "facts": {
+      "totalConversations": "Total conversations",
+      "avgCsat": "Average customer satisfaction",
+      "avgResponseTime": "Average response time",
+      "resolutionRate": "Resolution rate",
+      "noData": "No data"
     }
   },
   "eval": {
@@ -583,7 +599,7 @@
       "conversation": "Conversation",
       "responseTime": "Response time",
       "documentedConvs": "Documented, analyzable conversations",
-      "runFullEval": "Run full evaluation (Gemini AI)",
+      "runFullEval": "Generate performance review",
       "aiInsights": "AI performance insights",
       "strengths": "Excellence and performance highlights:",
       "improvements": "Development recommendations:",
@@ -591,6 +607,39 @@
       "serviceDept": "Service department",
       "noRecords": "No real conversation records for this employee yet",
       "noRecordsDesc": "Conversations will be archived here as soon as they are completed"
+    },
+    "reviews": {
+      "title": "Official performance reviews",
+      "generate": "Generate new review",
+      "refresh": "Refresh",
+      "empty": "No reviews generated yet",
+      "period": "Period",
+      "score": "Score",
+      "edit": "Edit",
+      "save": "Save",
+      "cancel": "Cancel",
+      "saveSuccess": "Review updated",
+      "saveFailed": "Failed to update review",
+      "summaryLabel": "Summary",
+      "summaryPlaceholder": "Write a short summary of the employee's performance...",
+      "strengthsLabel": "Strengths (one per line)",
+      "improvementsLabel": "Areas to improve (one per line)",
+      "status": {
+        "draft": "Draft",
+        "reviewed": "Reviewed",
+        "confirmed": "Confirmed"
+      },
+      "breakdown": {
+        "csat": "Customer satisfaction",
+        "agentRating": "Supervisor rating",
+        "aiRating": "AI rating",
+        "slaCompliance": "Response-time compliance",
+        "resolutionRate": "Resolution rate"
+      }
+    },
+    "history": {
+      "title": "Monthly performance trend",
+      "empty": "Not enough historical data yet — this fills in as real usage accumulates over time"
     }
   },
   "reports": {
