@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -14,6 +14,7 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { EmployeeReviewHistory } from "./EmployeeReviewHistory";
 import { EmployeeScoreHistoryChart } from "./EmployeeScoreHistoryChart";
+import { authHeaders, mapRecentConversations, API_BASE, DEFAULT_PERIOD } from "@/hooks/useEmployeeEvaluations";
 
 interface ChatMessage {
   content: string;
@@ -88,6 +89,37 @@ const getSentimentBadge = (sentiment: "positive" | "neutral" | "negative", t: TF
 export function EmployeeEvaluationCard({ employee, onEvaluateWithAI }: EmployeeEvaluationCardProps) {
   const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
+  const [messages, setMessages] = useState<MessageEvaluation[]>(employee.messages || []);
+  const [messagesLoading, setMessagesLoading] = useState(false);
+  const [messagesFetched, setMessagesFetched] = useState(false);
+
+  // ترانسكريبت محادثات الموظف تقيل الحساب على الباك اند — نجلبه بشكل كسول فقط أول مرة
+  // يفتح فيها المدير الكرت فعلياً، بدل ما نجلبه لكل الموظفين السبعة دفعة وحدة عند تحميل الصفحة
+  useEffect(() => {
+    if (!isOpen || messagesFetched || employee.totalConversations === 0) return;
+
+    let cancelled = false;
+    (async () => {
+      setMessagesLoading(true);
+      try {
+        const headers = await authHeaders();
+        if (!headers) return;
+        const res = await fetch(`${API_BASE}/api/employees/${employee.id}/performance?period=${DEFAULT_PERIOD}`, { headers });
+        if (!res.ok) throw new Error(`API ${res.status}`);
+        const detail = await res.json();
+        if (!cancelled) setMessages(mapRecentConversations(detail.recentConversations || []));
+      } catch (err) {
+        console.error("Fetch employee transcript error:", err);
+      } finally {
+        if (!cancelled) {
+          setMessagesLoading(false);
+          setMessagesFetched(true);
+        }
+      }
+    })();
+
+    return () => { cancelled = true; };
+  }, [isOpen, messagesFetched, employee.id, employee.totalConversations]);
 
   return (
     <Card className="overflow-hidden border-border bg-card/50 backdrop-blur-sm">
@@ -238,9 +270,13 @@ export function EmployeeEvaluationCard({ employee, onEvaluateWithAI }: EmployeeE
               <EmployeeReviewHistory employeeId={employee.id} refreshSignal={employee.isLoading} />
 
               {/* Messages / Conversations */}
-              {(employee?.messages?.length || 0) > 0 ? (
+              {messagesLoading ? (
+                <div className="flex justify-center py-10">
+                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                </div>
+              ) : messages.length > 0 ? (
                 <div className="space-y-4 max-h-[700px] overflow-y-auto pr-3 custom-scrollbar">
-                  {employee.messages?.map((msg) => (
+                  {messages.map((msg) => (
                     <div
                       key={msg.id}
                       className="rounded-2xl border border-border bg-muted/20 hover:bg-muted/30 transition-all duration-200 overflow-hidden"

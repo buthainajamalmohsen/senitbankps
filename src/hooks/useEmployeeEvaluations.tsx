@@ -35,12 +35,12 @@ interface EmployeeEvaluationData {
   improvements?: string[];
 }
 
-const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000";
+export const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000";
 // "all": بيانات هاي المنصة تراكمية من فترة طويلة — تضييقها لآخر شهر بيخلي أغلب الموظفين
 // يبينوا بلا بيانات كافية رغم إنه عندهم محادثات حقيقية كتير. نفس الافتراضي بـEmployeePerformance.tsx.
-const DEFAULT_PERIOD = "all";
+export const DEFAULT_PERIOD = "all";
 
-async function authHeaders(): Promise<Record<string, string> | null> {
+export async function authHeaders(): Promise<Record<string, string> | null> {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) return null;
   return {
@@ -52,6 +52,28 @@ async function authHeaders(): Promise<Record<string, string> | null> {
 function formatResponseTime(minutes: number | null): string {
   if (minutes === null) return "-";
   return `${minutes.toFixed(1)} min`;
+}
+
+/** يحوّل محادثات خام من الباك اند لشكل MessageEvaluation المعروض بكرت الموظف — يستخدمها
+ * أيضاً EmployeeEvaluationCard لما يجلب ترانسكريبت موظف واحد بشكل كسول عند فتح الكرت. */
+export function mapRecentConversations(recentConversations: any[]): MessageEvaluation[] {
+  return recentConversations.map((c: any) => {
+    const sortedMsgs = (c.conversation_messages || []).sort((a: any, b: any) =>
+      new Date(a.sent_at).getTime() - new Date(b.sent_at).getTime()
+    );
+    // سكور المحادثة المعروض: تقييم مشرف حقيقي، وإلا تقييم AI، وإلا تقييم عميل — أول متاح فعلياً
+    const realRating = c.agent_rating ?? c.ai_rating ?? c.metadata?.csat_score ?? null;
+
+    return {
+      id: c.id,
+      transcript: sortedMsgs,
+      summary: c.ai_rating_reason || `${c.category || 'خدمة عملاء'} — #${String(c.id).slice(-4)}`,
+      score: realRating !== null ? realRating * 2 : 0, // 1-5 → 1-10 لعرض النجوم بنفس نمط الكرت
+      sentiment: (c.metadata?.sentiment || 'neutral') as any,
+      customerMessage: sortedMsgs.find((m: any) => m.sender_type === 'customer')?.content || "",
+      employeeResponse: sortedMsgs.find((m: any) => m.sender_type !== 'customer')?.content || "",
+    };
+  });
 }
 
 export function useEmployeeEvaluations() {
@@ -68,62 +90,33 @@ export function useEmployeeEvaluations() {
       const headers = await authHeaders();
       if (!headers) { setIsLoading(false); return; }
 
-      // 1. لوحة كل الموظفين — السكور جاهز 0-100 من معادلة حتمية (agent_rating/ai_rating/csat/SLA/resolution)
+      // لوحة كل الموظفين — نداء واحد بس. السكور/الاتجاه/تفصيل المعايير/وقت الاستجابة كلها
+      // جاهزة من نفس هالاستدعاء (محسوبة أصلاً بالباك اند)؛ الترانسكريبت الكامل لمحادثات كل
+      // موظف تقيل الحساب وما إله داعي إلا لما المدير يفتح كرت الموظف فعلياً — بيتجلب هناك
+      // بشكل كسول (راجع EmployeeEvaluationCard) بدل ما نجلبه هون لكل الموظفين السبعة دفعة وحدة.
       const listRes = await fetch(`${API_BASE}/api/employees/performance?period=${DEFAULT_PERIOD}`, { headers });
       if (!listRes.ok) throw new Error(`Failed to fetch employees (${listRes.status})`);
       const { employees: scorecards } = await listRes.json();
 
-      // 2. تفاصيل كل موظف (آخر محادثاته الحقيقية بترانسكريبت كامل) بالتوازي
-      const detailed: EmployeeEvaluationData[] = await Promise.all((scorecards || []).map(async (s: any) => {
-        let recentConversations: any[] = [];
-        let avgResponseMinutes: number | null = null;
-        try {
-          const detailRes = await fetch(`${API_BASE}/api/employees/${s.employeeId}/performance?period=${DEFAULT_PERIOD}`, { headers });
-          if (detailRes.ok) {
-            const detail = await detailRes.json();
-            recentConversations = detail.recentConversations || [];
-            avgResponseMinutes = detail.scorecard?.avgResponseMinutes ?? null;
-          }
-        } catch { /* نكمل بلا تفاصيل — السكور الأساسي يبقى معروض */ }
-
-        const mappedMessages: MessageEvaluation[] = recentConversations.map((c: any) => {
-          const sortedMsgs = (c.conversation_messages || []).sort((a: any, b: any) =>
-            new Date(a.sent_at).getTime() - new Date(b.sent_at).getTime()
-          );
-          // سكور المحادثة المعروض: تقييم مشرف حقيقي، وإلا تقييم AI، وإلا تقييم عميل — أول متاح فعلياً
-          const realRating = c.agent_rating ?? c.ai_rating ?? c.metadata?.csat_score ?? null;
-
-          return {
-            id: c.id,
-            transcript: sortedMsgs,
-            summary: c.ai_rating_reason || `${c.category || 'خدمة عملاء'} — #${String(c.id).slice(-4)}`,
-            score: realRating !== null ? realRating * 2 : 0, // 1-5 → 1-10 لعرض النجوم بنفس نمط الكرت
-            sentiment: (c.metadata?.sentiment || 'neutral') as any,
-            customerMessage: sortedMsgs.find((m: any) => m.sender_type === 'customer')?.content || "",
-            employeeResponse: sortedMsgs.find((m: any) => m.sender_type !== 'customer')?.content || "",
-          };
-        });
-
-        return {
-          id: s.employeeId,
-          name: s.name || "Employee",
-          department: s.department || "خدمة العملاء",
-          // 0-100 نفس مقياس صفحة "أداء الموظفين" — بدون هيك كان نفس الرقم يظهر 93% بصفحة
-          // وبصيغة 9.3/10 بهاي الصفحة، فيبين وكأنه رقمين مختلفين رغم إنه نفس القيمة بالضبط.
-          overallScore: s.reliable ? s.score : null,
-          totalConversations: s.totalConversations || 0,
-          avgResponseTime: formatResponseTime(avgResponseMinutes),
-          trend: s.trend,
-          messages: mappedMessages,
-          // ما في نص AI وصفي بهاي المرحلة — يتولّد فقط لما المدير يطلب مراجعة رسمية (generateReview)
-          aiSummary: undefined,
-          strengths: undefined,
-          improvements: undefined,
-          isLoading: false,
-        };
+      const mapped: EmployeeEvaluationData[] = (scorecards || []).map((s: any) => ({
+        id: s.employeeId,
+        name: s.name || "Employee",
+        department: s.department || "خدمة العملاء",
+        // 0-100 نفس مقياس صفحة "أداء الموظفين" — بدون هيك كان نفس الرقم يظهر 93% بصفحة
+        // وبصيغة 9.3/10 بهاي الصفحة، فيبين وكأنه رقمين مختلفين رغم إنه نفس القيمة بالضبط.
+        overallScore: s.reliable ? s.score : null,
+        totalConversations: s.totalConversations || 0,
+        avgResponseTime: formatResponseTime(s.avgResponseMinutes ?? null),
+        trend: s.trend,
+        messages: [], // يتعبّى كسولاً عند فتح الكرت — راجع EmployeeEvaluationCard
+        // ما في نص AI وصفي بهاي المرحلة — يتولّد فقط لما المدير يطلب مراجعة رسمية (generateReview)
+        aiSummary: undefined,
+        strengths: undefined,
+        improvements: undefined,
+        isLoading: false,
       }));
 
-      setEmployees(detailed);
+      setEmployees(mapped);
     } catch (err: any) {
       console.error("Fetch Data Error:", err);
       setError("Failed to fetch staff data");

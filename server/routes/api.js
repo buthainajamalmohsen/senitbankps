@@ -5,7 +5,7 @@ const { verifyWebhook, handleIncomingMessage, sendMessage, getMedia } = require(
 const { requireAuth, requireRole } = require('../middleware/authMiddleware');
 const { getGlobalStats, getPeriodicReports } = require('../controllers/AnalyticsController');
 const { createReview, listReviews, updateReview } = require('../controllers/reviewController');
-const { listAllEmployeeScorecards, computeScorecardWithTrend, computeTeamSummary, computeScoreHistory, getSampleConversations, getWeights } = require('../services/employeePerformanceService');
+const { listAllEmployeeScorecards, computeScorecardWithTrend, computeTeamSummary, computeScoreHistory, getSampleConversations, getWeights, invalidateWeightsCache } = require('../services/employeePerformanceService');
 const { supabase } = require('../config');
 
 const VALID_PERFORMANCE_PERIODS = ['week', 'month', 'quarter', 'all'];
@@ -55,6 +55,7 @@ router.post('/api/settings/employee-weights', requireAuth, requireRole('manager'
         } else {
             await supabase.from('system_settings').insert({ key: 'employee_evaluation_weights', value, description: 'أوزان معادلة تقييم أداء الموظف' });
         }
+        invalidateWeightsCache();
         res.json({ success: true, weights: value });
     } catch (error) { res.status(500).json({ error: error.message }); }
 });
