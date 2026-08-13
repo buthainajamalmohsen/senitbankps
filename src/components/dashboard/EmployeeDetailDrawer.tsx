@@ -1,7 +1,9 @@
 import { useState, useEffect } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
-import { Loader2, MessageSquare, TrendingUp, TrendingDown } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Loader2, MessageSquare, TrendingUp, TrendingDown, Sparkles } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { authHeaders, mapRecentConversations, API_BASE, DEFAULT_PERIOD } from "@/hooks/useEmployeeEvaluations";
 import { EmployeeScoreHistoryChart } from "./EmployeeScoreHistoryChart";
@@ -45,6 +47,8 @@ export function EmployeeDetailDrawer({ employeeId, employeeName, open, onOpenCha
   const [scorecard, setScorecard] = useState<Scorecard | null>(null);
   const [conversations, setConversations] = useState<ConversationEval[]>([]);
   const [loading, setLoading] = useState(false);
+  const [generating, setGenerating] = useState(false);
+  const [reviewRefresh, setReviewRefresh] = useState(false);
 
   useEffect(() => {
     if (!open || !employeeId) return;
@@ -70,6 +74,31 @@ export function EmployeeDetailDrawer({ employeeId, employeeName, open, onOpenCha
 
     return () => { cancelled = true; };
   }, [open, employeeId]);
+
+  const handleGenerateReview = async () => {
+    if (!employeeId) return;
+    setGenerating(true);
+    try {
+      const headers = await authHeaders();
+      if (!headers) throw new Error("لا توجد جلسة نشطة");
+
+      const res = await fetch(`${API_BASE}/api/employees/${employeeId}/reviews`, {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ period: DEFAULT_PERIOD }),
+      });
+      const result = await res.json();
+      if (!res.ok) throw new Error(result.error || "فشل توليد المراجعة");
+
+      toast.success(`تم توليد مراجعة أداء رسمية لـ ${employeeName} (${result.review?.overall_score?.toFixed?.(1) ?? "-"}/10)`);
+      setReviewRefresh((v) => !v);
+    } catch (err: any) {
+      console.error("Generate review error:", err);
+      toast.error(`فشل توليد المراجعة: ${err.message}`);
+    } finally {
+      setGenerating(false);
+    }
+  };
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -131,7 +160,17 @@ export function EmployeeDetailDrawer({ employeeId, employeeName, open, onOpenCha
 
             {employeeId && <EmployeeScoreHistoryChart employeeId={employeeId} />}
 
-            {employeeId && <EmployeeReviewHistory employeeId={employeeId} />}
+            {scorecard && scorecard.totalConversations > 0 && (
+              <div className="flex items-center justify-between rounded-2xl border border-primary/10 bg-primary/5 px-4 py-3">
+                <span className="text-xs font-bold text-muted-foreground">{t("eval.card.documentedConvs")}</span>
+                <Button size="sm" onClick={handleGenerateReview} disabled={generating} className="gap-2">
+                  {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+                  {t("eval.card.runFullEval")}
+                </Button>
+              </div>
+            )}
+
+            {employeeId && <EmployeeReviewHistory employeeId={employeeId} refreshSignal={reviewRefresh} />}
 
             <div className="rounded-2xl border border-border/50 overflow-hidden">
               <div className="bg-muted/30 px-6 py-3 border-b border-border/50">
