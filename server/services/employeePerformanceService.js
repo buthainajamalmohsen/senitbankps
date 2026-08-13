@@ -130,18 +130,9 @@ function aggregateMetrics(conversations, warnMinutes) {
     return { total, csatAvg, agentRatingAvg, aiRatingAvg, avgResponseMinutes, slaCompliance, resolutionRate };
 }
 
-/**
- * يحسب سكور موظف واحد لفترة زمنية محددة.
- * كل معيار ناقص (مثلاً ولا محادثة عليها agent_rating) يُستبعد من المعادلة وتُعاد
- * توزيع الأوزان على المتاح فقط — بدل قيمة افتراضية وهمية تحرّف السكور.
- */
-async function computeScorecard(employeeId, start, end) {
-    const [conversations, weights, warnMinutes] = await Promise.all([
-        fetchEmployeeConversations(employeeId, start, end),
-        getWeights(),
-        getSlaWarnMinutes()
-    ]);
-
+/** لا استعلام قاعدة بيانات هون — دالة حسابية بحتة، فتقدر computeScoreHistory تعيد استخدامها
+ * على أجزاء (buckets) من محادثات مجلوبة مسبقاً بدل ما تسوي استعلام DB منفصل لكل نافذة زمنية. */
+function scorecardFromConversations(conversations, weights, warnMinutes) {
     const total = conversations.length;
     if (total === 0) {
         return {
@@ -185,6 +176,21 @@ async function computeScorecard(employeeId, start, end) {
     };
 }
 
+/**
+ * يحسب سكور موظف واحد لفترة زمنية محددة.
+ * كل معيار ناقص (مثلاً ولا محادثة عليها agent_rating) يُستبعد من المعادلة وتُعاد
+ * توزيع الأوزان على المتاح فقط — بدل قيمة افتراضية وهمية تحرّف السكور.
+ */
+async function computeScorecard(employeeId, start, end) {
+    const [conversations, weights, warnMinutes] = await Promise.all([
+        fetchEmployeeConversations(employeeId, start, end),
+        getWeights(),
+        getSlaWarnMinutes()
+    ]);
+
+    return scorecardFromConversations(conversations, weights, warnMinutes);
+}
+
 /** سكور الفترة الحالية + الاتجاه مقابل فترة سابقة مكافئة بالطول */
 async function computeScorecardWithTrend(employeeId, period = 'month') {
     const { start, end, prevStart, prevEnd } = periodRange(period);
@@ -216,14 +222,27 @@ async function computeScoreHistory(employeeId, points = 6) {
         windows.push({ start, end });
     }
 
-    return Promise.all(windows.map(async ({ start, end }) => {
-        const sc = await computeScorecard(employeeId, start, end);
+    // استعلام واحد يغطي كل النقاط الـ6 (بدل 6 استعلامات منفصلة لنفس الموظف)، وبعدين نوزّع
+    // المحادثات بالذاكرة على نافذتها — نفس الأرقام بالضبط بس أسرع بكتير
+    const rangeStart = windows[0].start;
+    const [allConversations, weights, warnMinutes] = await Promise.all([
+        fetchEmployeeConversations(employeeId, rangeStart, now),
+        getWeights(),
+        getSlaWarnMinutes()
+    ]);
+
+    return windows.map(({ start, end }) => {
+        const bucket = allConversations.filter(c => {
+            const createdAt = new Date(c.created_at).getTime();
+            return createdAt >= start.getTime() && createdAt < end.getTime();
+        });
+        const sc = scorecardFromConversations(bucket, weights, warnMinutes);
         return {
             periodEnd: end.toISOString().slice(0, 10),
             score: sc.reliable ? sc.score : null,
             totalConversations: sc.totalConversations
         };
-    }));
+    });
 }
 
 /**

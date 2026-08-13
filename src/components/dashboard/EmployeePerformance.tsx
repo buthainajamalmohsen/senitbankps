@@ -14,6 +14,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { EmployeeDetailDrawer } from "./EmployeeDetailDrawer";
 
 type Period = "week" | "month" | "quarter" | "all";
 
@@ -26,6 +27,7 @@ interface Breakdown {
 }
 
 interface EmployeeRow {
+  id: string;
   name: string;
   score: number | null;
   messages: number;
@@ -72,6 +74,7 @@ export function EmployeePerformance() {
   const [data, setData] = useState<EmployeeRow[]>([]);
   const [summary, setSummary] = useState<TeamSummary | null>(null);
   const [loading, setLoading] = useState(true);
+  const [selected, setSelected] = useState<{ id: string; name: string } | null>(null);
   // افتراضياً "كل الفترات": بيانات هاي المنصة تراكمية من فترة طويلة، وتضييق النافذة لآخر
   // شهر بيخلي أغلب الموظفين يبينوا "بيانات غير كافية" رغم إنه عندهم عشرات المحادثات فعلياً
   const [period, setPeriod] = useState<Period>("all");
@@ -101,6 +104,7 @@ export function EmployeePerformance() {
 
       const { employees } = await listRes.json();
       const mapped: EmployeeRow[] = (employees || []).map((e: any) => ({
+        id: e.employeeId,
         name: e.name || t('perf.unknownEmployee'),
         score: e.reliable ? e.score : null, // null = بيانات غير كافية، مش صفر مضلل
         messages: e.totalConversations || 0,
@@ -248,6 +252,8 @@ export function EmployeePerformance() {
                 radius={[0, 4, 4, 0]}
                 barSize={20}
                 fill="hsl(var(--primary))"
+                cursor="pointer"
+                onClick={(bar: any) => setSelected({ id: bar.id, name: bar.name })}
               />
             </BarChart>
           </ResponsiveContainer>
@@ -261,8 +267,12 @@ export function EmployeePerformance() {
           {data.map((employee, index) => (
             <div
               key={employee.name}
+              role="button"
+              tabIndex={0}
+              onClick={() => setSelected({ id: employee.id, name: employee.name })}
+              onKeyDown={(e) => e.key === "Enter" && setSelected({ id: employee.id, name: employee.name })}
               className={cn(
-                "space-y-2 rounded-lg border p-3 transition-all",
+                "space-y-2 rounded-lg border p-3 transition-all cursor-pointer",
                 index === 0
                   ? "border-secondary/30 bg-secondary/5"
                   : "border-border bg-background hover:bg-accent"
@@ -319,6 +329,13 @@ export function EmployeePerformance() {
           ))}
         </div>
       </div>
+
+      <EmployeeDetailDrawer
+        employeeId={selected?.id ?? null}
+        employeeName={selected?.name ?? ""}
+        open={!!selected}
+        onOpenChange={(o) => !o && setSelected(null)}
+      />
     </div>
   );
 }

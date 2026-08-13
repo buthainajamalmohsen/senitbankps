@@ -320,6 +320,98 @@
     "terms": "Terms and conditions",
     "support": "Technical support"
   },
+  "legal": {
+    "back": "Back",
+    "privacy": {
+      "title": "Privacy Policy",
+      "updated": "Last updated: 2026",
+      "intro": "This policy explains how customer conversation data and employee data are collected, processed, and shared within the SentiBank platform operated by Palestine Islamic Bank.",
+      "sections": [
+        {
+          "heading": "Data we collect",
+          "body": "Customer WhatsApp conversation text, including voice messages transcribed to text and attached images, along with employee account data (name, email, role) and performance evaluation records tied to conversations."
+        },
+        {
+          "heading": "How we use the data",
+          "body": "Data is used to classify conversation sentiment (positive, neutral, negative) via a trained AI model, generate suggested replies for staff, produce reports and analytics for management, and trigger real-time alerts when a customer's tone escalates."
+        },
+        {
+          "heading": "Sharing data with third parties",
+          "body": "WhatsApp Business (Meta) is used to send and receive messages, Hugging Face hosts the classification model, Supabase stores the data, and Connexease powers reply generation. Customer or employee data is never shared with marketing parties or sold to any external entity."
+        },
+        {
+          "heading": "Data security",
+          "body": "All data is transmitted over an encrypted connection (HTTPS), dashboard access is restricted by user role (employee, manager, admin), and access permissions are reviewed periodically by management."
+        },
+        {
+          "heading": "User rights",
+          "body": "Any authorized user may request to view or correct the data tied to their account, subject to Palestine Islamic Bank's internal policies and in coordination with the platform's supervising team."
+        },
+        {
+          "heading": "Contact about this policy",
+          "body": "For any privacy-related question, please reach out through the technical support page."
+        }
+      ]
+    },
+    "terms": {
+      "title": "Terms and Conditions",
+      "updated": "Last updated: 2026",
+      "intro": "This document outlines the terms of use for the SentiBank internal platform operated by Palestine Islamic Bank, for use by authorized staff only.",
+      "sections": [
+        {
+          "heading": "Scope of use",
+          "body": "The platform is an internal tool intended exclusively for authorized bank staff with approved accounts, for the purpose of monitoring and analyzing customer WhatsApp conversations."
+        },
+        {
+          "heading": "User accounts",
+          "body": "Each account is tied to a job role (employee, manager, admin) that defines its permission scope. Login credentials must not be shared with anyone, and the user is responsible for all activity under their account."
+        },
+        {
+          "heading": "Acceptable use",
+          "body": "The platform may not be used for any purpose outside servicing and analyzing customer conversations, including any attempt to access data outside the user's assigned role."
+        },
+        {
+          "heading": "Accuracy of automated analysis",
+          "body": "Sentiment classification, category tags, and suggested replies produced by the AI models are a support tool for staff, not a substitute for human review and judgment before replying to a customer."
+        },
+        {
+          "heading": "Intellectual property",
+          "body": "All platform elements, including models, interfaces, and designs, are the property of Palestine Islamic Bank and may not be copied or redistributed outside official use."
+        },
+        {
+          "heading": "Changes to these terms",
+          "body": "The bank may amend these terms as needed, and any material change will be announced within the platform."
+        },
+        {
+          "heading": "Governing law",
+          "body": "These terms are governed by applicable Palestinian law, and any related dispute falls under the jurisdiction of the competent authorities."
+        }
+      ]
+    },
+    "support": {
+      "title": "Technical Support",
+      "updated": "Last updated: 2026",
+      "intro": "If you run into an issue using the SentiBank platform, check the common questions below or reach out to the support team directly.",
+      "sections": [
+        {
+          "heading": "The system isn't replying to a customer message",
+          "body": "First check the system status indicator at the top of the dashboard; if a service is shown as down (database, backend, WhatsApp, or the sentiment engine), the issue is usually temporary and resolves automatically within minutes."
+        },
+        {
+          "heading": "How do I escalate a conversation to a manager",
+          "body": "From the conversation view, use the escalate option to send an immediate alert to the responsible manager along with the full conversation context."
+        },
+        {
+          "heading": "A performance score looks inaccurate",
+          "body": "Managers can review and adjust any automated performance score from the employee evaluations screen — the automated score is a starting point, not a final decision."
+        },
+        {
+          "heading": "Contacting the support team",
+          "body": "For any technical issue or question not covered above, please reach the platform's technical support team through the bank's official internal channels."
+        }
+      ]
+    }
+  },
   "systemHealth": {
     "status": "System status",
     "checking": "Checking...",
@@ -576,6 +668,11 @@
       "avgResponseTime": "Average response time",
       "resolutionRate": "Resolution rate",
       "noData": "No data"
+    },
+    "detail": {
+      "subtitle": "Rating breakdown and detailed evaluations",
+      "breakdownTitle": "Score breakdown",
+      "conversationsTitle": "Sample conversations"
     }
   },
   "eval": {

@@ -5,7 +5,7 @@ const { verifyWebhook, handleIncomingMessage, sendMessage, getMedia } = require(
 const { requireAuth, requireRole } = require('../middleware/authMiddleware');
 const { getGlobalStats, getPeriodicReports } = require('../controllers/AnalyticsController');
 const { createReview, listReviews, updateReview } = require('../controllers/reviewController');
-const { listAllEmployeeScorecards, computeScorecardWithTrend, computeTeamSummary, computeScoreHistory, getSampleConversations, getWeights, invalidateWeightsCache } = require('../services/employeePerformanceService');
+const { listAllEmployeeScorecards, computeScorecardWithTrend, computeTeamSummary, computeScoreHistory, getSampleConversations, getWeights, invalidateWeightsCache, periodRange } = require('../services/employeePerformanceService');
 const { supabase } = require('../config');
 
 const VALID_PERFORMANCE_PERIODS = ['week', 'month', 'quarter', 'all'];
@@ -163,8 +163,13 @@ router.get('/api/employees/:id/performance', requireAuth, async (req, res) => {
             return res.status(403).json({ error: 'Forbidden: insufficient permissions' });
         }
         const period = VALID_PERFORMANCE_PERIODS.includes(req.query.period) ? req.query.period : 'month';
-        const scorecard = await computeScorecardWithTrend(req.params.id, period);
-        const recentConversations = await getSampleConversations(req.params.id, new Date(scorecard.periodStart));
+        // periodStart مش محتاج ننتظر computeScorecardWithTrend حتى نعرفه — قيمة محسوبة فوراً،
+        // فنشغّل استعلام السكور واستعلام عيّنة المحادثات بالتوازي بدل تسلسلي (كانوا يتضاعفوا بالوقت)
+        const { start } = periodRange(period);
+        const [scorecard, recentConversations] = await Promise.all([
+            computeScorecardWithTrend(req.params.id, period),
+            getSampleConversations(req.params.id, start)
+        ]);
 
         res.json({ scorecard, period, recentConversations });
     } catch (error) { res.status(500).json({ error: error.message }); }

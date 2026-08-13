@@ -13,6 +13,9 @@ import Auth from "./pages/Auth";
 import Landing from "./pages/Landing";
 import ConversationsDashboard from "./pages/ConversationsDashboard";
 import PendingApproval from "./pages/PendingApproval";
+import PrivacyPolicy from "./pages/legal/PrivacyPolicy";
+import TermsAndConditions from "./pages/legal/TermsAndConditions";
+import Support from "./pages/legal/Support";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -57,6 +60,9 @@ const App = () => (
                 path="/dashboard"
                 element={<ConversationsDashboard />}
               />
+              <Route path="/privacy" element={<PrivacyPolicy />} />
+              <Route path="/terms" element={<TermsAndConditions />} />
+              <Route path="/support" element={<Support />} />
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
               <Route path="*" element={<NotFound />} />
             </Routes>

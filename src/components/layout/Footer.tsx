@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { Separator } from "@/components/ui/separator";
 import { useTranslation } from "react-i18next";
 
@@ -19,26 +20,26 @@ export function Footer() {
 
         {/* Links */}
         <div className="flex items-center gap-2 text-sm">
-          <a
-            href="#"
+          <Link
+            to="/privacy"
             className="text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
           >
             {t("footer.privacy")}
-          </a>
+          </Link>
           <Separator orientation="vertical" className="h-4" />
-          <a
-            href="#"
+          <Link
+            to="/terms"
             className="text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
           >
             {t("footer.terms")}
-          </a>
+          </Link>
           <Separator orientation="vertical" className="h-4" />
-          <a
-            href="#"
+          <Link
+            to="/support"
             className="text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
           >
             {t("footer.support")}
-          </a>
+          </Link>
         </div>
       </div>
     </footer>
