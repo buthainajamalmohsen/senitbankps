@@ -1,0 +1,25 @@
+=== استفسارات الرصيد — misclassified examples ===
+text='في حركه سحب مش فاهمها بكشف الحساب'
+  gold=استفسارات الرصيد | predicted=احتيال | confidence=0.39
+
+text='الراتب نزل ولا لسا'
+  gold=استفسارات الرصيد | predicted=رسوم غير متوقعة | confidence=0.19
+
+text='بدي اعرف اذا اجاني ايداع اليوم'
+  gold=استفسارات الرصيد | predicted=استفسارات عامة | confidence=0.31
+
+
+=== مشاكل البطاقة — misclassified examples ===
+text='الفيزا كارد تبعتي مش راضيه تسحب اونلاين'
+  gold=مشاكل البطاقة | predicted=ATM | confidence=0.17
+
+text='كرت الصراف ما بمشي عالماكينات خارج البلد'
+  gold=مشاكل البطاقة | predicted=ATM | confidence=0.82
+
+text='مبروك عليكم الخدمه وصلتني الفيزا الذهبيه وفعلتها تمام'
+  gold=مشاكل البطاقة | predicted=تأخر التحويلات | confidence=0.44
+
+text='بدي ارفع سقف السحب اليومي للبطاقه'
+  gold=مشاكل البطاقة | predicted=استفسارات الرصيد | confidence=0.43
+
+

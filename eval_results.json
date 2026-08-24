@@ -1,11 +1,11 @@
 {
   "summary": {
-    "generated_at": "2026-07-06T10:35:33.304Z",
+    "generated_at": "2026-08-24T17:30:18.648Z",
     "gold_set_size": 140,
     "confidence_gate": 0.5,
     "classifier_accuracy": 77.1,
-    "system_category_accuracy": 75.7,
-    "sentiment_accuracy": 77.9,
+    "system_category_accuracy": 70.7,
+    "sentiment_accuracy": 70.7,
     "bert_coverage": 68.6,
     "bert_precision_when_confident": 91.7,
     "per_category": {
@@ -21,7 +21,7 @@
       },
       "استفسارات الرصيد": {
         "n": 10,
-        "system_accuracy": 70,
+        "system_accuracy": 80,
         "bert_accuracy": 70
       },
       "إعادة تعيين كلمة المرور": {
@@ -31,17 +31,17 @@
       },
       "مشاكل البطاقة": {
         "n": 10,
-        "system_accuracy": 70,
+        "system_accuracy": 80,
         "bert_accuracy": 60
       },
       "رسوم غير متوقعة": {
         "n": 10,
-        "system_accuracy": 80,
+        "system_accuracy": 90,
         "bert_accuracy": 90
       },
       "تحديث البيانات": {
         "n": 10,
-        "system_accuracy": 60,
+        "system_accuracy": 40,
         "bert_accuracy": 60
       },
       "ATM": {
@@ -51,12 +51,12 @@
       },
       "خدمات إلكترونية": {
         "n": 10,
-        "system_accuracy": 90,
+        "system_accuracy": 70,
         "bert_accuracy": 80
       },
       "شكاوى": {
         "n": 10,
-        "system_accuracy": 80,
+        "system_accuracy": 20,
         "bert_accuracy": 70
       },
       "احتيال": {
@@ -66,12 +66,12 @@
       },
       "شركات": {
         "n": 10,
-        "system_accuracy": 30,
+        "system_accuracy": 20,
         "bert_accuracy": 80
       },
       "استفسارات عامة": {
         "n": 10,
-        "system_accuracy": 90,
+        "system_accuracy": 100,
         "bert_accuracy": 60
       },
       "عبث": {
@@ -79,8 +79,7 @@
         "system_accuracy": 90,
         "bert_accuracy": 90
       }
-    },
-    "note": "gate re-tuned from 0.70 to 0.50 based on confidence-band analysis of this gold set"
+    }
   },
   "results": [
     {
@@ -150,7 +149,7 @@
       "bert_category": "مشاكل التطبيق",
       "bert_confidence": 0.7663823366165161,
       "system_category": "مشاكل التطبيق",
-      "system_sentiment": "neutral",
+      "system_sentiment": "negative",
       "path": "bert"
     },
     {
@@ -211,7 +210,7 @@
       "bert_confidence": 0.5830025672912598,
       "system_category": "تأخر التحويلات",
       "system_sentiment": "negative",
-      "path": "llm"
+      "path": "bert"
     },
     {
       "text": "كم بتاخذ الحواله من الامارات لتوصل عادي",
@@ -230,7 +229,7 @@
       "bert_category": "تأخر التحويلات",
       "bert_confidence": 0.9204719662666321,
       "system_category": "تأخر التحويلات",
-      "system_sentiment": "negative",
+      "system_sentiment": "neutral",
       "path": "bert"
     },
     {
@@ -249,9 +248,9 @@
       "sentiment": "neutral",
       "bert_category": "عبث",
       "bert_confidence": 0.5778203010559082,
-      "system_category": "استفسارات عامة",
-      "system_sentiment": "negative",
-      "path": "llm"
+      "system_category": "عبث",
+      "system_sentiment": "neutral",
+      "path": "bert"
     },
     {
       "text": "الحواله المستعجله اللي دفعت عليها زياده كمان تأخرت",
@@ -290,7 +289,7 @@
       "bert_category": "استفسارات الرصيد",
       "bert_confidence": 0.8317061066627502,
       "system_category": "استفسارات الرصيد",
-      "system_sentiment": "negative",
+      "system_sentiment": "neutral",
       "path": "bert"
     },
     {
@@ -341,7 +340,7 @@
       "bert_confidence": 0.5172047019004822,
       "system_category": "استفسارات الرصيد",
       "system_sentiment": "neutral",
-      "path": "llm"
+      "path": "bert"
     },
     {
       "text": "الراتب نزل ولا لسا",
@@ -349,7 +348,7 @@
       "sentiment": "neutral",
       "bert_category": "رسوم غير متوقعة",
       "bert_confidence": 0.18624545633792877,
-      "system_category": "استفسارات عامة",
+      "system_category": "تأخر التحويلات",
       "system_sentiment": "negative",
       "path": "llm"
     },
@@ -369,9 +368,9 @@
       "sentiment": "neutral",
       "bert_category": "استفسارات الرصيد",
       "bert_confidence": 0.6508532762527466,
-      "system_category": "خدمات إلكترونية",
+      "system_category": "استفسارات الرصيد",
       "system_sentiment": "neutral",
-      "path": "llm"
+      "path": "bert"
     },
     {
       "text": "بدي اعرف اذا اجاني ايداع اليوم",
@@ -379,7 +378,7 @@
       "sentiment": "neutral",
       "bert_category": "استفسارات عامة",
       "bert_confidence": 0.3057057857513428,
-      "system_category": "استفسارات عامة",
+      "system_category": "استفسارات الرصيد",
       "system_sentiment": "neutral",
       "path": "llm"
     },
@@ -390,7 +389,7 @@
       "bert_category": "إعادة تعيين كلمة المرور",
       "bert_confidence": 0.7881557941436768,
       "system_category": "إعادة تعيين كلمة المرور",
-      "system_sentiment": "negative",
+      "system_sentiment": "neutral",
       "path": "bert"
     },
     {
@@ -409,9 +408,9 @@
       "sentiment": "neutral",
       "bert_category": "إعادة تعيين كلمة المرور",
       "bert_confidence": 0.5832799673080444,
-      "system_category": "مشاكل البطاقة",
+      "system_category": "إعادة تعيين كلمة المرور",
       "system_sentiment": "neutral",
-      "path": "llm"
+      "path": "bert"
     },
     {
       "text": "ما بتذكر كلمة المرور وما بوصلني رمز التحقق",
@@ -439,9 +438,9 @@
       "sentiment": "negative",
       "bert_category": "إعادة تعيين كلمة المرور",
       "bert_confidence": 0.6801210045814514,
-      "system_category": "شكاوى",
+      "system_category": "إعادة تعيين كلمة المرور",
       "system_sentiment": "negative",
-      "path": "llm"
+      "path": "bert"
     },
     {
       "text": "بدي اعيد تعيين كلمة السر بس مش عارف من وين",
@@ -450,7 +449,7 @@
       "bert_category": "إعادة تعيين كلمة المرور",
       "bert_confidence": 0.8506786823272705,
       "system_category": "إعادة تعيين كلمة المرور",
-      "system_sentiment": "negative",
+      "system_sentiment": "neutral",
       "path": "bert"
     },
     {
@@ -459,8 +458,8 @@
       "sentiment": "negative",
       "bert_category": "مشاكل التطبيق",
       "bert_confidence": 0.32865580916404724,
-      "system_category": "استفسارات الرصيد",
-      "system_sentiment": "neutral",
+      "system_category": "خدمات إلكترونية",
+      "system_sentiment": "negative",
       "path": "llm"
     },
     {
@@ -470,7 +469,7 @@
       "bert_category": "إعادة تعيين كلمة المرور",
       "bert_confidence": 0.7709011435508728,
       "system_category": "إعادة تعيين كلمة المرور",
-      "system_sentiment": "negative",
+      "system_sentiment": "positive",
       "path": "bert"
     },
     {
@@ -499,7 +498,7 @@
       "sentiment": "negative",
       "bert_category": "ATM",
       "bert_confidence": 0.166081041097641,
-      "system_category": "شكاوى",
+      "system_category": "مشاكل البطاقة",
       "system_sentiment": "negative",
       "path": "llm"
     },
@@ -510,8 +509,8 @@
       "bert_category": "مشاكل البطاقة",
       "bert_confidence": 0.6382067203521729,
       "system_category": "مشاكل البطاقة",
-      "system_sentiment": "negative",
-      "path": "llm"
+      "system_sentiment": "neutral",
+      "path": "bert"
     },
     {
       "text": "بدي اطلب بطاقه جديده بدل التالفه",
@@ -520,7 +519,7 @@
       "bert_category": "مشاكل البطاقة",
       "bert_confidence": 0.881928563117981,
       "system_category": "مشاكل البطاقة",
-      "system_sentiment": "negative",
+      "system_sentiment": "neutral",
       "path": "bert"
     },
     {
@@ -530,7 +529,7 @@
       "bert_category": "مشاكل البطاقة",
       "bert_confidence": 0.8392268419265747,
       "system_category": "مشاكل البطاقة",
-      "system_sentiment": "negative",
+      "system_sentiment": "neutral",
       "path": "bert"
     },
     {
@@ -559,7 +558,7 @@
       "sentiment": "positive",
       "bert_category": "تأخر التحويلات",
       "bert_confidence": 0.44010084867477417,
-      "system_category": "استفسارات عامة",
+      "system_category": "خدمات إلكترونية",
       "system_sentiment": "positive",
       "path": "llm"
     },
@@ -571,7 +570,7 @@
       "bert_confidence": 0.5180506110191345,
       "system_category": "مشاكل البطاقة",
       "system_sentiment": "negative",
-      "path": "llm"
+      "path": "bert"
     },
     {
       "text": "بدي ارفع سقف السحب اليومي للبطاقه",
@@ -580,7 +579,7 @@
       "bert_category": "استفسارات الرصيد",
       "bert_confidence": 0.4285234212875366,
       "system_category": "مشاكل البطاقة",
-      "system_sentiment": "negative",
+      "system_sentiment": "neutral",
       "path": "llm"
     },
     {
@@ -599,8 +598,8 @@
       "sentiment": "negative",
       "bert_category": "استفسارات الرصيد",
       "bert_confidence": 0.20205162465572357,
-      "system_category": "استفسارات عامة",
-      "system_sentiment": "negative",
+      "system_category": "رسوم غير متوقعة",
+      "system_sentiment": "neutral",
       "path": "llm"
     },
     {
@@ -611,7 +610,7 @@
       "bert_confidence": 0.6747991442680359,
       "system_category": "رسوم غير متوقعة",
       "system_sentiment": "negative",
-      "path": "llm"
+      "path": "bert"
     },
     {
       "text": "في استقطاع شهري جديد ما حدا خبرني عنه",
@@ -620,7 +619,7 @@
       "bert_category": "رسوم غير متوقعة",
       "bert_confidence": 0.7213003039360046,
       "system_category": "رسوم غير متوقعة",
-      "system_sentiment": "negative",
+      "system_sentiment": "neutral",
       "path": "bert"
     },
     {
@@ -660,7 +659,7 @@
       "bert_category": "رسوم غير متوقعة",
       "bert_confidence": 0.9083951115608215,
       "system_category": "رسوم غير متوقعة",
-      "system_sentiment": "negative",
+      "system_sentiment": "positive",
       "path": "bert"
     },
     {
@@ -670,7 +669,7 @@
       "bert_category": "رسوم غير متوقعة",
       "bert_confidence": 0.9010174870491028,
       "system_category": "رسوم غير متوقعة",
-      "system_sentiment": "negative",
+      "system_sentiment": "neutral",
       "path": "bert"
     },
     {
@@ -700,7 +699,7 @@
       "bert_category": "تحديث البيانات",
       "bert_confidence": 0.7569524645805359,
       "system_category": "تحديث البيانات",
-      "system_sentiment": "negative",
+      "system_sentiment": "neutral",
       "path": "bert"
     },
     {
@@ -710,7 +709,7 @@
       "bert_category": "تحديث البيانات",
       "bert_confidence": 0.8234546780586243,
       "system_category": "تحديث البيانات",
-      "system_sentiment": "negative",
+      "system_sentiment": "neutral",
       "path": "bert"
     },
     {
@@ -730,7 +729,7 @@
       "bert_category": "مشاكل التطبيق",
       "bert_confidence": 0.7561385631561279,
       "system_category": "مشاكل التطبيق",
-      "system_sentiment": "negative",
+      "system_sentiment": "neutral",
       "path": "bert"
     },
     {
@@ -739,9 +738,9 @@
       "sentiment": "negative",
       "bert_category": "مشاكل التطبيق",
       "bert_confidence": 0.695595383644104,
-      "system_category": "عبث",
+      "system_category": "مشاكل التطبيق",
       "system_sentiment": "neutral",
-      "path": "llm"
+      "path": "bert"
     },
     {
       "text": "بدي اضيف ايميل ع حسابي",
@@ -769,8 +768,8 @@
       "sentiment": "positive",
       "bert_category": "تحديث البيانات",
       "bert_confidence": 0.3339933753013611,
-      "system_category": "تحديث البيانات",
-      "system_sentiment": "positive",
+      "system_category": "استفسارات عامة",
+      "system_sentiment": "neutral",
       "path": "llm"
     },
     {
@@ -779,8 +778,8 @@
       "sentiment": "negative",
       "bert_category": "مشاكل التطبيق",
       "bert_confidence": 0.39710739254951477,
-      "system_category": "تحديث البيانات",
-      "system_sentiment": "negative",
+      "system_category": "استفسارات عامة",
+      "system_sentiment": "neutral",
       "path": "llm"
     },
     {
@@ -790,7 +789,7 @@
       "bert_category": "ATM",
       "bert_confidence": 0.8039461970329285,
       "system_category": "ATM",
-      "system_sentiment": "negative",
+      "system_sentiment": "neutral",
       "path": "bert"
     },
     {
@@ -799,8 +798,8 @@
       "sentiment": "negative",
       "bert_category": "استفسارات الرصيد",
       "bert_confidence": 0.4825437366962433,
-      "system_category": "شكاوى",
-      "system_sentiment": "negative",
+      "system_category": "استفسارات عامة",
+      "system_sentiment": "neutral",
       "path": "llm"
     },
     {
@@ -810,7 +809,7 @@
       "bert_category": "ATM",
       "bert_confidence": 0.8356742262840271,
       "system_category": "ATM",
-      "system_sentiment": "negative",
+      "system_sentiment": "neutral",
       "path": "bert"
     },
     {
@@ -819,9 +818,9 @@
       "sentiment": "neutral",
       "bert_category": "ATM",
       "bert_confidence": 0.5812261700630188,
-      "system_category": "استفسارات عامة",
-      "system_sentiment": "positive",
-      "path": "llm"
+      "system_category": "ATM",
+      "system_sentiment": "neutral",
+      "path": "bert"
     },
     {
       "text": "الماكينه بلعت البطاقه بنص العمليه",
@@ -829,8 +828,8 @@
       "sentiment": "negative",
       "bert_category": "ATM",
       "bert_confidence": 0.3942684233188629,
-      "system_category": "مشاكل البطاقة",
-      "system_sentiment": "negative",
+      "system_category": "استفسارات عامة",
+      "system_sentiment": "neutral",
       "path": "llm"
     },
     {
@@ -850,7 +849,7 @@
       "bert_category": "ATM",
       "bert_confidence": 0.8511002063751221,
       "system_category": "ATM",
-      "system_sentiment": "negative",
+      "system_sentiment": "neutral",
       "path": "bert"
     },
     {
@@ -860,7 +859,7 @@
       "bert_category": "ATM",
       "bert_confidence": 0.8535329699516296,
       "system_category": "ATM",
-      "system_sentiment": "negative",
+      "system_sentiment": "neutral",
       "path": "bert"
     },
     {
@@ -869,9 +868,9 @@
       "sentiment": "positive",
       "bert_category": "ATM",
       "bert_confidence": 0.6312796473503113,
-      "system_category": "استفسارات عامة",
+      "system_category": "ATM",
       "system_sentiment": "neutral",
-      "path": "llm"
+      "path": "bert"
     },
     {
       "text": "بقدر اسحب دولار من صرافاتكم",
@@ -879,9 +878,9 @@
       "sentiment": "neutral",
       "bert_category": "ATM",
       "bert_confidence": 0.5382716059684753,
-      "system_category": "شكاوى",
-      "system_sentiment": "negative",
-      "path": "llm"
+      "system_category": "ATM",
+      "system_sentiment": "neutral",
+      "path": "bert"
     },
     {
       "text": "كيف بفعل خدمة الرسايل القصيره للحساب",
@@ -910,7 +909,7 @@
       "bert_category": "خدمات إلكترونية",
       "bert_confidence": 0.7178314924240112,
       "system_category": "خدمات إلكترونية",
-      "system_sentiment": "negative",
+      "system_sentiment": "neutral",
       "path": "bert"
     },
     {
@@ -919,7 +918,7 @@
       "sentiment": "neutral",
       "bert_category": "خدمات إلكترونية",
       "bert_confidence": 0.3643561601638794,
-      "system_category": "خدمات إلكترونية",
+      "system_category": "استفسارات عامة",
       "system_sentiment": "neutral",
       "path": "llm"
     },
@@ -929,7 +928,7 @@
       "sentiment": "neutral",
       "bert_category": "شركات",
       "bert_confidence": 0.28037229180336,
-      "system_category": "خدمات إلكترونية",
+      "system_category": "استفسارات عامة",
       "system_sentiment": "neutral",
       "path": "llm"
     },
@@ -940,7 +939,7 @@
       "bert_category": "خدمات إلكترونية",
       "bert_confidence": 0.7333247661590576,
       "system_category": "خدمات إلكترونية",
-      "system_sentiment": "negative",
+      "system_sentiment": "neutral",
       "path": "bert"
     },
     {
@@ -950,7 +949,7 @@
       "bert_category": "خدمات إلكترونية",
       "bert_confidence": 0.7794654369354248,
       "system_category": "خدمات إلكترونية",
-      "system_sentiment": "negative",
+      "system_sentiment": "neutral",
       "path": "bert"
     },
     {
@@ -960,7 +959,7 @@
       "bert_category": "خدمات إلكترونية",
       "bert_confidence": 0.8470000624656677,
       "system_category": "خدمات إلكترونية",
-      "system_sentiment": "positive",
+      "system_sentiment": "neutral",
       "path": "bert"
     },
     {
@@ -970,7 +969,7 @@
       "bert_category": "شركات",
       "bert_confidence": 0.4093427360057831,
       "system_category": "استفسارات عامة",
-      "system_sentiment": "negative",
+      "system_sentiment": "neutral",
       "path": "llm"
     },
     {
@@ -990,7 +989,7 @@
       "bert_category": "شكاوى",
       "bert_confidence": 0.7312379479408264,
       "system_category": "شكاوى",
-      "system_sentiment": "negative",
+      "system_sentiment": "neutral",
       "path": "bert"
     },
     {
@@ -999,8 +998,8 @@
       "sentiment": "negative",
       "bert_category": "شكاوى",
       "bert_confidence": 0.2972709834575653,
-      "system_category": "شكاوى",
-      "system_sentiment": "negative",
+      "system_category": "استفسارات عامة",
+      "system_sentiment": "neutral",
       "path": "llm"
     },
     {
@@ -1009,8 +1008,8 @@
       "sentiment": "negative",
       "bert_category": "شكاوى",
       "bert_confidence": 0.4194769263267517,
-      "system_category": "شكاوى",
-      "system_sentiment": "negative",
+      "system_category": "استفسارات عامة",
+      "system_sentiment": "neutral",
       "path": "llm"
     },
     {
@@ -1019,8 +1018,8 @@
       "sentiment": "negative",
       "bert_category": "عبث",
       "bert_confidence": 0.4714628756046295,
-      "system_category": "شكاوى",
-      "system_sentiment": "negative",
+      "system_category": "استفسارات عامة",
+      "system_sentiment": "neutral",
       "path": "llm"
     },
     {
@@ -1030,7 +1029,7 @@
       "bert_category": "شكاوى",
       "bert_confidence": 0.752161979675293,
       "system_category": "شكاوى",
-      "system_sentiment": "negative",
+      "system_sentiment": "neutral",
       "path": "bert"
     },
     {
@@ -1039,8 +1038,8 @@
       "sentiment": "negative",
       "bert_category": "شكاوى",
       "bert_confidence": 0.33219748735427856,
-      "system_category": "شكاوى",
-      "system_sentiment": "negative",
+      "system_category": "استفسارات عامة",
+      "system_sentiment": "neutral",
       "path": "llm"
     },
     {
@@ -1049,8 +1048,8 @@
       "sentiment": "negative",
       "bert_category": "تأخر التحويلات",
       "bert_confidence": 0.19105122983455658,
-      "system_category": "شكاوى",
-      "system_sentiment": "negative",
+      "system_category": "استفسارات عامة",
+      "system_sentiment": "neutral",
       "path": "llm"
     },
     {
@@ -1060,7 +1059,7 @@
       "bert_category": "شكاوى",
       "bert_confidence": 0.4077207148075104,
       "system_category": "استفسارات عامة",
-      "system_sentiment": "positive",
+      "system_sentiment": "neutral",
       "path": "llm"
     },
     {
@@ -1069,8 +1068,8 @@
       "sentiment": "negative",
       "bert_category": "عبث",
       "bert_confidence": 0.47684556245803833,
-      "system_category": "رسوم غير متوقعة",
-      "system_sentiment": "negative",
+      "system_category": "استفسارات عامة",
+      "system_sentiment": "neutral",
       "path": "llm"
     },
     {
@@ -1079,8 +1078,8 @@
       "sentiment": "negative",
       "bert_category": "شكاوى",
       "bert_confidence": 0.4102553725242615,
-      "system_category": "شكاوى",
-      "system_sentiment": "negative",
+      "system_category": "استفسارات عامة",
+      "system_sentiment": "neutral",
       "path": "llm"
     },
     {
@@ -1090,7 +1089,7 @@
       "bert_category": "احتيال",
       "bert_confidence": 0.8896636366844177,
       "system_category": "احتيال",
-      "system_sentiment": "negative",
+      "system_sentiment": "neutral",
       "path": "bert"
     },
     {
@@ -1099,9 +1098,9 @@
       "sentiment": "negative",
       "bert_category": "احتيال",
       "bert_confidence": 0.5121123194694519,
-      "system_category": "استفسارات الرصيد",
+      "system_category": "احتيال",
       "system_sentiment": "neutral",
-      "path": "llm"
+      "path": "bert"
     },
     {
       "text": "حد استخدم بطاقتي وسحب مصاري وانا ما عملت اشي",
@@ -1110,7 +1109,7 @@
       "bert_category": "مشاكل البطاقة",
       "bert_confidence": 0.8169261813163757,
       "system_category": "مشاكل البطاقة",
-      "system_sentiment": "negative",
+      "system_sentiment": "neutral",
       "path": "bert"
     },
     {
@@ -1119,9 +1118,9 @@
       "sentiment": "negative",
       "bert_category": "احتيال",
       "bert_confidence": 0.6976468563079834,
-      "system_category": "شكاوى",
-      "system_sentiment": "negative",
-      "path": "llm"
+      "system_category": "احتيال",
+      "system_sentiment": "neutral",
+      "path": "bert"
     },
     {
       "text": "في عمليات شراء ع بطاقتي انا ما عملتها",
@@ -1130,7 +1129,7 @@
       "bert_category": "مشاكل البطاقة",
       "bert_confidence": 0.8711912035942078,
       "system_category": "مشاكل البطاقة",
-      "system_sentiment": "negative",
+      "system_sentiment": "neutral",
       "path": "bert"
     },
     {
@@ -1139,8 +1138,8 @@
       "sentiment": "negative",
       "bert_category": "احتيال",
       "bert_confidence": 0.4931532144546509,
-      "system_category": "شكاوى",
-      "system_sentiment": "negative",
+      "system_category": "استفسارات عامة",
+      "system_sentiment": "neutral",
       "path": "llm"
     },
     {
@@ -1149,8 +1148,8 @@
       "sentiment": "negative",
       "bert_category": "احتيال",
       "bert_confidence": 0.41393572092056274,
-      "system_category": "شكاوى",
-      "system_sentiment": "negative",
+      "system_category": "استفسارات عامة",
+      "system_sentiment": "neutral",
       "path": "llm"
     },
     {
@@ -1159,8 +1158,8 @@
       "sentiment": "neutral",
       "bert_category": "تحديث البيانات",
       "bert_confidence": 0.46160635352134705,
-      "system_category": "شكاوى",
-      "system_sentiment": "negative",
+      "system_category": "استفسارات عامة",
+      "system_sentiment": "neutral",
       "path": "llm"
     },
     {
@@ -1170,7 +1169,7 @@
       "bert_category": "احتيال",
       "bert_confidence": 0.8362079858779907,
       "system_category": "احتيال",
-      "system_sentiment": "negative",
+      "system_sentiment": "neutral",
       "path": "bert"
     },
     {
@@ -1179,9 +1178,9 @@
       "sentiment": "positive",
       "bert_category": "احتيال",
       "bert_confidence": 0.6152389645576477,
-      "system_category": "شكاوى",
-      "system_sentiment": "negative",
-      "path": "llm"
+      "system_category": "احتيال",
+      "system_sentiment": "neutral",
+      "path": "bert"
     },
     {
       "text": "بدي افتح حساب لشركتي الجديده شو المطلوب",
@@ -1219,7 +1218,7 @@
       "sentiment": "neutral",
       "bert_category": "رسوم غير متوقعة",
       "bert_confidence": 0.29021117091178894,
-      "system_category": "استفسارات الرصيد",
+      "system_category": "استفسارات عامة",
       "system_sentiment": "neutral",
       "path": "llm"
     },
@@ -1239,7 +1238,7 @@
       "sentiment": "neutral",
       "bert_category": "شركات",
       "bert_confidence": 0.4471690058708191,
-      "system_category": "عبث",
+      "system_category": "استفسارات عامة",
       "system_sentiment": "neutral",
       "path": "llm"
     },
@@ -1249,7 +1248,7 @@
       "sentiment": "neutral",
       "bert_category": "شركات",
       "bert_confidence": 0.231056347489357,
-      "system_category": "شركات",
+      "system_category": "استفسارات عامة",
       "system_sentiment": "neutral",
       "path": "llm"
     },
@@ -1259,8 +1258,8 @@
       "sentiment": "neutral",
       "bert_category": "شركات",
       "bert_confidence": 0.29718026518821716,
-      "system_category": "استفسارات الرصيد",
-      "system_sentiment": "positive",
+      "system_category": "استفسارات عامة",
+      "system_sentiment": "neutral",
       "path": "llm"
     },
     {
@@ -1269,9 +1268,9 @@
       "sentiment": "positive",
       "bert_category": "شكاوى",
       "bert_confidence": 0.522252082824707,
-      "system_category": "استفسارات عامة",
-      "system_sentiment": "positive",
-      "path": "llm"
+      "system_category": "شكاوى",
+      "system_sentiment": "neutral",
+      "path": "bert"
     },
     {
       "text": "معرض سيارات وبدنا نظام دفعات للزباين",
@@ -1279,7 +1278,7 @@
       "sentiment": "neutral",
       "bert_category": "شركات",
       "bert_confidence": 0.3534969389438629,
-      "system_category": "مشاكل التطبيق",
+      "system_category": "استفسارات عامة",
       "system_sentiment": "neutral",
       "path": "llm"
     },
@@ -1301,7 +1300,7 @@
       "bert_confidence": 0.502072811126709,
       "system_category": "استفسارات عامة",
       "system_sentiment": "neutral",
-      "path": "llm"
+      "path": "bert"
     },
     {
       "text": "شو شروط فتح حساب توفير",
@@ -1320,7 +1319,7 @@
       "bert_category": "استفسارات عامة",
       "bert_confidence": 0.7788776159286499,
       "system_category": "استفسارات عامة",
-      "system_sentiment": "negative",
+      "system_sentiment": "neutral",
       "path": "bert"
     },
     {
@@ -1359,8 +1358,8 @@
       "sentiment": "neutral",
       "bert_category": "استفسارات الرصيد",
       "bert_confidence": 0.2399078756570816,
-      "system_category": "شكاوى",
-      "system_sentiment": "negative",
+      "system_category": "استفسارات عامة",
+      "system_sentiment": "neutral",
       "path": "llm"
     },
     {
@@ -1469,8 +1468,8 @@
       "sentiment": "neutral",
       "bert_category": "مشاكل التطبيق",
       "bert_confidence": 0.4590580463409424,
-      "system_category": "شكاوى",
-      "system_sentiment": "negative",
+      "system_category": "استفسارات عامة",
+      "system_sentiment": "neutral",
       "path": "llm"
     },
     {
