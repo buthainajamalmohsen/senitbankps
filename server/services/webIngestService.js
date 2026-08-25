@@ -41,6 +41,89 @@ const BANK_PAGES = [
 
     // الشركات
     { url: 'https://www.islamicbank.ps/ar/business', category: 'شركات' },
+
+    // بطاقات — تفاصيل كل بطاقة على حدة (اكتُشفت 2026-08-25: صفحة القائمة العامة وحدها
+    // كانت مسحوبة، بلا تفاصيل مزايا/خدمات كل بطاقة فرديّاً)
+    { url: 'https://www.islamicbank.ps/ar/personal/cards/3DSecure', category: 'مشاكل البطاقة' },
+    { url: 'https://www.islamicbank.ps/ar/personal/cards/contactless', category: 'مشاكل البطاقة' },
+    { url: 'https://www.islamicbank.ps/ar/personal/cards/debit', category: 'مشاكل البطاقة' },
+    { url: 'https://www.islamicbank.ps/ar/personal/cards/PaymentRing', category: 'مشاكل البطاقة' },
+    { url: 'https://www.islamicbank.ps/ar/personal/cards/PCIDSS', category: 'مشاكل البطاقة' },
+    { url: 'https://www.islamicbank.ps/ar/personal/cards/PIBprepaidcard', category: 'مشاكل البطاقة' },
+    { url: 'https://www.islamicbank.ps/ar/personal/cards/PlatinumMastercard', category: 'مشاكل البطاقة' },
+    { url: 'https://www.islamicbank.ps/ar/personal/cards/tayseer-card', category: 'مشاكل البطاقة' },
+    { url: 'https://www.islamicbank.ps/ar/personal/cards/WorldeliteMastercard', category: 'مشاكل البطاقة' },
+    { url: 'https://www.islamicbank.ps/ar/personal/cards/WorldMastercard', category: 'مشاكل البطاقة' },
+
+    // حسابات — أنواع إضافية
+    { url: 'https://www.islamicbank.ps/ar/personal/accounts/current', category: 'استفسارات الرصيد' },
+    { url: 'https://www.islamicbank.ps/ar/personal/accounts/FinancialInclusionAccount', category: 'استفسارات الرصيد' },
+    { url: 'https://www.islamicbank.ps/ar/personal/accounts/salary', category: 'استفسارات الرصيد' },
+
+    // خدمات إلكترونية — تفاصيل إضافية
+    { url: 'https://www.islamicbank.ps/ar/personal/electronic-services/atm', category: 'ATM' },
+    { url: 'https://www.islamicbank.ps/ar/personal/electronic-services/cash-deposit', category: 'ATM' },
+    { url: 'https://www.islamicbank.ps/ar/personal/electronic-services/Checkdeposit', category: 'ATM' },
+    { url: 'https://www.islamicbank.ps/ar/personal/electronic-services/dcc', category: 'ATM' },
+    { url: 'https://www.islamicbank.ps/ar/personal/electronic-services/currencyexchange', category: 'خدمات إلكترونية' },
+    { url: 'https://www.islamicbank.ps/ar/personal/electronic-services/iDplus', category: 'خدمات إلكترونية' },
+    { url: 'https://www.islamicbank.ps/ar/personal/electronic-services/IPPiBURAQ', category: 'خدمات إلكترونية' },
+    { url: 'https://www.islamicbank.ps/ar/personal/electronic-services/islamionline', category: 'خدمات إلكترونية' },
+    { url: 'https://www.islamicbank.ps/ar/personal/electronic-services/IslamiTalk', category: 'خدمات إلكترونية' },
+    { url: 'https://www.islamicbank.ps/ar/personal/electronic-services/Quick', category: 'خدمات إلكترونية' },
+    { url: 'https://www.islamicbank.ps/ar/personal/electronic-services/sms', category: 'خدمات إلكترونية' },
+
+    // برامج تمويل — إضافية
+    { url: 'https://www.islamicbank.ps/ar/personal/finance/about', category: 'استفسارات عامة' },
+    { url: 'https://www.islamicbank.ps/ar/personal/finance/Carsinsurancefinance', category: 'استفسارات عامة' },
+    { url: 'https://www.islamicbank.ps/ar/personal/finance/commodities', category: 'استفسارات عامة' },
+    { url: 'https://www.islamicbank.ps/ar/personal/finance/istisna', category: 'استفسارات عامة' },
+    { url: 'https://www.islamicbank.ps/ar/personal/finance/JerusalemProgram', category: 'استفسارات عامة' },
+    { url: 'https://www.islamicbank.ps/ar/personal/finance/retirees', category: 'استفسارات عامة' },
+
+    // خدمات أخرى للأفراد
+    { url: 'https://www.islamicbank.ps/ar/personal/services/iban', category: 'استفسارات عامة' },
+    { url: 'https://www.islamicbank.ps/ar/personal/services/safe-boxes', category: 'استفسارات عامة' },
+    { url: 'https://www.islamicbank.ps/ar/personal/services/western-union', category: 'استفسارات عامة' },
+
+    // قسم الشركات — كامل (اكتُشف 2026-08-25، لم يكن مسحوباً إطلاقاً عدا الصفحة الرئيسية)
+    { url: 'https://www.islamicbank.ps/ar/business/accounts', category: 'شركات' },
+    { url: 'https://www.islamicbank.ps/ar/business/accounts/corporate', category: 'شركات' },
+    { url: 'https://www.islamicbank.ps/ar/business/accounts/time-deposit', category: 'شركات' },
+    { url: 'https://www.islamicbank.ps/ar/business/cards', category: 'شركات' },
+    { url: 'https://www.islamicbank.ps/ar/business/cards/3DSecure', category: 'شركات' },
+    { url: 'https://www.islamicbank.ps/ar/business/cards/contactless', category: 'شركات' },
+    { url: 'https://www.islamicbank.ps/ar/business/cards/debit', category: 'شركات' },
+    { url: 'https://www.islamicbank.ps/ar/business/cards/Depositcard', category: 'شركات' },
+    { url: 'https://www.islamicbank.ps/ar/business/cards/PCIDSS', category: 'شركات' },
+    { url: 'https://www.islamicbank.ps/ar/business/cards/PIBprepaidcard', category: 'شركات' },
+    { url: 'https://www.islamicbank.ps/ar/business/cards/PlatinumMastercard', category: 'شركات' },
+    { url: 'https://www.islamicbank.ps/ar/business/cards/WorldeliteMastercard', category: 'شركات' },
+    { url: 'https://www.islamicbank.ps/ar/business/cards/WorldMastercard', category: 'شركات' },
+    { url: 'https://www.islamicbank.ps/ar/business/electronic-services', category: 'شركات' },
+    { url: 'https://www.islamicbank.ps/ar/business/electronic-services/atm', category: 'شركات' },
+    { url: 'https://www.islamicbank.ps/ar/business/electronic-services/cash-deposit', category: 'شركات' },
+    { url: 'https://www.islamicbank.ps/ar/business/electronic-services/Checkdeposit', category: 'شركات' },
+    { url: 'https://www.islamicbank.ps/ar/business/electronic-services/currencyexchange', category: 'شركات' },
+    { url: 'https://www.islamicbank.ps/ar/business/electronic-services/dcc', category: 'شركات' },
+    { url: 'https://www.islamicbank.ps/ar/business/electronic-services/E-SADAD', category: 'شركات' },
+    { url: 'https://www.islamicbank.ps/ar/business/electronic-services/IPPiBURAQ', category: 'شركات' },
+    { url: 'https://www.islamicbank.ps/ar/business/electronic-services/islamimobile', category: 'شركات' },
+    { url: 'https://www.islamicbank.ps/ar/business/electronic-services/islamionline', category: 'شركات' },
+    { url: 'https://www.islamicbank.ps/ar/business/electronic-services/IslamiTalk', category: 'شركات' },
+    { url: 'https://www.islamicbank.ps/ar/business/electronic-services/sms', category: 'شركات' },
+    { url: 'https://www.islamicbank.ps/ar/business/finance', category: 'شركات' },
+    { url: 'https://www.islamicbank.ps/ar/business/finance/about', category: 'شركات' },
+    { url: 'https://www.islamicbank.ps/ar/business/finance/direct', category: 'شركات' },
+    { url: 'https://www.islamicbank.ps/ar/business/finance/indirect', category: 'شركات' },
+    { url: 'https://www.islamicbank.ps/ar/business/finance/SustainabilityFund', category: 'شركات' },
+    { url: 'https://www.islamicbank.ps/ar/business/services', category: 'شركات' },
+    { url: 'https://www.islamicbank.ps/ar/business/services/currency-exchange', category: 'شركات' },
+    { url: 'https://www.islamicbank.ps/ar/business/services/fees', category: 'شركات' },
+    { url: 'https://www.islamicbank.ps/ar/business/services/iban', category: 'شركات' },
+    { url: 'https://www.islamicbank.ps/ar/business/services/safe-boxes', category: 'شركات' },
+    { url: 'https://www.islamicbank.ps/ar/business/services/transfers', category: 'شركات' },
+    { url: 'https://www.islamicbank.ps/ar/business/services/western-union', category: 'شركات' },
 ];
 
 const STOP_WORDS = new Set(['في', 'من', 'على', 'إلى', 'عن', 'مع', 'هذا', 'هذه', 'التي', 'الذي', 'أو', 'و', 'ما', 'كل', 'بعد', 'قبل', 'عند', 'كما', 'لكن', 'إذا', 'حتى']);
