@@ -1057,6 +1057,7 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
 
       if (!response.ok) throw new Error(t("conv.toast.evalServerFailed"));
       const data = await response.json();
+      if (!data.evaluation) throw new Error(t("conv.toast.evalServerFailed"));
       setEvaluationResult(data.evaluation);
       toast.success(t("conv.toast.evalDone"));
     } catch (error: any) {
