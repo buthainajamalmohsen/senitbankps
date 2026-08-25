@@ -2007,6 +2007,11 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
                     )}
                     <ChannelIcon channel={selectedConversation.channel} size="sm" />
                     <SentimentBadge sentiment={selectedConversation.sentiment} />
+                    {selectedConversation.category && (
+                      <Badge variant="outline" className="h-5 px-2 text-[10px] font-bold bg-primary/5 border-primary/20 text-primary">
+                        {selectedConversation.category}
+                      </Badge>
+                    )}
                   </>
                 )}
               </div>

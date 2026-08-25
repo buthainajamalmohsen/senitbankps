@@ -1,10 +1,14 @@
 /**
  * التقييم الشامل على المجموعة الذهبية (eval_gold_set.csv — 140 رسالة مصنّفة يدوياً).
  *
- * يقيس ثلاثة أرقام يمكن الدفاع عنها أكاديمياً:
+ * يقيس هالأرقام يمكن الدفاع عنها أكاديمياً:
  *  1) دقة المصنّف المدرّب وحده (AraBERT v2 عبر خدمة 8001).
- *  2) دقة تصنيف النظام كاملاً: المصنّف إذا ثقته ≥ 0.70 وإلا الـ LLM — نفس منطق الإنتاج في aiService.
- *  3) دقة تحليل المشاعر (مسار الـ LLM مع قاعدة «عبث ← محايد» كما في الإنتاج).
+ *  2) دقة تصنيف النظام كاملاً: المصنّف إذا ثقته ≥ 0.50 نأخذ فئته، وتحتها نُحيل الرسالة
+ *     للـ LLM مع سياق آخر 5 رسائل — نفس منطق الإنتاج في aiService.
+ *     (0.50 مقيسة على هالمجموعة الذهبية: فوقها دقة 91.7% وتحتها 45.5%.)
+ *  3) دقة تحليل المشاعر: CAMeL-BERT DA مباشرة (نفس الاستدعاء الفعلي بالإنتاج)،
+ *     مقارنة بخط أساس LLM، والمشاعر النهائية للنظام (CAMeL أولاً ثم LLM احتياطي،
+ *     مع قاعدة «عبث ← محايد» كما في الإنتاج).
  *
  * التشغيل (خدمة 8001 يجب أن تكون شغالة): cd server && node ../run_evaluation.cjs
  * الناتج: eval_results.json + حفظ في system_settings (key=model_eval_results) لصفحة مقاييس النموذج.
@@ -16,7 +20,28 @@ const { createRequire } = require('module');
 const serverRequire = createRequire(path.join(__dirname, 'server', 'package.json'));
 const axios = serverRequire('axios');
 const aiService = require(path.join(__dirname, 'server', 'services', 'aiService'));
-const { supabase } = require(path.join(__dirname, 'server', 'config'));
+const { supabase, huggingface } = require(path.join(__dirname, 'server', 'config'));
+
+// ── قياس المشاعر من CAMeL-BERT مباشرة (نفس استدعاء callCamelBERT في aiService.js) ──
+async function callCamelBERTEval(text) {
+    try {
+        if (!huggingface?.apiKey) return null;
+        const response = await axios.post(
+            'https://api-inference.huggingface.co/models/CAMeL-Lab/bert-base-arabic-camelbert-da-sentiment',
+            { inputs: text },
+            { headers: { Authorization: `Bearer ${huggingface.apiKey}` }, timeout: 10000 }
+        );
+        const results = response.data?.[0];
+        if (!results || !Array.isArray(results)) return null;
+        const top = results.reduce((a, b) => a.score > b.score ? a : b);
+        const label = top.label.toLowerCase();
+        const mapped = label === 'positive' ? 'positive' : label === 'negative' ? 'negative' : 'neutral';
+        return { sentiment: mapped, confidence: top.score };
+    } catch (e) {
+        if (e.response?.status !== 503) console.warn(`⚠️ [CAMeL-BERT eval] ${e.response?.data?.error || e.message}`);
+        return null;   // ما بنكسر التقييم إذا الخدمة واقعة
+    }
+}
 
 const CONFIDENCE_GATE = 0.50; // نفس عتبة الإنتاج في aiService — مضبوطة على نتائج المجموعة الذهبية
 const CLASSIFY_URL = 'http://localhost:8001/classify';
@@ -75,7 +100,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     let done = 0;
 
     for (const row of gold) {
-        const r = { ...row, bert_category: null, bert_confidence: null, system_category: null, system_sentiment: null, path: null };
+        const r = { ...row, bert_category: null, bert_confidence: null, system_category: null, system_sentiment: null, path: null,
+                    camel_sentiment: null, camel_confidence: null, llm_sentiment: null };
         try {
             // (1) المصنّف المحلي
             const bert = (await axios.post(CLASSIFY_URL, { text: row.text }, { timeout: 15000 })).data;
@@ -96,6 +122,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
                 console.warn(`⚠️ LLM failed for "${row.text.slice(0, 30)}...": ${e.message}`);
             }
 
+            // (2b) المشاعر من CAMeL-BERT — الموديل اللي بيشتغل فعلياً بالإنتاج
+            const camel = await callCamelBERTEval(row.text);
+            if (camel) { r.camel_sentiment = camel.sentiment; r.camel_confidence = camel.confidence; }
+            r.llm_sentiment = llm.sentiment;
+
             // (3) بوابة الثقة — نفس منطق الإنتاج
             if (bert.confidence >= CONFIDENCE_GATE) {
                 r.system_category = bert.category;
@@ -105,8 +136,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
                 r.path = 'llm';
             }
 
-            // (4) قاعدة الإنتاج: العبث مشاعره محايدة
-            r.system_sentiment = r.system_category === 'عبث' ? 'neutral' : llm.sentiment;
+            // (4) قاعدة الإنتاج: العبث مشاعره محايدة، وإلا CAMeL-BERT أولاً ثم الـ LLM احتياطي
+            r.system_sentiment = r.system_category === 'عبث'
+                ? 'neutral'
+                : (r.camel_sentiment || llm.sentiment);
         } catch (e) {
             console.error(`❌ Row failed: ${e.message}`);
         }
@@ -124,6 +157,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const sentCorrect = ok.filter(r => r.system_sentiment === r.sentiment).length;
     const bertHandled = ok.filter(r => r.path === 'bert').length;
     const bertHandledCorrect = ok.filter(r => r.path === 'bert' && r.system_category === r.category).length;
+
+    const camelRows = ok.filter(r => r.camel_sentiment);
+    const camelCorrect = camelRows.filter(r => r.camel_sentiment === r.sentiment).length;
+    const llmSentCorrect = ok.filter(r => r.llm_sentiment === r.sentiment).length;
 
     const perCategory = {};
     for (const cat of VALID_CATEGORIES) {
@@ -143,6 +180,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
         classifier_accuracy: pct(bertCorrect, ok.length),
         system_category_accuracy: pct(sysCorrect, ok.length),
         sentiment_accuracy: pct(sentCorrect, ok.length),
+        camelbert_sentiment_accuracy: pct(camelCorrect, camelRows.length),
+        camelbert_coverage: pct(camelRows.length, ok.length),
+        llm_sentiment_accuracy_baseline: pct(llmSentCorrect, ok.length),
         bert_coverage: pct(bertHandled, ok.length),
         bert_precision_when_confident: pct(bertHandledCorrect, bertHandled),
         per_category: perCategory,
