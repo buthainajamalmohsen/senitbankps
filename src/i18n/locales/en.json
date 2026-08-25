@@ -989,5 +989,63 @@
       "refreshing": "Updating conversations...",
       "noPhone": "No phone number found for this conversation"
     }
+  },
+  "myProfile": {
+    "backToDashboard": "Back to dashboard",
+    "editProfile": "Edit profile",
+    "customerService": "Customer service",
+    "signInPrompt": "Please sign in to view the profile",
+    "personalInfo": "Personal information",
+    "email": "Email",
+    "department": "Department",
+    "unspecified": "Unspecified",
+    "joinDate": "Join date",
+    "unavailable": "Unavailable",
+    "permissionsAndAccess": "Permissions and access",
+    "permissionsOf": "{{role}} permissions",
+    "lastSignIn": "Last sign-in",
+    "firstSignIn": "First sign-in",
+    "nameRequired": "Please enter the full name",
+    "saveSuccess": "Changes saved successfully",
+    "saveError": "An error occurred while saving changes",
+    "permissions": {
+      "admin": [
+        "Manage all users and roles",
+        "Full system access",
+        "Manage general settings",
+        "Review all reports and analytics"
+      ],
+      "manager": [
+        "Manage the customer service team",
+        "Review and evaluate conversations",
+        "Access to reports and analytics",
+        "Manage smart alerts"
+      ],
+      "employee": [
+        "Handling customer conversations",
+        "View your own dashboard",
+        "Profile access"
+      ]
+    },
+    "edit": {
+      "title": "Edit profile",
+      "subtitle": "Update your personal information below",
+      "fullName": "Full name",
+      "fullNamePlaceholder": "Enter your full name",
+      "email": "Email",
+      "emailLocked": "The email address cannot be changed",
+      "department": "Department",
+      "departmentPlaceholder": "Enter the department name",
+      "cancel": "Cancel",
+      "save": "Save changes"
+    },
+    "stats": {
+      "title": "Performance summary",
+      "titleThisMonth": "Performance summary - this month",
+      "conversations": "Conversations this month",
+      "satisfaction": "Satisfaction rate",
+      "avgResponse": "Average response time",
+      "resolutionRate": "Resolution rate"
+    }
   }
 }

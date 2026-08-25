@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Loader2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
@@ -17,6 +18,7 @@ interface PerformanceStatsProps {
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 export function PerformanceStats({ userId }: PerformanceStatsProps) {
+  const { t } = useTranslation();
   const [stats, setStats] = useState<PerformanceData | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -65,7 +67,7 @@ export function PerformanceStats({ userId }: PerformanceStatsProps) {
     return (
       <Card className="md:col-span-2">
         <CardHeader>
-          <CardTitle>Performance summary</CardTitle>
+          <CardTitle>{t("myProfile.stats.title")}</CardTitle>
         </CardHeader>
         <CardContent className="flex items-center justify-center py-8">
           <Loader2 className="h-6 w-6 animate-spin text-primary" />
@@ -82,7 +84,7 @@ export function PerformanceStats({ userId }: PerformanceStatsProps) {
   return (
     <Card className="md:col-span-2">
       <CardHeader>
-        <CardTitle>Performance summary - this month</CardTitle>
+        <CardTitle>{t("myProfile.stats.titleThisMonth")}</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="grid gap-4 sm:grid-cols-4">
@@ -90,25 +92,25 @@ export function PerformanceStats({ userId }: PerformanceStatsProps) {
             <p className="text-3xl font-bold text-primary">
               {stats?.totalConversations || 0}
             </p>
-            <p className="text-sm text-muted-foreground">Conversations this month</p>
+            <p className="text-sm text-muted-foreground">{t("myProfile.stats.conversations")}</p>
           </div>
           <div className="rounded-lg bg-muted/50 p-4 text-center">
             <p className="text-3xl font-bold text-primary">
               {formatNumber(stats?.avgSatisfaction ?? null, "/5")}
             </p>
-            <p className="text-sm text-muted-foreground">Satisfaction rate</p>
+            <p className="text-sm text-muted-foreground">{t("myProfile.stats.satisfaction")}</p>
           </div>
           <div className="rounded-lg bg-muted/50 p-4 text-center">
             <p className="text-3xl font-bold text-primary">
               {formatNumber(stats?.avgResponseTime ?? null, " min")}
             </p>
-            <p className="text-sm text-muted-foreground">Average response time</p>
+            <p className="text-sm text-muted-foreground">{t("myProfile.stats.avgResponse")}</p>
           </div>
           <div className="rounded-lg bg-muted/50 p-4 text-center">
             <p className="text-3xl font-bold text-primary">
               {formatNumber(stats?.resolvedPercentage ?? null, "%")}
             </p>
-            <p className="text-sm text-muted-foreground">Resolution rate</p>
+            <p className="text-sm text-muted-foreground">{t("myProfile.stats.resolutionRate")}</p>
           </div>
         </div>
       </CardContent>
