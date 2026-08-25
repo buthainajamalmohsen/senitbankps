@@ -59,11 +59,14 @@ async function callAraBERT(text) {
 // للعميل — لذلك تُستبعد المهام الحسّاسة لجودة الصياغة (skipWeakModels) من الاعتماد عليه.
 const AI_PROVIDERS = [
     {
+        // llama-3.3-70b-versatile وllama-3.1-8b-instant سُحبا من Groq (2026-08-26، 404 "does
+        // not exist") — نفس نمط سحب الموديلات المجانية المتكرر. استُبدلا بموديلات تأكّدنا
+        // إنها شغالة فعلياً الآن (راجع تعليق قائمة OpenRouter تحت لنفس المشكلة سابقاً).
         name: 'Groq',
         client: groqClient,
         models: [
-            { id: "llama-3.3-70b-versatile" },
-            { id: "llama-3.1-8b-instant", weak: true },
+            { id: "openai/gpt-oss-120b" },
+            { id: "openai/gpt-oss-20b", weak: true },
         ],
     },
     {
