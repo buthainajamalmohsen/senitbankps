@@ -60,17 +60,14 @@ async function downloadMedia(mediaId) {
     }
 }
 
-// مزوّدات الرؤية (OCR) — كلاهما عبر OpenRouter. موديل Groq السابق (llama-4-scout) توقف تماماً
-// من Groq (رصدنا 2026-08: "does not exist or you do not have access to it" — Groq ما عاد
-// عندها أي موديل رؤية إطلاقاً بقائمة /v1/models)، فكان يفشل بصمت على كل صورة ويأخذ وقت
-// الطلب الأول بلا فايدة قبل ما ينتقل للاحتياطي. مزوّد ثاني احتياطي إضافي بدل الاعتماد على
-// مزوّد وحيد بعد الدرس اليوم.
-// تحديث 2026-08-28: Nemotron-VL وGemma الاثنين انسحبوا من OpenRouter ("No endpoints found" /
-// "Provider returned error" — تأكدنا من /api/v1/models إنه ما عاد فيه أي موديل بهالاسمين).
-// استبدلناهم بموديلات مجانية تدعم صور وموجودة فعلياً حالياً على OpenRouter.
+// مزوّدات الرؤية (OCR) عبر OpenRouter. جرّبنا أسماء موديلات محدَّدة (Groq llama-4-scout، ثم
+// Nemotron-VL/Gemma، ثم Ling/Inkling) وكل مرة كانت تنسحب من OpenRouter خلال أسابيع وتفشل
+// بصمت ("No endpoints found" أو تصير حصرية على أدوات agentic فقط). بدل ما نلاحق أسماء
+// موديلات ثابتة بتتغيّر باستمرار، اعتمدنا راوتر OpenRouter الرسمي `openrouter/free` — بيختار
+// تلقائياً من الموديلات المجانية الشغّالة فعلياً واللي بتدعم صور. تأكّدنا 2026-08-28 بطلب
+// حقيقي إنه بيقرأ نص من صورة بدقة.
 const VISION_PROVIDERS = [
-    { name: 'OpenRouter-Ling', url: 'https://openrouter.ai/api/v1/chat/completions', key: () => process.env.OPENROUTER_API_KEY, model: 'inclusionai/ling-3.0-flash-fin:free' },
-    { name: 'OpenRouter-Inkling', url: 'https://openrouter.ai/api/v1/chat/completions', key: () => process.env.OPENROUTER_API_KEY, model: 'thinkingmachines/inkling:free' },
+    { name: 'OpenRouter-Free', url: 'https://openrouter.ai/api/v1/chat/completions', key: () => process.env.OPENROUTER_API_KEY, model: 'openrouter/free' },
 ];
 
 /**
