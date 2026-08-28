@@ -63,11 +63,14 @@ async function downloadMedia(mediaId) {
 // مزوّدات الرؤية (OCR) — كلاهما عبر OpenRouter. موديل Groq السابق (llama-4-scout) توقف تماماً
 // من Groq (رصدنا 2026-08: "does not exist or you do not have access to it" — Groq ما عاد
 // عندها أي موديل رؤية إطلاقاً بقائمة /v1/models)، فكان يفشل بصمت على كل صورة ويأخذ وقت
-// الطلب الأول بلا فايدة قبل ما ينتقل للاحتياطي. مزوّد ثاني احتياطي إضافي (Gemma) بدل الاعتماد
-// على مزوّد وحيد بعد الدرس اليوم.
+// الطلب الأول بلا فايدة قبل ما ينتقل للاحتياطي. مزوّد ثاني احتياطي إضافي بدل الاعتماد على
+// مزوّد وحيد بعد الدرس اليوم.
+// تحديث 2026-08-28: Nemotron-VL وGemma الاثنين انسحبوا من OpenRouter ("No endpoints found" /
+// "Provider returned error" — تأكدنا من /api/v1/models إنه ما عاد فيه أي موديل بهالاسمين).
+// استبدلناهم بموديلات مجانية تدعم صور وموجودة فعلياً حالياً على OpenRouter.
 const VISION_PROVIDERS = [
-    { name: 'OpenRouter-Nemotron', url: 'https://openrouter.ai/api/v1/chat/completions', key: () => process.env.OPENROUTER_API_KEY, model: 'nvidia/nemotron-nano-12b-v2-vl:free' },
-    { name: 'OpenRouter-Gemma', url: 'https://openrouter.ai/api/v1/chat/completions', key: () => process.env.OPENROUTER_API_KEY, model: 'google/gemma-4-31b-it:free' },
+    { name: 'OpenRouter-Ling', url: 'https://openrouter.ai/api/v1/chat/completions', key: () => process.env.OPENROUTER_API_KEY, model: 'inclusionai/ling-3.0-flash-fin:free' },
+    { name: 'OpenRouter-Inkling', url: 'https://openrouter.ai/api/v1/chat/completions', key: () => process.env.OPENROUTER_API_KEY, model: 'thinkingmachines/inkling:free' },
 ];
 
 /**

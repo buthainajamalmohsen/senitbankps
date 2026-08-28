@@ -82,6 +82,28 @@ const MSG = {
         ar: 'وصلتني رسالتك، بس للتأكد من التفاصيل رح يطّلع عليها موظف مختص ويردّ عليك 🙏',
         en: "I've received your image, but to confirm the details a specialist will review it and get back to you 🙏"
     },
+    // رد ثابت لسكرين شوت شاشة "تغيير رقم الموبايل" بتطبيق البنك مع خطأ "Mobile number is invalid"
+    // (سيناريو متكرر: العميل بيكتب الرقم بصيغة غلط — صفر أولي أو رمز دولة مكرر). نص مقدَّم من المستخدم حرفياً.
+    mobileNumberInvalid: {
+        ar: 'تقدري تغيري رقم الموبايل بالخطوات التالية:\n' +
+            '• افتحي تطبيق البنك الإسلامي الفلسطيني على هاتفك.\n' +
+            '• اختاري خيار "تغيير رقم الموبايل" من قائمة الإعدادات.\n' +
+            '• من القائمة المنسدلة، اختاري رمز الدولة 970+.\n' +
+            '• اكتبي رقم الموبايل بدون الصفر الأولي، أي 597992340، بدون مسافات أو رموز.\n' +
+            '• اضغطي على حفظ أو تأكيد.\n\n' +
+            'إذا ظهرت رسالة "رقم الموبايل غير صحيح" بعد هذه الخطوات، رح أحوّلك لموظف مختص يساعدك.\n\n' +
+            'المزيد من التفاصيل: https://www.islamicbank.ps/ar/personal/electronic-services/islamimobile\n\n' +
+            'هل تحتاجين مساعدة إضافية؟',
+        en: 'You can change your mobile number with these steps:\n' +
+            '• Open the Palestine Islamic Bank app on your phone.\n' +
+            '• Choose "Change Mobile Number" from the settings menu.\n' +
+            '• From the dropdown, select the country code 970+.\n' +
+            '• Type the number without the leading zero, e.g. 597992340, with no spaces or symbols.\n' +
+            '• Tap Save or Confirm.\n\n' +
+            'If the message "Mobile number is invalid" still appears after these steps, I\'ll transfer you to a specialist who can help.\n\n' +
+            'More details: https://www.islamicbank.ps/ar/personal/electronic-services/islamimobile\n\n' +
+            'Do you need any further help?'
+    },
     unclearAudio: {
         ar: 'ما قدرت أسمع الرسالة الصوتية واضحة 🎧 ممكن تعيد تسجيلها بمكان أهدى، أو تكتبلي طلبك بالكلمات وبساعدك فوراً؟',
         en: "I couldn't hear the voice message clearly 🎧 Could you re-record it in a quieter place, or type your request and I'll help right away?"
@@ -543,6 +565,26 @@ async function handleResponseCodeImage(conversationId, customerPhone, code, lang
     return true;
 }
 
+// شاشة "تغيير رقم الموبايل" بتطبيق البنك مع خطأ تحقق — نحتاج كلا العلامتين معاً (عنوان الشاشة
+// + رسالة الخطأ) حتى ما نلتقط أي ذكر عابر لكلمة "موبايل" أو "غير صحيح" لوحدها بسياق مختلف.
+const MOBILE_NUMBER_CHANGE_TITLE = /تغي[يـ]?ر\s*رقم\s*الموبايل|change\s*mobile\s*number/i;
+const MOBILE_NUMBER_INVALID_ERROR = /mobile\s*number\s*is\s*invalid|رقم\s*الموبايل\s*غير\s*صحيح/i;
+
+/** يفحص نص مفرَّغ من صورة سكرين شوت عن شاشة تغيير رقم الموبايل مع خطأ تحقق معروف. */
+function detectMobileNumberChangeError(text) {
+    if (!text) return false;
+    return MOBILE_NUMBER_CHANGE_TITLE.test(text) && MOBILE_NUMBER_INVALID_ERROR.test(text);
+}
+
+/**
+ * صورة (سكرين شوت) لشاشة "تغيير رقم الموبايل" وفيها خطأ "Mobile number is invalid" → رد فوري
+ * ثابت (بدون LLM) بخطوات التغيير الصحيحة، بلا تصعيد (العميل عادة بيقدر يحل المشكلة بنفسه باتباع
+ * الخطوات — التصعيد مذكور بالرد نفسه كخيار احتياطي لو استمرت المشكلة).
+ */
+async function handleMobileNumberChangeError(conversationId, customerPhone, lang = 'ar') {
+    return sendBotMessage(customerPhone, pick('mobileNumberInvalid', lang), conversationId);
+}
+
 // تجميع الرشقات السريعة (Batching): لما توصل أكثر من رسالة "مفهومة" (نص أو صوت مفرَّغ) لنفس
 // المحادثة خلال نافذة قصيرة — أشيع حالة: عميل يبعت فويس ثم يبعت فويس تاني معدَّل/مكمّل خلال
 // ثوانٍ — كنا نعالج كل رسالة بخط أنابيب مستقل بالكامل بالتوازي، فالرد الأبطأ (تفريغ متأخر)
@@ -955,4 +997,4 @@ ${truncate(contextText, 1500)}
     }
 }
 
-module.exports = { handleBotTurn, scheduleBotTurn, BOT_SENDER_NAME, escalateToHuman, escalateImageUnclear, handleUnclearAudio, handleSticker, handleResponseCodeImage, cleanArabicReply, buildDirectKbReply, isSensitiveOp, sendEscalationAck, retrieveKnowledge };
+module.exports = { handleBotTurn, scheduleBotTurn, BOT_SENDER_NAME, escalateToHuman, escalateImageUnclear, handleUnclearAudio, handleSticker, handleResponseCodeImage, detectMobileNumberChangeError, handleMobileNumberChangeError, cleanArabicReply, buildDirectKbReply, isSensitiveOp, sendEscalationAck, retrieveKnowledge };

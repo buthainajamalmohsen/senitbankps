@@ -270,7 +270,7 @@ const handleIncomingMessage = async (req, res) => {
                     .maybeSingle();
 
                 if (convFlags?.bot_enabled) {
-                    const { scheduleBotTurn, escalateImageUnclear, handleUnclearAudio, handleSticker, handleResponseCodeImage } = require('../services/botService');
+                    const { scheduleBotTurn, escalateImageUnclear, handleUnclearAudio, handleSticker, handleResponseCodeImage, detectMobileNumberChangeError, handleMobileNumberChangeError } = require('../services/botService');
                     const { resolveCustomerLang } = require('../services/memoryService');
 
                     // صورة (إيصال صراف/نقطة بيع) نجح تفريغ نصها ولقينا فيها كود استجابة معروف
@@ -285,7 +285,15 @@ const handleIncomingMessage = async (req, res) => {
                             await handleResponseCodeImage(conversation.id, senderPhone, code, lang);
                             return;
                         }
-                        // ما لقينا كود معروف → نكمل بالمسار العادي (تحليل الصورة عموماً) بالأسفل
+
+                        // صورة سكرين شوت لشاشة "تغيير رقم الموبايل" مع خطأ "Mobile number is invalid"
+                        // → رد فوري ثابت بخطوات التغيير الصحيحة بدل المسار العادي.
+                        if (detectMobileNumberChangeError(textToAnalyze)) {
+                            const lang = await resolveCustomerLang(senderPhone, textToAnalyze);
+                            await handleMobileNumberChangeError(conversation.id, senderPhone, lang);
+                            return;
+                        }
+                        // ما لقينا نمط معروف → نكمل بالمسار العادي (تحليل الصورة عموماً) بالأسفل
                     }
 
                     // ميديا فشل تفريغها (صوت/صورة بلا نص) → البوت ما بقدر يقراها
