@@ -708,12 +708,13 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
     setConversations(prev => prev.map(c => c.id === selectedConversation.id ? { ...c, botEnabled: checked } : c));
 
     try {
+      const { data: { session } } = await supabase.auth.getSession();
       const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
       const response = await fetch(`${API_URL}/api/conversations/${selectedConversation.id}/bot`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${sessionToken}`
+          'Authorization': `Bearer ${session?.access_token}`
         },
         body: JSON.stringify({ enabled: checked })
       });
