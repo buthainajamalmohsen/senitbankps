@@ -529,19 +529,33 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
     try {
       const { data: { session } } = await supabase.auth.getSession();
       const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
-      // نبعت الصوت binary خام (أوفر من base64 وما يصطدم بحد الـ JSON العام)
-      const response = await fetch(`${API_URL}/api/transcribe`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': blob.type || 'audio/webm',
-          'Authorization': `Bearer ${session?.access_token}`,
-        },
-        body: blob,
-      });
+
+      // نحوّل MIME type لصيغة Groq Whisper المدعومة (audio/webm بدون codec params)
+      const rawMime = blob.type || 'audio/webm';
+      const cleanMime = rawMime.split(';')[0].trim() || 'audio/webm';
+
+      // نضيف timeout 30 ثانية حتى لا يتجمّد الزر إذا السيرفر بطيء
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 30000);
+
+      let response: Response;
+      try {
+        response = await fetch(`${API_URL}/api/transcribe`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': cleanMime,
+            'Authorization': `Bearer ${session?.access_token}`,
+          },
+          body: blob,
+          signal: controller.signal,
+        });
+      } finally {
+        clearTimeout(timeoutId);
+      }
 
       if (!response.ok) {
         const err = await response.json().catch(() => ({}));
-        throw new Error(err.error || 'Failed to transcribe the recording');
+        throw new Error(err.error || `خطأ في التفريغ (${response.status})`);
       }
       const data = await response.json();
       const text = (data.text || '').trim();
@@ -554,7 +568,13 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
       }
     } catch (error: any) {
       console.error('Transcription error:', error);
-      toast.error(error.message || t('conv.toast.transcribeError'));
+      if (error.name === 'AbortError') {
+        toast.error('انتهت مهلة التفريغ — تأكد أن السيرفر شغّال وجرّب مجدداً');
+      } else if (error.message?.includes('Failed to fetch') || error.message?.includes('fetch')) {
+        toast.error('تعذّر الاتصال بالسيرفر — تأكد أن السيرفر شغّال على port 5000');
+      } else {
+        toast.error(error.message || t('conv.toast.transcribeError'));
+      }
     } finally {
       setIsTranscribing(false);
     }
@@ -703,25 +723,49 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
 
   const handleToggleBot = async (checked: boolean) => {
     if (!selectedConversation) return;
-    // تحديث فوري للواجهة
+    // تحديث فوري للواجهة (optimistic update)
     setSelectedConversation({ ...selectedConversation, botEnabled: checked, botEscalated: checked ? false : selectedConversation.botEscalated });
     setConversations(prev => prev.map(c => c.id === selectedConversation.id ? { ...c, botEnabled: checked } : c));
 
     try {
+      // نحاول عبر السيرفر أولاً (يحدّث الـ bot_escalated أيضاً)
       const { data: { session } } = await supabase.auth.getSession();
       const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
-      const response = await fetch(`${API_URL}/api/conversations/${selectedConversation.id}/bot`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${session?.access_token}`
-        },
-        body: JSON.stringify({ enabled: checked })
-      });
-      if (!response.ok) throw new Error("Failed");
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 8000);
+      let usedServer = false;
+      try {
+        const response = await fetch(`${API_URL}/api/conversations/${selectedConversation.id}/bot`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${session?.access_token}`
+          },
+          body: JSON.stringify({ enabled: checked }),
+          signal: controller.signal,
+        });
+        clearTimeout(timeoutId);
+        if (response.ok) usedServer = true;
+      } catch {
+        clearTimeout(timeoutId);
+      }
+
+      // إذا فشل السيرفر → نتصل بـ Supabase مباشرة كـ fallback
+      if (!usedServer) {
+        const update: Record<string, unknown> = { bot_enabled: checked };
+        if (checked) update.bot_escalated = false;
+        const { error } = await supabase
+          .from('conversations' as any)
+          .update(update)
+          .eq('id', selectedConversation.id);
+        if (error) throw error;
+      }
+
       toast.success(checked ? t("conv.toast.botOn") : t("conv.toast.botOff"));
     } catch (error) {
+      console.error('Bot toggle error:', error);
       toast.error(t("conv.toast.botFailed"));
+      // نرجع الحالة للوضع السابق عند الخطأ الكامل
       setSelectedConversation(prev => prev ? { ...prev, botEnabled: !checked } : prev);
       setConversations(prev => prev.map(c => c.id === selectedConversation.id ? { ...c, botEnabled: !checked } : c));
     }

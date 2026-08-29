@@ -114,15 +114,17 @@ async function transcribeAudioWithGroq(buffer, mimeType, options = {}) {
         return '';
     }
     try {
-        const ext = (mimeType.split('/')[1] || 'ogg').split(';')[0].trim();
+        // ننظّف MIME ونستخرج الامتداد بشكل صحيح — audio/webm;codecs=opus → ext=webm
+        const cleanMime = mimeType.split(';')[0].trim();
+        const ext = (cleanMime.split('/')[1] || 'webm').trim();
         const form = new FormData();
-        form.append('file', buffer, { filename: `audio.${ext}`, contentType: mimeType.split(';')[0].trim() });
+        form.append('file', buffer, { filename: `audio.${ext}`, contentType: cleanMime });
         form.append('model', 'whisper-large-v3');
         form.append('language', 'ar');
         // verbose_json يرجّع المقاطع مع مؤشرات الثقة (avg_logprob / no_speech_prob)
         form.append('response_format', 'verbose_json');
 
-        console.log('[Groq] 🎤 Transcribing audio with Whisper...');
+        console.log(`[Groq] 🎤 Transcribing audio with Whisper... MIME: ${cleanMime}, size: ${buffer.length} bytes`);
         const r = await axios.post('https://api.groq.com/openai/v1/audio/transcriptions', form, {
             headers: { ...form.getHeaders(), Authorization: `Bearer ${groq.apiKey}` },
             timeout: 60000
@@ -138,8 +140,10 @@ async function transcribeAudioWithGroq(buffer, mimeType, options = {}) {
         console.log(`✅ [Groq Success] Transcribed length: ${text.length}`);
         return text;
     } catch (e) {
-        console.error('❌ [Groq Error]:', e.response?.status, e.response?.data?.error?.message || e.message);
-        return '';
+        const errMsg = e.response?.data?.error?.message || e.message;
+        console.error('❌ [Groq Error]:', e.response?.status, errMsg);
+        // نرمي الخطأ للأعلى حتى يصل للمستخدم (route يعترض ويرجع 500)
+        throw new Error(errMsg || 'خطأ في خدمة تفريغ الصوت');
     }
 }
 
