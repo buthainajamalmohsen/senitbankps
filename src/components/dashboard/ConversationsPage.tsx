@@ -670,19 +670,30 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
   };
 
   useEffect(() => {
-    if (!sessionToken) return;
-
     const fetchAutoReplySetting = async () => {
       try {
-        const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
-        const response = await fetch(`${API_URL}/api/settings/auto-reply`, {
-          headers: {
-            'Authorization': `Bearer ${sessionToken}`
+        const { data, error } = await (supabase as any)
+          .from('system_settings')
+          .select('value')
+          .eq('key', 'auto_reply_settings')
+          .maybeSingle();
+
+        if (!error && data?.value?.enabled !== undefined) {
+          setIsAutoReplyEnabled(Boolean(data.value.enabled));
+          return;
+        }
+
+        if (sessionToken) {
+          const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+          const response = await fetch(`${API_URL}/api/settings/auto-reply`, {
+            headers: {
+              'Authorization': `Bearer ${sessionToken}`
+            }
+          });
+          if (response.ok) {
+            const serverData = await response.json();
+            setIsAutoReplyEnabled(Boolean(serverData.enabled));
           }
-        });
-        if (response.ok) {
-          const data = await response.json();
-          setIsAutoReplyEnabled(data.enabled);
         }
       } catch (error) {
         console.error("Error fetching auto-reply setting:", error);
@@ -697,17 +708,43 @@ export function ConversationsPage({ openConversationId, onConversationOpened }: 
     setIsAutoReplyEnabled(checked);
 
     try {
-      const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
-      const response = await fetch(`${API_URL}/api/settings/auto-reply`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${sessionToken}`
-        },
-        body: JSON.stringify({ enabled: checked })
-      });
+      let saved = false;
 
-      if (!response.ok) {
+      // 1. الحفظ المباشر في Supabase (مضمون وسريع)
+      try {
+        const { error } = await (supabase as any)
+          .from('system_settings')
+          .upsert({
+            key: 'auto_reply_settings',
+            value: { enabled: checked },
+            description: 'Auto Reply feature settings',
+            updated_at: new Date().toISOString()
+          }, { onConflict: 'key' });
+
+        if (!error) saved = true;
+      } catch (dbErr) {
+        console.warn("Direct Supabase update failed, trying server API:", dbErr);
+      }
+
+      // 2. محاولة السيرفر في الخلفية
+      if (sessionToken) {
+        const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+        try {
+          const response = await fetch(`${API_URL}/api/settings/auto-reply`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${sessionToken}`
+            },
+            body: JSON.stringify({ enabled: checked })
+          });
+          if (response.ok) saved = true;
+        } catch {
+          // تم حفظه في Supabase بنجاح
+        }
+      }
+
+      if (!saved) {
         throw new Error("Failed to update setting");
       }
 
