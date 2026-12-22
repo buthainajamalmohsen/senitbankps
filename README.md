@@ -1,82 +1,62 @@
 # 🏦 SentiBank — AI-Powered Customer Sentiment Monitoring System
 
-> A real-time sentiment monitoring and intelligent support platform built for Palestinian Islamic Bank's WhatsApp-based customer service channel.
+> Graduation Project (**Grade: 94/100**) — Real-time Arabic NLP sentiment monitoring, WhatsApp Cloud API routing, and intelligent support dashboard built for **Palestine Islamic Bank**.
+
+[![Portfolio](https://img.shields.io/badge/Live_Portfolio-Buthaina_Mohsen-E62345?style=for-the-badge)](https://buthainajamalmohsen.github.io/buthaina-portfolio/)
+[![Frontend](https://img.shields.io/badge/Frontend-React_+_Vite_+_TS-61DAFB?style=for-the-badge&logo=react&logoColor=black)](#tech-stack)
+[![Backend](https://img.shields.io/badge/Backend-Node.js_+_Express-339933?style=for-the-badge&logo=node.js&logoColor=white)](#tech-stack)
+[![AI](https://img.shields.io/badge/NLP-FastAPI_+_AraBERT_+_CAMeL-009688?style=for-the-badge&logo=fastapi&logoColor=white)](#tech-stack)
 
 ---
 
 ## 📌 Overview
 
-SentiBank automatically analyzes every incoming customer message through WhatsApp, classifies its sentiment and category using locally-run Arabic NLP models, routes conversations to the right employee, and provides AI-generated reply suggestions — all through a centralized dashboard for employees, managers, and admins.
+SentiBank analyzes every incoming customer message through WhatsApp, classifies its **sentiment** and **category** using Arabic NLP models with LLM fallback, routes conversations to the right employee, sends SLA/CSAT alerts, and provides AI-generated reply suggestions — all through a centralized role-based dashboard for employees, managers, and admins.
 
 ---
 
 ## ✨ Features
 
 - 📨 **Real-time WhatsApp integration** via Meta WhatsApp Cloud API
-- 🧠 **Arabic sentiment analysis** using AraBERT + CAMeL-BERT (runs locally, no API call)
-- 💬 **AI-suggested replies** in Palestinian dialect powered by Gemini 2.0 via OpenRouter
-- 📊 **Analytics dashboard** with sentiment trends, KPIs, and periodic reports
-- ⭐ **Auto-Evaluation** — AI-generated 10-point quality score for every conversation
-- 👥 **Role-based access** — Employee, Manager, and Admin roles with full RLS enforcement
+- 🧠 **Arabic sentiment & category classification** using AraBERT + CAMeL-BERT with multi-model fallback (Gemini 2.0 Flash / DeepSeek)
+- 💬 **AI-suggested replies** in Palestinian dialect powered by OpenRouter / Groq
+- 📊 **Analytics dashboard** with sentiment trends, KPIs, and daily AI summaries (Palestine timezone `Asia/Gaza`)
+- ⭐ **Auto-Evaluation & CSAT** — automated quality scoring and post-chat satisfaction surveys
+- ⏱️ **SLA monitoring** — alerts supervisors when customer messages remain unanswered
+- 👥 **Role-based access** — Employee, Manager, and Admin roles with Supabase Row Level Security (RLS)
 - 🔔 **Realtime notifications** via Supabase Realtime
-- 🔒 **Threat-modeled security** — JWT auth, Row Level Security, webhook HMAC verification
+- 🔒 **Hardened API** — CORS whitelist, rate limiting, and server-side secret isolation
+
+---
+
+## 📂 Actual Repository Structure
+
+```text
+senitbankps/
+├── src/                  # React + Vite + TypeScript + Tailwind + shadcn/ui frontend
+├── public/               # Static frontend assets
+├── server/               # Node.js + Express REST API, WhatsApp webhook, cron, SLA/CSAT
+├── hf-space/             # FastAPI Arabic NLP inference service (Dockerfile for Hugging Face Space)
+├── modal-service/        # Alternative serverless classifier deployment (Modal)
+├── supabase/             # Database migrations & Edge Functions
+├── docs/                 # SRS documentation, test cases & technical references
+├── .env.example          # Frontend env template
+├── server/.env.example   # Backend env template
+└── vercel.json           # SPA rewrite config for Vercel deployment
+```
 
 ---
 
 ## 🛠️ Tech Stack
 
-### Frontend
-| Technology | Purpose |
+| Layer | Technologies |
 |---|---|
-| React + Vite | UI framework and build tool |
-| TypeScript | Type-safe component development |
-| Tailwind CSS | Utility-first styling |
-| shadcn/ui | Accessible UI component library |
-| Recharts | Analytics charts and data visualization |
-
-### Backend
-| Technology | Purpose |
-|---|---|
-| Node.js + Express | Primary REST API server |
-| TypeScript | Type-safe backend logic |
-| Python + FastAPI | Local Arabic NLP inference server |
-| Zod | Runtime schema validation on all routes |
-
-### Database & Services
-| Technology | Purpose |
-|---|---|
-| Supabase (PostgreSQL) | Main relational database |
-| Supabase Auth | JWT-based authentication |
-| Supabase Realtime | Live push notifications |
-| Supabase Storage | Customer media files (images, audio) |
-| Row Level Security | Role-scoped data access enforcement |
-
-### AI & Machine Learning
-| Model | Purpose |
-|---|---|
-| AraBERT (bert-base-arabertv02) | Arabic sentiment classification |
-| CAMeL-BERT DA | Palestinian dialect category classification |
-| Gemini 2.0 via OpenRouter | Reply suggestions, Auto-Evaluation, OCR/STT |
-
-### External Integration
-| Service | Purpose |
-|---|---|
-| Meta WhatsApp Cloud API | Sole communication channel — receive & send messages |
-
----
-
-## 🗂️ Database Schema
-
-```
-EMPLOYEES         → staff accounts and roles
-CONVERSATIONS     → customer chat sessions with sentiment + category labels
-MESSAGES          → individual messages within each conversation
-NOTIFICATIONS     → real-time alerts routed to employees
-ANALYTICS_LOGS    → daily KPI aggregates
-EVALUATIONS       → AI-generated quality scores per conversation
-SENTIMENT_ANALYSIS → per-message AraBERT + CAMeL inference results
-MODEL_TRAINING    → BERT model version registry
-```
+| **Frontend** | React 18, Vite, TypeScript, Tailwind CSS, shadcn/ui, Recharts, i18next, React Query |
+| **Backend** | Node.js, Express, Rate Limiting, CORS whitelist, Luxon, Tesseract OCR, FFmpeg |
+| **AI / NLP** | Python FastAPI, AraBERT (`bert-base-arabertv02`), CAMeL-BERT, Gemini 2.0 Flash, DeepSeek, Groq API |
+| **Database & Auth** | Supabase (PostgreSQL, Auth, Realtime, Storage, Row Level Security) |
+| **Messaging** | Meta WhatsApp Cloud API |
+| **Deployment** | **Vercel** (Frontend) · **Render** (Node API) · **Hugging Face Space** (Python NLP) · **Supabase** |
 
 ---
 
@@ -85,110 +65,54 @@ MODEL_TRAINING    → BERT model version registry
 ### Prerequisites
 
 - Node.js ≥ 18
-- Python ≥ 3.10
+- Python ≥ 3.10 (optional, only if running the classifier locally)
 - A Supabase project
 - A Meta WhatsApp Business API app
-- An OpenRouter API key
+- An OpenRouter / Groq API key
 
-### Installation
+### 1. Clone & Configure Environment
 
 ```bash
-# Clone the repository
 git clone https://github.com/buthainajamalmohsen/senitbankps.git
 cd senitbankps
+
+# Frontend env (root)
+cp .env.example .env
+
+# Backend env (server/)
+cp server/.env.example server/.env
 ```
 
+> **Security note:** Never commit `.env` or `server/.env`. Seed scripts require `SEED_DEFAULT_PASSWORD` to be set via environment variable (no hardcoded passwords).
+
+### 2. Install & Run Locally
+
 ```bash
-# Install frontend dependencies
-cd frontend
+# Terminal 1 — Frontend (root directory)
 npm install
-```
+npm run dev
 
-```bash
-# Install backend dependencies
-cd ../backend
+# Terminal 2 — Backend API (server/)
+cd server
 npm install
-```
+npm run dev
 
-```bash
-# Install Python NLP inference server dependencies
-cd ../ai-service
+# Terminal 3 (optional) — Python NLP Classifier (hf-space/)
+cd hf-space
 pip install -r requirements.txt
+uvicorn app:app --reload --port 8001
 ```
-
-### Environment Variables
-
-Create a `.env` file in the `backend/` directory:
-
-```env
-# Supabase
-SUPABASE_URL=your_supabase_url
-SUPABASE_ANON_KEY=your_anon_key
-SUPABASE_SERVICE_ROLE_KEY=your_service_role_key
-
-# Meta WhatsApp
-WHATSAPP_TOKEN=your_whatsapp_token
-WHATSAPP_PHONE_NUMBER_ID=your_phone_number_id
-WHATSAPP_VERIFY_TOKEN=your_webhook_verify_token
-WHATSAPP_APP_SECRET=your_app_secret
-
-# OpenRouter
-OPENROUTER_API_KEY=your_openrouter_key
-
-# App
-PORT=3000
-JWT_SECRET=your_jwt_secret
-```
-
-### Running the App
-
-```bash
-# Start the backend API server
-cd backend
-npm run dev
-
-# Start the AI inference server (separate terminal)
-cd ai-service
-uvicorn main:app --reload --port 8000
-
-# Start the frontend
-cd frontend
-npm run dev
-```
-
-The app will be available at `http://localhost:5173`
 
 ---
 
-## 🏗️ System Architecture
+## ☁️ Deployment Guide
 
-```
-Customer (WhatsApp)
-       │
-       ▼
-Meta WhatsApp Cloud API
-       │  webhook
-       ▼
-P1: Webhook Receiver  →  P2: Media Processor (OCR/STT)
-       │
-       ▼
-P3: Sentiment Classifier (AraBERT + CAMeL-BERT, local)
-       │
-       ▼
-P4: Routing Engine  →  P5: Realtime Notifier
-       │
-       ▼
-Employee Dashboard (React UI)
-  ├── P7: AI Suggest (Gemini 2.0 via OpenRouter)
-  └── P6: Reply Handler → Meta WA API → Customer
-
-Manager Dashboard
-  ├── P8: Analytics Aggregator
-  └── P10: Auto-Evaluator (Gemini 2.0 via OpenRouter)
-
-Admin Dashboard
-  └── P9: Auth Guard (Zod + JWT + RLS)
-```
+| Component | Folder | Host | Notes |
+|---|---|---|---|
+| **Frontend** | `/` (root) | **Vercel** | Auto-detects Vite + uses `vercel.json` SPA rewrites |
+| **Backend API** | `/server` | **Render** | Build: `npm install`, Start: `node index.js`, set `ALLOWED_ORIGINS` to your Vercel URL |
+| **NLP Classifier** | `/hf-space` | **Hugging Face Spaces** | Docker Space (`hf-space/DEPLOY.md`), set `CLASSIFY_URL` / `EMBED_URL` in Render |
+| **Database & Auth** | `/supabase` | **Supabase** | Apply migrations & keep `SUPABASE_SERVICE_ROLE_KEY` on the backend only |
 
 ---
 
@@ -197,20 +121,8 @@ Admin Dashboard
 | Role | Access |
 |---|---|
 | **Employee** | View assigned conversations, get AI reply suggestions, send replies |
-| **Manager** | Full analytics, auto-evaluation, employee performance, export CSV |
+| **Manager** | Full analytics, auto-evaluation, employee performance, export reports |
 | **Admin** | User management, role assignment, system settings |
-
----
-
-## 🔒 Security
-
-- Webhook HMAC-SHA256 signature verification on every incoming request
-- RS256 JWT authentication with 15-minute access token TTL
-- Supabase Row Level Security scoping all data access by user role
-- Zod schema validation on every API route input
-- HttpOnly + SameSite=Strict cookies for refresh tokens
-- Strict Content-Security-Policy blocking inline script execution
-- Append-only audit log for all mutating actions
 
 ---
 
@@ -219,14 +131,14 @@ Admin Dashboard
 | Field | Detail |
 |---|---|
 | **Student** | Buthaina Mohsen — 22212162 |
+| **Grade** | **94 / 100** |
 | **Advisor** | Dr. Saeed Salah |
 | **Supervisor** | Akram Dar Saleh |
-| **Department** | Dual Studies in Information Technology (DSIT) |
+| **Department** | Dual Studies in Information Technology (DSIT), Al-Quds University |
 | **Academic Year** | 2026 |
-| **Document** | Software Requirements Specification |
 
 ---
 
 ## 📄 License
 
-This project was developed as a graduation project for the Department of Dual Studies in Information Technology (DSIT), Academic Year 2026. All rights reserved.
+Graduation project developed for the Department of Dual Studies in Information Technology (DSIT), Al-Quds University (2026). All rights reserved.

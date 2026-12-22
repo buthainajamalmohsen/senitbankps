@@ -15,7 +15,11 @@ const users = [
     { email: 'buthaina.mohsen@pib.ps',  full_name: 'بثينة محسن',      role: 'employee' },
 ];
 
-const PASSWORD = 'password123';
+const PASSWORD = process.env.SEED_DEFAULT_PASSWORD;
+if (!PASSWORD) {
+    console.error('❌ Missing SEED_DEFAULT_PASSWORD environment variable.');
+    process.exit(1);
+}
 
 async function restoreUsers() {
     console.log('🔄 بدء استعادة المستخدمين...\n');

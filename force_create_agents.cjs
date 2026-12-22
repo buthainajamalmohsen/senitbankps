@@ -31,10 +31,14 @@ async function forceCreateAgents() {
         let user = users.users.find(u => u.email === agent.email);
 
         if (!user) {
+            const defaultPassword = process.env.SEED_DEFAULT_PASSWORD;
+            if (!defaultPassword) {
+                throw new Error('Missing SEED_DEFAULT_PASSWORD environment variable.');
+            }
             console.log(`➕ Creating auth user for ${agent.email}...`);
             const { data: newUser, error: createError } = await supabase.auth.admin.createUser({
                 email: agent.email,
-                password: 'password123', // Default password
+                password: defaultPassword,
                 email_confirm: true,
                 user_metadata: { full_name: agent.name }
             });

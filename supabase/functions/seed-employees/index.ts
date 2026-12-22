@@ -51,10 +51,14 @@ serve(async (req) => {
           continue;
         }
 
-        // Create user with password 123456
+        const defaultPassword = Deno.env.get("SEED_DEFAULT_PASSWORD");
+        if (!defaultPassword) {
+          throw new Error("Missing SEED_DEFAULT_PASSWORD secret.");
+        }
+
         const { data: authData, error: authError } = await supabaseAdmin.auth.admin.createUser({
           email: emp.email,
-          password: "123456",
+          password: defaultPassword,
           email_confirm: true,
           user_metadata: {
             full_name: emp.name,
