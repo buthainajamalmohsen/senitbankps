@@ -39,6 +39,9 @@ senitbankps/
 ├── hf-space/             # FastAPI Arabic NLP inference service (Dockerfile for Hugging Face Space)
 ├── modal-service/        # Alternative serverless classifier deployment (Modal)
 ├── supabase/             # Database migrations & Edge Functions
+├── scripts/
+│   ├── ml/               # Training, evaluation & dataset scripts
+│   └── archive/          # Archived one-off debug, sync & test scripts
 ├── docs/                 # SRS documentation, test cases & technical references
 ├── .env.example          # Frontend env template
 ├── server/.env.example   # Backend env template
